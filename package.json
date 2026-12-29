@@ -17,7 +17,8 @@
     "format:check": "prettier -c \"{src,test,e2e}/**/*.ts\" \"*.ts\"",
     "check": "npm run lint && npm run typecheck && npm run format:check && npm run knip && npm run test",
     "test:changed": "vitest run --changed",
-    "dev:mac": "vite --host $(tailscale ip -4)"
+    "dev:mac": "vite --host $(tailscale ip -4)",
+    "test:e2e": "playwright test"
   },
   "type": "module",
   "author": "Jacob",
@@ -26,6 +27,7 @@
     "pixi.js": "^8.24.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",

@@ -1,4 +1,5 @@
 import "./style.css"
 import { test } from "./src/draw/test"
 
-test()
+await test()
+document.documentElement.dataset.started = "true"

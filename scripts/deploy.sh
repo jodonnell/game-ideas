@@ -15,6 +15,7 @@ if [ "$from" = deploy ]; then
 fi
 
 npm run check
+npm run test:e2e
 npm run build
 
 git checkout -B deploy

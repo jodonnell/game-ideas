@@ -18,5 +18,5 @@
     },
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src", "test", "main.ts", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "main.ts", "vite.config.ts", "playwright.config.ts"]
 }
