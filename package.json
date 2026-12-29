@@ -4,15 +4,20 @@
   "description": "",
   "scripts": {
     "test": "vitest run",
-    "prettier": "prettier -w src/**/*.ts *.ts test/**/*.ts",
-    "lint": "oxlint src test main.ts vite.config.ts",
+    "prettier": "prettier -w \"{src,test,e2e}/**/*.ts\" \"*.ts\"",
+    "lint": "oxlint",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "scripts/deploy.sh",
     "knip": "knip",
     "electron": "electron electron/main.cjs",
-    "package": "npm run build && electron-builder --config electron-builder.config.cjs"
+    "package": "npm run build && electron-builder --config electron-builder.config.cjs",
+    "typecheck": "tsc",
+    "format:check": "prettier -c \"{src,test,e2e}/**/*.ts\" \"*.ts\"",
+    "check": "npm run lint && npm run typecheck && npm run format:check && npm run knip && npm run test",
+    "test:changed": "vitest run --changed",
+    "dev:mac": "vite --host $(tailscale ip -4)"
   },
   "type": "module",
   "author": "Jacob",
