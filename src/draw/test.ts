@@ -7,15 +7,17 @@ import {
   Sprite,
 } from "pixi.js"
 import type { SpritesheetData } from "pixi.js"
+import fontUrl from "@/assets/fonts/OpenSans-Medium.ttf"
 import atlasData from "@/assets/spritesheets/pieces-spritesheet.json"
+import atlasUrl from "@/assets/spritesheets/pieces-spritesheet.png"
 
-const base = import.meta.env.DEV ? "../.." : "."
 const spritesheetData = atlasData as SpritesheetData
 
 const load = () => {
   return Promise.all([
-    Assets.load(`${base}/assets/fonts/OpenSans-Medium.ttf`),
-    Assets.load(`${base}/assets/spritesheets/pieces-spritesheet.png`),
+    // Named here, as the name of the built file has a hash in it.
+    Assets.load({ src: fontUrl, data: { family: "OpenSans Medium" } }),
+    Assets.load(atlasUrl),
   ])
 }
 
@@ -34,9 +36,7 @@ const drawText = (app: Application) => {
 }
 
 const sprites = async (): Promise<Spritesheet> => {
-  const texture = Texture.from(
-    `${base}/assets/spritesheets/pieces-spritesheet.png`,
-  )
+  const texture = Texture.from(atlasUrl)
   const spritesheet = new Spritesheet(texture, spritesheetData)
   await spritesheet.parse()
   return spritesheet
