@@ -2,30 +2,33 @@
   "name": "noname",
   "version": "0.0.1",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "test": "vitest run",
     "prettier": "prettier -w src/**/*.ts *.ts test/**/*.ts",
-    "lint": "eslint src/**/*.ts test/**/*.ts main.ts vite.config.ts",
+    "lint": "oxlint src test main.ts vite.config.ts",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "scripts/deploy.sh"
+    "deploy": "scripts/deploy.sh",
+    "knip": "knip",
+    "electron": "electron electron/main.cjs",
+    "package": "npm run build && electron-builder --config electron-builder.config.cjs"
   },
   "type": "module",
   "author": "Jacob",
   "license": "ISC",
   "dependencies": {
-    "pixi.js": "^8.17.1"
+    "pixi.js": "^8.24.0"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^25.5.2",
-    "eslint": "^10.2.0",
-    "prettier": "^3.8.1",
-    "typescript": "^6.0.2",
-    "typescript-eslint": "^8.58.0",
-    "vite": "^8.0.3",
-    "vitest": "^4.1.2"
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "knip": "^6.59.0",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }
