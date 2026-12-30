@@ -206,7 +206,14 @@ export const createLights = () => {
     wall,
     ridge,
     air,
-    draw(camera: number, beat: number, palette: Palette, playing: Playing) {
+    draw(
+      camera: number,
+      beat: number,
+      palette: Palette,
+      playing: Playing,
+      /** How much room there has to be for the one behind the ridge */
+      room: number,
+    ) {
       const { share, energy } = playing
       const slow = beat * 0.5
 
@@ -263,7 +270,7 @@ export const createLights = () => {
       const dark = mixColors(palette.near, palette.middle, 0.7)
       mushrooms.each(camera, (slot, place) => {
         const now = energy.bassoon
-        slot.container.y = GROUND - 58 + 22 * scatter(place, 22)
+        slot.container.y = GROUND - 58 + 22 * scatter(place, 22) + 46 * room
         slot.container.scale.set(0.8 + 0.5 * scatter(place, 23))
         const lit = share.bassoon * (0.55 + 0.45 * now)
         slot.caps.forEach(({ cap, stem, hat, spots }, i) => {
@@ -284,7 +291,7 @@ export const createLights = () => {
 
       fires.each(camera, (slot, place) => {
         const now = energy.drums
-        slot.container.y = GROUND - 108 + 20 * scatter(place, 31)
+        slot.container.y = GROUND - 108 + 20 * scatter(place, 31) + 54 * room
         slot.bowl.tint = mixColors(dark, palette.rim, 0.12)
         slot.glow.alpha = share.drums * (0.34 + 0.36 * now)
         slot.glow.scale.set(1.9 + 0.7 * now)
@@ -326,12 +333,16 @@ export const createLights = () => {
       if (glitter.visible) {
         for (let i = 0; i < 46; i += 1) {
           const speed = 60 + 70 * scatter(i, 41)
-          const y = (scatter(i, 42) * 700 + beat * speed) % 700
+          const fallen = (scatter(i, 42) + (beat * speed) / 700) % 1
+          // It melts before it gets to where they run.
+          const y = 420 * fallen
           const all = FIELD.width + 2 * MARGIN
           const at = scatter(i, 43) * all - camera * (0.45 + 0.2 * (i % 3))
           const x = at - all * Math.floor(at / all) - MARGIN
           const twinkle = Math.abs(Math.sin(beat * 1.6 + i * 1.7))
-          const size = mix(1.5, 7, twinkle * (0.45 + 0.55 * energy.cymbal))
+          const size =
+            mix(1.5, 7, twinkle * (0.45 + 0.55 * energy.cymbal)) *
+            clamp(4 - 4 * fallen)
           glitter.poly([
             x,
             y - size * 1.6,

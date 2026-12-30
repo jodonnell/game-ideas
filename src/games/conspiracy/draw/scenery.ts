@@ -354,7 +354,7 @@ export const createScenery = () => {
         palette.glow,
         0.15 + 0.75 * playing.fullness,
       )
-      lights.draw(camera, beat, palette, playing)
+      lights.draw(camera, beat, palette, playing, ruin)
       // Out there, the sun is enough.
       lights.sky.alpha = 1 - escape
       lights.air.alpha = 1 - escape

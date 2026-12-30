@@ -586,6 +586,7 @@ export const createMemory = (
           beat,
           palette,
           orchestra.update(playing, time),
+          0,
         )
       }
       band.container.visible = figure.visible
