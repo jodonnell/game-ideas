@@ -151,6 +151,42 @@ const canGo = ({ things, drag }: Laid, from: number, side: Side): boolean => {
   return isInlet(to) || (isLand(to) && (isBack || things[to]?.kind !== "pump"))
 }
 
+/** Whether a line only follows what stood there already, from its beginning. */
+const isOldLine = ({ things, drag: { path } }: Laid): boolean =>
+  (path[1]?.wasLeft ?? things[path[0].cell]) !== null &&
+  path.slice(1).every(({ was }) => was !== null)
+
+/**
+ * Whether a line that came into a cell can leave it by a side. If a belt of
+ * another line stands there, it goes along with that or straight over it.
+ */
+const canLeave = (
+  laid: Laid,
+  cell: number,
+  cameBy: Side | null,
+  side: Side,
+): boolean => {
+  const { things, drag } = laid
+  if (!cameBy || side === opposite(cameBy) || isOldLine(laid)) return true
+  const i = drag.path.findIndex((visit) => visit.cell === cell)
+  const thing = i < 0 ? things[cell] : drag.path[i].was
+  if (thing?.kind !== "belt") return true
+  if (thing.lanes.length > 1) return side === cameBy
+  const [{ to }] = thing.lanes
+  const ahead = neighbour(cell, to)
+  const leadsOn = ahead !== null && (things[ahead] !== null || isInlet(ahead))
+  if (!leadsOn || to === side || to === opposite(cameBy)) return true
+  // It is a corner if something else comes in where the line does, or leaves.
+  const before = i > 0 ? drag.path[i - 1].was : null
+  const isJoined =
+    before?.kind === "belt" && before.lanes.some((lane) => lane.to === cameBy)
+  const feeds = feedsOf(things, cell).filter(
+    (feed) => i < 0 || feed !== opposite(cameBy),
+  )
+  const isStraight = !isJoined && feeds.every((feed) => feed === opposite(to))
+  return side === cameBy && isStraight
+}
+
 /** The next way to go from one cell to another, turning as seldom as it can. */
 const wayTowards = (laid: Laid, to: number): Side | null => {
   const from = endOf(laid.drag)
@@ -165,7 +201,11 @@ const wayTowards = (laid: Laid, to: number): Side | null => {
   ]
   if (Math.abs(down) > Math.abs(right)) ways.reverse()
   if (last && ways.includes(last)) ways.unshift(last)
-  return ways.find((side) => canGo(laid, from, side)) ?? null
+  return (
+    ways.find(
+      (side) => canGo(laid, from, side) && canLeave(laid, from, last, side),
+    ) ?? null
+  )
 }
 
 /** The shore just behind a line that begins on open land and leads away. */
@@ -218,6 +258,7 @@ const goOne = (laid: Laid, way: Side): Laid => {
 /** The shortest way to a cell, around whatever is in between. */
 const wayAround = (laid: Laid, to: number): readonly Side[] => {
   const start = endOf(laid.drag)
+  const cameBy = wayOf(laid.drag)
   const ways = new Map<number, readonly Side[]>([[start, []]])
   // A map goes on to what is added to it on the way.
   for (const [cell, way] of ways) {
@@ -226,6 +267,7 @@ const wayAround = (laid: Laid, to: number): readonly Side[] => {
     for (const side of SIDES) {
       const next = neighbour(cell, side)
       if (next === null || ways.has(next) || !canGo(laid, cell, side)) continue
+      if (!canLeave(laid, cell, way.at(-1) ?? cameBy, side)) continue
       ways.set(next, [...way, side])
     }
   }
@@ -251,6 +293,14 @@ export const endDrag = ({ things, drag }: Laid): Things => {
   const thing = things[cell]
   const way = wayOf(drag)
   if (!way || thing?.kind !== "belt" || thing.lanes.length > 1) return things
+  const across = neighbour(cell, way)
+  const isAtMixer =
+    across !== null &&
+    things[across]?.kind === "mixer" &&
+    things[across].to !== opposite(way)
+  if (isAtMixer && canLeave({ things, drag }, cell, way, way)) {
+    return put(things, cell, aimBelt(things, cell, thing, way, way))
+  }
   const ahead = neighbour(cell, thing.lanes[0].to)
   if (ahead !== null && (things[ahead] || isInlet(ahead))) return things
   const side = SIDES.find((each) => {

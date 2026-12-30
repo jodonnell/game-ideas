@@ -291,6 +291,37 @@ describe("a drag over other belts", () => {
     expect(read(state, middle)).toBe("belt right")
   })
 
+  it("goes on over a belt that it stops at, right before a mixer", () => {
+    const state = drag(click(row, at(11, 6)), at(11, 3), middle)
+    expect(read(state, middle)).toBe("belt right+down")
+  })
+
+  it("goes round a corner of another line, and leaves that as it was", () => {
+    const corner = drag(START, A, RIGHT, DOWN)
+    const state = drag(corner, at(13, 2), at(13, 4), at(9, 5))
+    const crossed = drag(corner, at(15, 5), at(11, 5))
+    for (const cell of [at(12, 5), RIGHT, at(13, 6)]) {
+      expect(read(crossed, cell)).toBe(read(corner, cell))
+    }
+    expect(read(crossed, at(11, 5))).not.toBeNull()
+    expect(read(state, RIGHT)).toBe(read(corner, RIGHT))
+  })
+
+  it("doesn't take a line along that it comes into from the side", () => {
+    const y = rowOf(inletOf(1))
+    const line = drag(START, at(9, y), inletOf(1))
+    const state = drag(line, at(11, y - 2), at(11, y), at(12, y), at(12, y + 3))
+    for (const column of [11, 12, 13]) {
+      expect(read(state, at(column, y))).toContain("belt right")
+    }
+    expect(follow(state, at(9, y))).toBe(follow(line, at(9, y)))
+  })
+
+  it("turns a line another way that it follows from the start", () => {
+    const state = drag(row, A, middle, at(11, 8))
+    expect(read(state, middle)).toBe("belt down")
+  })
+
   it("carries on from a belt that ends there, as that leads nowhere", () => {
     const state = drag(row, at(13, 3), at(13, 7))
     expect(read(state, RIGHT)).toBe("belt down")
