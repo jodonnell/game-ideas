@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { mixerBody, pool } from "./machines"
 import { paintOf } from "./paint"
+import { OPENS_AFTER } from "./panorama"
 import type { Colour } from "../sim/colour"
 import type { Moment } from "./moment"
 import { createWords } from "./words"
@@ -9,8 +10,8 @@ import { createWords } from "./words"
 /** It can be done with no more mixers than that at once: a belt can store paint. */
 const FEWEST = 1
 const APART = 50
-/** Steps after the end, when the time has been read. */
-const COMES_AFTER = 70
+/** Steps after the end: before that, it would hide the factory's last moments. */
+const COMES_AFTER = OPENS_AFTER + 75
 
 const dareFor = (count: number): string => {
   if (count <= FEWEST) return "Nobody can do it with fewer"
