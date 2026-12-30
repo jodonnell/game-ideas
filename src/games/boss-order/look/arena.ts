@@ -44,11 +44,11 @@ const RAGE = {
   sack: "#58203a",
 } as const
 const DAWN = {
-  wall: "#5c4350",
-  brick: "#4f3946",
-  gear: "#82605f",
-  timber: "#392a38",
-  sack: "#94706a",
+  wall: "#a8746a",
+  brick: "#96645f",
+  gear: "#cf9f7c",
+  timber: "#5a3b42",
+  sack: "#dfb58d",
 } as const
 const GLOW = "#b02a45"
 const FLOOR_TINT = {
@@ -317,6 +317,9 @@ export const createArena = () => {
     drawSun(COLORS.dangerLight, COLORS.eye, { x: 0, y: 30 }, 46),
     drawLight(COLORS.dangerLight, 0.55),
   )
+  const sun = drawHalo("#ffe2a0", 0.95, 640)
+  sun.position.set(WINDOW.x, WINDOW.y)
+  const shade = drawShade()
   const motes = createMotes()
   const floor = drawFloor()
   const patch = drawPatch(COLORS.moon, 0.16)
@@ -338,7 +341,8 @@ export const createArena = () => {
     ...shadows,
     large,
     small,
-    drawShade(),
+    shade,
+    sun,
     drawWindow(),
     rage,
     spout,
@@ -380,6 +384,8 @@ export const createArena = () => {
     show(patch, 1 - heat)
     show(rage, heat)
     show(dawn, light)
+    show(sun, light)
+    show(shade, 1 - 0.7 * light)
   }
 
   return {
@@ -422,11 +428,13 @@ export const createArena = () => {
       lantern.push(amount)
     },
     /**
-     * The mill runs faster once the boss is angry. It jams with the last blow,
-     * and the morning comes in as the boss breaks.
+     * The mill runs faster once the boss is angry. It jams with the last blow.
+     * The morning comes in as the boss breaks, and the mill goes on in peace.
      */
     onStep(isAngry: boolean, isBeaten: boolean, isBroken: boolean) {
-      speed = isBeaten ? speed * -0.86 : between(speed, isAngry ? 6 : 1, 0.03)
+      const isMorning = light > 0.5
+      if (isBeaten && !isMorning) speed *= -0.86
+      else speed = between(speed, isAngry && !isMorning ? 6 : 1, 0.03)
       turn += speed
       show(cracks, cracks.alpha - 0.008)
       sinking = isAngry && !isBeaten ? -9 : 1
@@ -452,8 +460,8 @@ export const createArena = () => {
       show(glow, burning * (0.85 + 0.15 * Math.sin(time * 0.13)))
       motes.draw(time, burning, sunk - sinking * (1 - alpha))
       flow.draw(turned)
-      // It runs dry once the mill stands still.
-      show(flow.view, 1 - light)
+      // It runs dry as the mill jams, and again in the morning.
+      show(flow.view, Math.abs(1 - 2 * light))
       lantern.draw(alpha, time, light)
       for (const { shadow, gear } of [
         { shadow: shadows[0], gear: large },
