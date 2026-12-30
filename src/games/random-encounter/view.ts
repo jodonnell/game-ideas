@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
+import { fallingAside } from "./draw/aside"
 import { createBackdrop } from "./draw/backdrop"
 import { createCamera } from "./draw/camera"
 import { createEffects } from "./draw/effects"
@@ -129,7 +130,10 @@ export const createView = (field: Container): View<State> => {
       const isLost = now.player.health === 0
       const fighters = all(now).map((each, i) => {
         const at = arriving(between(from[i], each, alpha), since + alpha)
-        return isLost ? gloating(at, now.player, now.decided + alpha) : at
+        const decided = now.decided + (now.decided > 0 ? alpha : 0)
+        return isLost
+          ? gloating(at, now.player, decided)
+          : fallingAside(at, now.player, decided)
       })
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
