@@ -239,7 +239,9 @@ export const middleOf = (id: PartId): Vector => {
     walls: 276,
     roof: 276,
   }
-  return { x: PLACE.x + x[id], y: PLACE.y + (top + bottom) / 2 }
+  // In the open sky, not behind the tree.
+  const y = id === "sky" ? 70 : (top + bottom) / 2
+  return { x: PLACE.x + x[id], y: PLACE.y + y }
 }
 
 /** A small one of a part alone, in the colour it wants. */

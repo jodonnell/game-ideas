@@ -135,7 +135,7 @@ export const createToys = ({ sparks, pokePicture }: Toys) => {
     }
     const pond = ponds.findIndex(
       ({ x, y, wide }) =>
-        Math.hypot((at.x - x) / wide, (at.y - y) / (wide * 0.24)) < 1.1,
+        Math.hypot((at.x - x) / wide, (at.y - y) / (wide * 0.24)) < 1.4,
     )
     if (pond >= 0) {
       leap(pond, steps)
