@@ -36,7 +36,7 @@ export const LOOKS: readonly Look[] = [
     size: 1.3,
     flow: { inward: 0.8, along: 0 },
     swirl: 0,
-    panes: ["#066049", "#0e9465", "#0a7690", "#0d3f66"],
+    panes: ["#087a5a", "#10a873", "#0b86a3", "#104f80"],
     paint: ["#27d694", "#1c9fc4"],
   },
   {

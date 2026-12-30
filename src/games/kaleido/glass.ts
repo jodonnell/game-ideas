@@ -95,6 +95,7 @@ const createGlass = () => {
     uFlow: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
     uWave: { value: 0, type: "f32" },
     uLight: { value: 1, type: "f32" },
+    uSlip: { value: new Float32Array(4), type: "vec4<f32>" },
   })
   const glassShader = new Shader({
     glProgram: GlProgram.from({ vertex: VERTEX, fragment: GLASS_FRAGMENT }),
@@ -128,6 +129,12 @@ const createGlass = () => {
       tilt = toTilt
       setCut(1, look, tilt)
       wave = 0
+    },
+    /** The glass slips along the cracks at these angles. */
+    slip(angles: readonly number[], far: number) {
+      const [first = 0, second = 0] = angles
+      const other = angles.length > 1 ? -far : 0
+      glassUniforms.uniforms.uSlip.set([first, far, second, other])
     },
     /** Paints a spot, in one of the two colours that this look has for it. */
     paint({ angle, radius }: Polar, size: number, color: 0 | 1, alpha: number) {
@@ -166,7 +173,7 @@ const createGlass = () => {
         inward: flowed.inward + DRAWN * look.flow.inward * pace,
         along: flowed.along + DRAWN * look.flow.along * pace,
       }
-      wave += 28
+      wave += 20
       light += (brightness - light) * 0.1
     },
     draw(renderer: Renderer, alpha: number) {

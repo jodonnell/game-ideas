@@ -125,6 +125,12 @@ export const createView = (field: Container): View<State> => {
   }
   const onCrack = (state: State, stage: number) => {
     glass.change(stage, tiltAt(stage))
+    // The paint blooms in the new symmetry.
+    for (let i = 0; i < 12; i += 1) {
+      const radius = 130 + i * 48
+      const spot = { angle: Math.random() * 7, radius }
+      glass.paint(spot, radius * 0.13, i % 2 ? 1 : 0, 0.9)
+    }
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)
       splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#c8f6ff" })
@@ -140,7 +146,6 @@ export const createView = (field: Container): View<State> => {
 
   return {
     draw(before, now, alpha) {
-      if (renderer) glass.draw(renderer, alpha)
       const at = now.hit
         ? now.lasted
         : now.lasted - 1 + (now.lasted === 0 ? 1 : alpha)
@@ -150,6 +155,12 @@ export const createView = (field: Container): View<State> => {
         0,
         (beat - STAGE_BEATS + ANNOUNCED_BEATS) / ANNOUNCED_BEATS,
       )
+
+      // The glass gives a little more on each beat, and snaps back as it cracks.
+      const given = Math.ceil(announced * ANNOUNCED_BEATS)
+      const jolt = 1 - Math.exp(-8 * (beat % 1))
+      const slip = given === 0 ? 0 : 7 * (given - 1 + jolt)
+      glass.slip(mirrorsAt(stage + 1).map(angleOf), now.hit ? 0 : slip)
 
       middle.scale.set(1 + 0.05 * punch * punch)
       const shake = isCalm.matches ? 0 : 9 * punch * punch
@@ -167,6 +178,8 @@ export const createView = (field: Container): View<State> => {
         announced > 0 ? selvesAt(place, stage + 1).slice(1) : [],
         1.25,
       )
+
+      if (renderer) glass.draw(renderer, alpha)
 
       cracks.clear()
       for (const mirror of mirrorsAt(stage)) drawCrack(cracks, mirror, 1)

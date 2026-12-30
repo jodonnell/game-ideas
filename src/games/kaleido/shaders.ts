@@ -69,6 +69,8 @@ uniform vec4 uCut[2];
 uniform vec4 uFlow[2];
 uniform float uWave;
 uniform float uLight;
+// For two cracks: their angle, and how far the glass has slipped along them
+uniform vec4 uSlip;
 
 float hash(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1130));
@@ -132,8 +134,15 @@ vec3 petals(vec2 p) {
   return vec3(min(side.x, side.y), hash(floor(s)), f.x - 0.5 + bend);
 }
 
+vec2 slipped(vec2 p, float angle, float far) {
+  vec2 way = vec2(sin(angle), -cos(angle));
+  float side = sign(dot(p, vec2(-way.y, way.x)));
+  return p + way * side * far;
+}
+
 void main() {
   vec2 p = (vUV - 0.5) * FIELD;
+  p = slipped(slipped(p, uSlip.x, uSlip.y), uSlip.z, uSlip.w);
   float radius = length(p);
   float angle = atan(p.x, -p.y);
   int which = radius < uWave ? 1 : 0;
@@ -158,16 +167,19 @@ void main() {
   // Each pane bends the light a little its own way.
   float bent = (pane.y - 0.5) * 0.08;
   vec3 light = texture(uTrails, uvAt(angle + bent, radius * (1.0 + bent))).rgb;
-  color = color * (0.45 + 0.9 * max(light.r, max(light.g, light.b))) + light * (0.4 + 0.4 * pane.y);
+// Where there is paint, it takes the place of the pane's own colour. Added up,
+  // the two would be white, which only selves are.
+  float painted = min(max(light.r, max(light.g, light.b)) * 1.2, 0.9);
+  color = mix(color * 0.82, light * (0.55 + 0.45 * pane.y), painted);
 
-  float lead = smoothstep(0.02, 0.05, pane.x);
+  // As the look changes, the old panes shrink into nothing and the new ones grow.
+  float gone = 1.0 - smoothstep(0.0, which == 1 ? 260.0 : 150.0, abs(radius - uWave));
+  float lead = smoothstep(0.02, 0.05, pane.x - gone * 0.5);
   color *= mix(0.08, 1.0, lead);
 
   // It is calm around the circle where the selves are, and black in the middle.
   color *= mix(0.4, 1.0, smoothstep(90.0, 300.0, radius)) * smoothstep(8.0, 60.0, radius);
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
-  float edge = smoothstep(26.0, 0.0, abs(radius - uWave));
-  color += edge * vec3(0.25, 0.3, 0.4);
   finalColor = vec4(min(color, vec3(0.55)) * uLight, 1.0);
 }
 `
