@@ -4,6 +4,7 @@ import { isPainted, type Factory } from "../sim/factory"
 import { CELL, centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
 import { blobLook } from "./belts"
+import { sourceOf } from "./advice"
 import { createMarked } from "./marked"
 import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
@@ -50,11 +51,14 @@ const createAdvice = (wants: Colour) => {
     const spare = lackOf(wants, wrong).filter((paint) => asked.includes(paint))
     const isOver = spare.length > 0
     if (!isOver) asked = lacks
-    const told = isMixed ? [] : isOver ? spare : lacks
-    got.look.visible = !isMixed
-    words.text = isMixed
-      ? "mix these paints first"
-      : `${isOver ? "has" : "needs"} ${isNear(wrong, wants) ? "a bit " : ""}${isOver ? "too much" : "more"}`
+    const isPlain = isMixed || isMended
+    const told = isPlain ? [] : isOver ? spare : lacks
+    got.look.visible = !isPlain
+    words.text = isMended
+      ? "the right one is coming"
+      : isMixed
+        ? "mix these paints first"
+        : `${isOver ? "has" : "needs"} ${isNear(wrong, wants) ? "a bit " : ""}${isOver ? "too much" : "more"}`
     got.show(wrong)
     drops.forEach((drop, i) => {
       drop.look.visible = i < told.length
@@ -82,9 +86,16 @@ const createAdvice = (wants: Colour) => {
   /** When the colour that came last changed. */
   let flips: readonly number[] = []
   let isMixed = false
+  let isMended = false
   return {
     bubble,
-    draw(wrong: Colour | null, isMore: boolean, moment: Moment) {
+    draw(
+      wrong: Colour | null,
+      isMore: boolean,
+      /** Whether what is still to come is right, behind the last of the wrong. */
+      isRight: boolean,
+      moment: Moment,
+    ) {
       if (isMore || wrong !== shown) cameAt = moment.seconds
       const isFresh = moment.seconds - cameAt < STAY_SECONDS
       out = ease(out, (wrong || isMixed) && isFresh ? 1 : 0, 0.15, moment)
@@ -96,11 +107,14 @@ const createAdvice = (wants: Colour) => {
       flips = [...flips, ...(hasFlipped ? [moment.seconds] : [])].filter(
         (flip) => moment.seconds - flip < FLIP_SECONDS,
       )
-      const wasMixed = isMixed
+      const [wasMixed, wasMended] = [isMixed, isMended]
+      isMended = isRight
       isMixed = flips.length >= FLIPS
       // A new try gets a new answer, that is seen to be new.
-      if (isNew && !isMixed) out = Math.min(out, 0.3)
-      if (wrong && (isNew || isMixed !== wasMixed)) arrange(wrong)
+      if (wrong && ((isNew && !isMixed) || isMended !== wasMended))
+        out = Math.min(out, 0.3)
+      if (wrong && (isNew || isMixed !== wasMixed || isMended !== wasMended))
+        arrange(wrong)
       shown = wrong
     },
   }
@@ -191,6 +205,7 @@ const createInlet = (part: number) => {
   const match = createMatch(part)
   let filled = 0
   let gulp = 0
+  let isRight = false
   return {
     inlet,
     bubble: advice.bubble,
@@ -202,7 +217,12 @@ const createInlet = (part: number) => {
       gauge.tint = paintOf(paint)
       const isDone = isPainted(factory, part)
       match.draw(factory, moment)
-      advice.draw(wrong, isComing(factory, part), moment)
+      const source = sourceOf(factory.things, inletOf(part), "left")
+      const maker = source === null ? null : factory.things[source]
+      // Between two mixes a mixer is empty.
+      if (maker?.kind !== "mixer") isRight = false
+      else if (maker.colour) isRight = isClose(maker.colour, wants)
+      advice.draw(wrong, isComing(factory, part), isRight, moment)
       cross.visible = wrong !== null && !isDone
       tick.visible = isDone
       // It swallows each blob of the right colour.

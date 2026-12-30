@@ -83,7 +83,11 @@ const intoMixer = (things: Things, mixer: number, shore: Vector): Line => {
 }
 
 /** The pump or mixer that a line of belts comes from, into a cell. */
-const sourceOf = (things: Things, start: number, into: Side): number | null => {
+export const sourceOf = (
+  things: Things,
+  start: number,
+  into: Side,
+): number | null => {
   let back = into
   let cell = neighbour(start, back)
   for (let far = 0; far < things.length && cell !== null; far += 1) {
