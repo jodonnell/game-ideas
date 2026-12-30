@@ -1,5 +1,5 @@
 import { ATTACKS } from "../sim/attacks"
-import { isSteady, type Fighter } from "../sim/fighter"
+import { attackOf, isSteady, type Fighter } from "../sim/fighter"
 import type { State } from "../sim/rules"
 
 /** From how near a throw gets hold of somebody, with the step that is in it */
@@ -15,6 +15,10 @@ const isComing = ({ act, since, x, facing }: Fighter, player: Fighter) =>
   (act === "lunge" || act === "swing") &&
   since < ATTACKS[act].windUp + ATTACKS[act].active &&
   (player.x - x) * facing > 0
+
+/** In how many steps they hit */
+const comesIn = (enemy: Fighter): number =>
+  (attackOf(enemy)?.windUp ?? 0) - enemy.since
 
 /**
  * What to do just now, for as long as it is so, until it was done. Whoever is hit then
@@ -43,7 +47,9 @@ export const createAdvice = () => {
       ({ act, hasShield }) => act === "held" && hasShield,
     )
     if (reading > 0) return "No punch stops blue: block!"
-    const attacker = enemies.find((each) => isComing(each, player))
+    const [attacker] = enemies
+      .filter((each) => isComing(each, player))
+      .toSorted((one, other) => comesIn(one) - comesIn(other))
     if (attacker && isAdvised) {
       // The mark says when, by its colour.
       return `Blue: keep holding ${attacker.facing < 0 ? "A" : "D"} to block!`
@@ -55,6 +61,7 @@ export const createAdvice = () => {
       .filter(({ far }) => far > 0 && far < NEAR)
       .toSorted((one, other) => one.far - other.far)
     const isShielded = ahead.length > 0 && ahead[0].each.hasShield
-    return isShielded && !attacker && !hasThrown ? "E: throw the knight!" : null
+    const isTime = !attacker && !hasThrown && player.act !== "hold"
+    return isShielded && isTime ? "E: throw the knight!" : null
   }
 }
