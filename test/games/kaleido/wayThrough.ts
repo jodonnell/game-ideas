@@ -48,3 +48,13 @@ export const placesWithAWay = (danger: Danger): readonly number[] => {
   )
   return PLACES.filter((place) => good[place])
 }
+
+/** The same danger, for someone who comes a little late, leaves early, and is unsure. */
+export const withRoom = (danger: Danger, steps: number): Danger =>
+  danger.map((_, i) => {
+    const around = danger.slice(Math.max(0, i - steps), i + steps + 1)
+    const isHit = PLACES.map((place) => around.some((each) => each[place]))
+    return PLACES.map((place) =>
+      [place - 1, place, place + 1].some((each) => isHit[placeAt(each)]),
+    )
+  })

@@ -15,11 +15,11 @@ export type Shape = Readonly<{
 }>
 
 /** How far a stone is cut in at its sides, before and behind. */
-export const CUT = 12
+export const CUT = 9
 /** How long a short shape is, from point to point. */
-const DEPTH = 34
+const DEPTH = 28
 /** How far a self reaches in and out. It is a little less than it looks. */
-const REACH = 8
+const REACH = 7
 
 /** How far a shape's points are from the middle. */
 export const pointsAt = ({ arrives, speed }: Shape, step: number): number =>

@@ -8,7 +8,7 @@ import {
 } from "@/src/games/kaleido/sim/patterns"
 import { isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
 import { stageAt } from "@/src/games/kaleido/sim/stages"
-import { dangerIn, placesHit, placesWithAWay } from "./wayThrough"
+import { dangerIn, placesHit, placesWithAWay, withRoom } from "./wayThrough"
 
 /** From the eighth on, only the mirrors turn, and the patterns turn with them. */
 const STAGES = [0, 1, 2, 3, 4, 5, 6, 7]
@@ -23,6 +23,9 @@ const allIn = (stage: number) =>
       })),
     ),
   )
+
+/** How many steps a player may be late or early in a stage, and still get through. */
+const roomIn = (stage: number) => (stage < 4 ? 4 : 3)
 
 const pastAt = (shapes: readonly Shape[]) => {
   let step = 0
@@ -53,6 +56,14 @@ describe.each(STAGES)("the patterns of stage %i", (stage) => {
       ({ danger }) => placesWithAWay(danger).length < TURN,
     )
     expect(stuck.map(({ name }) => name)).toEqual([])
+  })
+
+  it("each leave room to be a little late, and a place off", () => {
+    const tight = patterns.filter(
+      ({ danger }) =>
+        placesWithAWay(withRoom(danger, roomIn(stage))).length < TURN,
+    )
+    expect(tight.map(({ name }) => name)).toEqual([])
   })
 
   it("each hit who only stands still", () => {

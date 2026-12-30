@@ -69,7 +69,7 @@ const FOR_TWO: readonly Pattern[] = [
     name: "fold",
     rows: [
       { beat: 0, blocked: arc(1, 5) },
-      { beat: 1, blocked: [...arc(-1, 1), ...arc(5, 7)] },
+      { beat: 1, blocked: [0, 6] },
       { beat: 2, blocked: arc(7, 11) },
     ],
   },
@@ -93,8 +93,7 @@ const FOR_TWO: readonly Pattern[] = [
     rows: [
       { beat: 0, blocked: [3], beats: 2 },
       { beat: 0, blocked: [0, 6] },
-      { beat: 1, blocked: [1, 2, 4, 5] },
-      { beat: 2, blocked: [0, 6] },
+      { beat: 2, blocked: [1, 2, 4, 5] },
     ],
   },
 ]
@@ -109,12 +108,11 @@ const FOR_THREE: readonly Pattern[] = [
     ],
   },
   {
-    // Onto one mirror, onto the other, and back
+    // Onto one mirror, and then onto the other
     name: "quarters",
     rows: [
       { beat: 0, blocked: arc(1, 5) },
-      { beat: 1, blocked: arc(-2, 2) },
-      { beat: 2, blocked: arc(7, 11) },
+      { beat: 2, blocked: arc(-2, 2) },
     ],
   },
   {
