@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { ATTACKS, STEADY } from "@/src/games/random-encounter/sim/attacks"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
-import { after, attacking, facing, HEAVY, LIGHT, until } from "./hands"
+import { after, attacking, facing, HEAVY, LIGHT, THROW, until } from "./hands"
 
 const CLOSE = 70
 const hasLanded = ({ landed }: State) => landed.length > 0
@@ -21,6 +21,12 @@ describe("the end of a wind-up", () => {
   it("is stopped by a heavy one", () => {
     const start = leapingIn(ATTACKS.heavy.windUp + 2)
     expect(until(step(start, HEAVY), hasLanded).enemies[0].act).toBe("flung")
+  })
+
+  it("can't be grabbed", () => {
+    const start = leapingIn(STEADY)
+    const tried = after(start, THROW, ATTACKS.throw.windUp + 2)
+    expect(tried.player.act).not.toBe("hold")
   })
 
   it("the beginning of it is stopped by a light one", () => {

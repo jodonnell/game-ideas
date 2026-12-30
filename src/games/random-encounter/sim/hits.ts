@@ -70,7 +70,9 @@ const grab = (fighters: readonly Fighter[]): readonly Fighter[] => {
   const from = fighters.find(({ act }) => act === "throw")
   if (!from) return fighters
   const [nearest] = fighters
-    .filter((to) => to !== from && canBeHit(to) && reaches(from, to))
+    .filter(
+      (to) => to !== from && canBeHit(to) && !isSteady(to) && reaches(from, to),
+    )
     .toSorted((a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x))
   if (!nearest) return fighters
   return fighters.map((each) => {
