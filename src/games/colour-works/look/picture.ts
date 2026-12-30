@@ -18,6 +18,7 @@ import { createHaze } from "./mist"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { frameLeft } from "./panorama"
+import { createVines } from "./vines"
 import { drawStrokes } from "./strokes"
 import { createSplats, isComing } from "./splats"
 import { fillOf, HEIGHT, PLACE, SHAPES, WIDTH, type PartId } from "./shapes"
@@ -174,7 +175,8 @@ export const createPicture = () => {
     sheep.sheep,
   )
   const plate = createPlate()
-  picture.addChild(frame, clip, canvas, plate.plate)
+  const vines = createVines()
+  picture.addChild(frame, clip, canvas, vines.vines, plate.plate)
 
   const ageOf = (id: PartId, ages: readonly (number | null)[]) =>
     ages[PARTS.findIndex((part) => part.id === id)]
@@ -193,6 +195,8 @@ export const createPicture = () => {
       lights.draw(ageOf("walls", ages))
       haze.draw(moment)
       frame.alpha = left
+      vines.draw(moment)
+      vines.vines.alpha = left
       // All that moves in it can go anywhere then.
       if (isOpen && canvas.mask) {
         canvas.mask = null
