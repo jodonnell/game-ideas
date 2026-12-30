@@ -503,13 +503,13 @@ export const createArena = () => {
       }
     },
     /** How far whoever stands there is below where the platform hangs. */
-    sunkAt({ x, y }: Vector, alpha: number) {
+    sunkAt({ x, y }: Vector) {
       const platform = platforms.find(({ place }) => {
         return (
           place.y === y && Math.abs(x - place.x - place.width / 2) < place.width
         )
       })
-      return platform ? heightAt(platform, x, alpha) - y : 0
+      return platform ? heightAt(platform, x, 1) - y : 0
     },
   }
 }

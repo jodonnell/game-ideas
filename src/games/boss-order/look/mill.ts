@@ -175,7 +175,7 @@ export const drawBeam = () =>
     .rect(-MARGIN, BEAM - 5, WIDE, 5)
     .fill(COLORS.outline)
 
-/** A heavy board with iron at its ends, on two chains. */
+/** A heavy board with iron at its ends. */
 export const drawPlatform = (width: number) => {
   const platform = new Graphics()
   platform

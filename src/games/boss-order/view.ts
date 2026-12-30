@@ -12,7 +12,7 @@ import {
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
 import { createMusic } from "./look/music"
-import { smooth } from "./look/motion"
+import { createSpring, smooth } from "./look/motion"
 import { show } from "./look/show"
 import { createPieces } from "./look/pieces"
 import { createPlayerLook } from "./look/player"
@@ -22,6 +22,7 @@ import { createSparks } from "./look/sparks"
 import { FLOOR, PLATFORMS } from "./sim/arena"
 import {
   BOSS,
+  damageOf,
   eyeHeight,
   hasBounced,
   hasCrashed,
@@ -106,6 +107,9 @@ export const createView = (field: Container): View<State> => {
   )
   field.addChild(world, flash, hud.view)
 
+  /** How far the player goes down with a platform. */
+  const ride = createSpring(0)
+
   /** The steps in which things moved. */
   let time = 0
   /** All steps, also those in which everything stood still. */
@@ -155,8 +159,11 @@ export const createView = (field: Container): View<State> => {
     }
     if (now.boss.health === before.boss.health) return
     const hits = hitsOn(now.boss, before.bullets)
-    // Only a shot in the eye takes more than one.
-    const isInEye = before.boss.health - now.boss.health > hits.length
+    // A shot in the eye takes more than one, if there is more than one left.
+    const isInEye =
+      before.boss.health - now.boss.health > hits.length ||
+      (now.boss.health === 0 &&
+        hits.some((bullet) => damageOf(bullet, now.boss) > 1))
     for (const bullet of hits) {
       const { x, y, direction } = bullet
       sounds.play(isInEye ? "eyeHit" : "hit")
@@ -351,7 +358,10 @@ export const createView = (field: Container): View<State> => {
     }
     if (next.health === 0) {
       const { stepsOver } = now
-      if (stepsOver === 1) sounds.play("breaking")
+      if (stepsOver === 1) {
+        sounds.hush()
+        sounds.play("breaking")
+      }
       if (stepsOver < BREAK_STEPS) {
         shakeBy(0.15 + (0.5 * stepsOver) / BREAK_STEPS)
         if (stepsOver % 6 === 0) chips(x, y, 5, 12)
@@ -485,6 +495,9 @@ export const createView = (field: Container): View<State> => {
   }
 
   const showStones = (before: State, now: State) => {
+    if (now.boss.health === 0) {
+      for (const { x, y } of before.waves) dust(x, y, 12, UP, 8)
+    }
     for (const { x, y } of now.stones) {
       for (const platform of PLATFORMS) {
         const isOver = x > platform.x && x < platform.x + platform.width
@@ -541,6 +554,8 @@ export const createView = (field: Container): View<State> => {
         time,
       )
       arena.onStep(now.boss, hasBroken)
+      const stands = now.player.isStanding && now.player.health > 0
+      ride.goTo(stands ? arena.sunkAt(now.player) : 0, stands ? 0.7 : 0.15)
       if (isBreaking(now.boss)) dusk = Math.min(DUSK, dusk + 0.02)
       pieces.step(now.player)
       sparks.step()
@@ -564,8 +579,7 @@ export const createView = (field: Container): View<State> => {
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)
       player.draw(before.player, now.player, part, at)
-      const stands = now.player.isStanding && now.player.health > 0
-      player.view.y = stands ? arena.sunkAt(now.player, part) : 0
+      player.view.y = ride.at(part)
       sparks.draw(part)
       hud.draw(now, at)
       const shaken = shake ** 2 * 22

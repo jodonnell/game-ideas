@@ -288,7 +288,9 @@ export const createBossLook = () => {
   let roaring = 0
 
   const turnOn = (before: Boss, now: Boss) => {
-    if (isBounding(now) && now.act === "attack") {
+    if (now.health === 0) {
+      turn.goTo(turn.at(1), 1)
+    } else if (isBounding(now) && now.act === "attack") {
       turn.goTo(turn.at(1) + 0.17 * now.facing, 1)
     } else if (now.attack === "roll" && now.act === "sign" && !now.isAgain) {
       // It leans back, and then spins faster and faster where it is.

@@ -173,6 +173,10 @@ export const createSounds = () => {
         else playSound(note)
       }
     },
+    /** Nothing that was still to come is heard. */
+    hush() {
+      toCome = []
+    },
     step() {
       toCome = toCome.map(({ note, stepsLeft }) => ({
         note,
