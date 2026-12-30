@@ -98,7 +98,7 @@ export const createHud = () => {
           .fill(COLORS.outline)
       }
       for (let i = 0; i < PLAYER.health; i += 1) {
-        const x = BAR.x - 150 + i * 34
+        const x = BAR.x - 178 + i * 34
         const y = BAR.y + BAR.height / 2
         const isLast = player.health === 1 && i === 0
         const beat = isLast ? Math.max(0, Math.sin(time * 0.18)) * 4 : 0

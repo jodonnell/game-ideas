@@ -2,7 +2,7 @@ import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { betweenWalls, FLOOR, PLATFORMS } from "./arena"
 
-export const PLAYER = { width: 36, health: 4 } as const
+export const PLAYER = { width: 36, health: 5 } as const
 
 const RUN_SPEED = 400 / STEPS_PER_SECOND
 /** Added to the falling speed in each step: more on the way down. */

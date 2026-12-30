@@ -5,7 +5,7 @@ import { FIELD } from "@/src/sim/field"
 import { betweenWalls, FLOOR } from "./arena"
 
 /** Its very rim is only stone dust: it hurts a little further in. */
-export const BOSS = { reach: 96, hurts: 86, health: 120 } as const
+export const BOSS = { reach: 96, hurts: 86, health: 150 } as const
 /** `y` is from the middle of the boss. */
 export const EYE = { y: -19, reach: 37 } as const
 const EYE_DAMAGE = 3
