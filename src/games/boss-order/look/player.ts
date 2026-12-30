@@ -14,6 +14,7 @@ import { between, createSpring, smooth } from "./motion"
 const SIZE = 1.42
 const MIDDLE = 28
 const CHEER_STEPS = 44
+const CAP_STEPS = 95
 const CHEER_HEIGHT = 120
 /** The tail of their cap. */
 const TAIL = { links: 7, link: 9 } as const
@@ -23,7 +24,30 @@ export const createPlayerLook = () => {
   const view = new Container()
   const tail = new Graphics()
   const body = new Graphics()
-  view.addChild(tail, body)
+  /** All that is left of them once they are beaten. */
+  const cap = new Graphics()
+    .poly([-26, 0, -14, -26, 4, -36, 28, -22, 40, -2, 32, 2, 20, -12, 24, 0])
+    .fill(COLORS.playerLight)
+    .stroke({ color: COLORS.outline, width: 6, join: "round" })
+    .circle(38, 2, 10)
+    .fill(COLORS.playerLight)
+    .stroke({ color: COLORS.outline, width: 5 })
+    .roundRect(-31, -5, 58, 11, 5)
+    .fill(COLORS.white)
+    .stroke({ color: COLORS.outline, width: 5 })
+  cap.visible = false
+  view.addChild(tail, body, cap)
+  /** For how many steps they have been beaten. */
+  let fallen = 0
+  /** It is thrown up, sails down from side to side, and lies there. */
+  const drawCap = (x: number, y: number, steps: number) => {
+    const left = Math.max(0, 1 - steps / CAP_STEPS)
+    const swing = Math.sin(steps * 0.1) * left
+    const height = 210 * left * Math.min(1, steps / 14)
+    cap.visible = true
+    cap.position.set(x + swing * 60, y - 6 - height)
+    cap.rotation = swing * 0.6
+  }
 
   let links: readonly Vector[] = []
   let linksBefore: readonly Vector[] = []
@@ -69,6 +93,7 @@ export const createPlayerLook = () => {
     view,
     onStep(before: Player, now: Player, hasWon: boolean) {
       if (hasWon) cheered += 1
+      if (now.health === 0) fallen += 1
       const way = now.x - before.x
       strideBefore = stride
       stride += Math.abs(way) * 0.045
@@ -110,8 +135,11 @@ export const createPlayerLook = () => {
       const isHurt = isKnocked(now)
       const x = between(before.x, now.x, alpha)
       const y = between(before.y, now.y, alpha)
-      view.visible = now.health > 0
-      view.alpha = now.safe > 0 && time % 10 < 5 && !isHurt ? 0.4 : 1
+      body.visible = now.health > 0
+      tail.visible = body.visible
+      if (now.health === 0) drawCap(x, y, fallen + alpha)
+      const isSafe = now.safe > 0 && now.health > 0 && !isHurt
+      view.alpha = isSafe && time % 10 < 5 ? 0.65 : 1
       const own = (color: string) => (isHurt ? COLORS.white : color)
 
       tail.clear()

@@ -45,9 +45,8 @@ const lookedAt = ({ boss, player, stones }: State): Vector => {
   const isWaiting = boss.attack === "stones" && boss.act === "attack"
   const [lowest] = stones.toSorted((a, b) => b.y - a.y)
   if (isWaiting && lowest) return lowest
-  return player.health > 0
-    ? { x: player.x, y: player.y - PLAYER_MIDDLE }
-    : { x: boss.x, y: boss.y - BOSS.reach }
+  // Once the player is beaten, that is their cap.
+  return { x: player.x, y: player.y - PLAYER_MIDDLE }
 }
 
 export const createView = (field: Container): View<State> => {
@@ -498,7 +497,10 @@ export const createView = (field: Container): View<State> => {
           ? Math.min(1, (now.stepsOver + part) / BREAK_STEPS)
           : 0
       arena.draw(part, at)
-      show(dark, breaking < 1 ? 0.8 * Math.min(1, breaking * 3) : 0)
+      const lost = now.player.health === 0 ? (now.stepsOver + part) / 60 : 0
+      const darkness =
+        breaking < 1 ? Math.max(0.8 * breaking * 3, 0.55 * lost) : 0
+      show(dark, Math.min(lost > 0 ? 0.55 : 0.8, darkness))
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)

@@ -104,7 +104,7 @@ const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
     return { lid: 0, frown: -0.3, gape: 1, squash: 0, tremble: 5 }
   }
   if (isGlad && boss.act === "rest") {
-    return { ...CALM, lid: 0.45, gape: laugh * 0.8, squash: laugh * 0.07 }
+    return { ...CALM, lid: 0.3, gape: laugh, squash: laugh * 0.16 - 0.04 }
   }
   if (boss.act === "enter") {
     // It opens its eye after it has come down, and roars.

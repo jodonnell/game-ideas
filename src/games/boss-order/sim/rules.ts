@@ -30,7 +30,7 @@ import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 export const STOP_STEPS = { hurt: 8, angry: 20, end: 24 } as const
 
 /** How long the last blow is watched before the words come. */
-export const END_STEPS = { won: 200, lost: 70 } as const
+export const END_STEPS = { won: 200, lost: 110 } as const
 
 export type State = Readonly<{
   /** How long the fight took so far. */
