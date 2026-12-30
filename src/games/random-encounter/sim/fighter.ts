@@ -55,7 +55,7 @@ export type Fighter = Readonly<{
 export const BODIES: Readonly<
   Record<Kind, Readonly<{ health: number; half: number; tall: number }>>
 > = {
-  player: { health: 100, half: 24, tall: 100 },
+  player: { health: 100, half: 34, tall: 100 },
   slime: { health: 110, half: 38, tall: 56 },
   knight: { health: 64, half: 30, tall: 116 },
   mage: { health: 36, half: 24, tall: 104 },
