@@ -4,6 +4,7 @@ import { feedsOf, type Factory } from "../sim/factory"
 import { BLUE, isClose, YELLOW, type Colour } from "../sim/colour"
 import {
   CELL,
+  cellNear,
   centreOf,
   COLUMNS,
   inletOf,
@@ -30,8 +31,15 @@ const place = (column: number, row: number): Vector => ({
   y: (row + 0.5) * CELL,
 })
 const FIRST_MIXER = place(12, 4)
-const BLUE_SHORE = place(5, 2)
-const YELLOW_SHORE = place(6, 7)
+/** Where to draw a paint from: the first that no belt runs along. */
+const BLUE_SHORES = [place(5, 2), place(4, 3), place(4, 1)]
+const YELLOW_SHORES = [place(6, 7), place(6, 8), place(6, 9)]
+const freeShore = (things: Factory["things"], shores: readonly Vector[]) =>
+  shores.find(({ x, y }) => {
+    const cell = cellNear({ x: x + 3 * CELL, y })
+    const thing = things[cell]
+    return !thing || thing.kind !== "belt" || /up|down/.test(thing.lanes[0].to)
+  }) ?? shores[0]
 
 /** To the inlet of a part, along its row. */
 const toInlet = (part: number, { x, y }: Vector): Line => {
@@ -89,14 +97,14 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
       paintInto(things, mixer, side),
     )
     const shores = [
-      ...(paints.includes(BLUE) ? [] : [BLUE_SHORE]),
-      ...(paints.includes(YELLOW) ? [] : [YELLOW_SHORE]),
+      ...(paints.includes(BLUE) ? [] : [freeShore(things, BLUE_SHORES)]),
+      ...(paints.includes(YELLOW) ? [] : [freeShore(things, YELLOW_SHORES)]),
     ]
     return {
       words:
         shores.length === 2
           ? "Drag blue into it, and yellow"
-          : shores[0] === YELLOW_SHORE
+          : paints.includes(BLUE)
             ? "Now yellow"
             : "Now blue",
       lines: shores.map((shore) => [
