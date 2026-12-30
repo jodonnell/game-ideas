@@ -19,8 +19,11 @@ import { createSplinters } from "./splinters"
 /** The longest run since the page was opened, in steps. */
 let best = 0
 
-/** In the last beats of a stage, the next mirrors are shown, but not yet real. */
+/** In the last beats of a stage, the next cracks grow in from the rim. */
 const ANNOUNCED_BEATS = 4
+
+/** Once the last stones are gone, the next reflections show, but aren't yet real. */
+const FORESEEN_BEATS = 1.5
 
 /** For how long after a crack light ties the player to their reflections. */
 const TIED_BEATS = 4
@@ -195,17 +198,14 @@ export const createView = (field: Container): View<State> => {
         : now.lasted - 1 + (now.lasted === 0 ? 1 : alpha)
       const { stage, beat } = beatAt(now.lasted)
       const place = between(before.place, now.place, alpha)
-      const announced = Math.max(
-        0,
-        (beat - stageAt(stage).bars * BAR_BEATS + ANNOUNCED_BEATS) /
-          ANNOUNCED_BEATS,
-      )
+      const left = stageAt(stage).bars * BAR_BEATS - beat
 
       // The glass gives a little more on each beat, and snaps back as it cracks.
-      const given = Math.ceil(announced * ANNOUNCED_BEATS)
+      const jolts = Math.max(0, Math.floor(ANNOUNCED_BEATS - left))
       const jolt = 1 - Math.exp(-8 * (beat % 1))
-      const slip = given === 0 ? 0 : 7 * (given - 1 + jolt)
-      glass.slip(mirrorsAt(stage + 1).map(angleOf), now.hit ? 0 : slip)
+      const given = left < ANNOUNCED_BEATS ? jolts + jolt : 0
+      const isForeseen = left < FORESEEN_BEATS
+      glass.slip(mirrorsAt(stage + 1).map(angleOf), now.hit ? 0 : 7 * given)
 
       middle.scale.set(1 + 0.05 * punch * punch)
       const shake = isCalm.matches ? 0 : 9 * punch * punch
@@ -217,7 +217,7 @@ export const createView = (field: Container): View<State> => {
       const here = selvesAt(place, stage)
       const next = selvesAt(place, stage + 1)
       selves.show(here.filter((_, i) => i !== now.hit?.self))
-      ghosts.show(announced > 0 ? next.slice(1) : [])
+      ghosts.show(isForeseen ? next.slice(1) : [])
       mark.visible = stage > 0 && now.hit?.self !== 0
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
       wakes.clear()
@@ -229,7 +229,7 @@ export const createView = (field: Container): View<State> => {
         )
       }
       ties.clear()
-      if (!now.hit && announced > 0) drawTies(ties, next, { beat, alpha: 1 })
+      if (!now.hit && isForeseen) drawTies(ties, next, { beat, alpha: 1 })
       else if (!now.hit && beat < TIED_BEATS) {
         drawTies(ties, here, { beat, alpha: 1 - beat / TIED_BEATS })
       }
@@ -242,7 +242,10 @@ export const createView = (field: Container): View<State> => {
         drawCrack(cracks, mirror, { grown: 1, healed })
       }
       for (const mirror of mirrorsAt(stage + 1)) {
-        drawCrack(cracks, mirror, { grown: announced, healed: 0 })
+        drawCrack(cracks, mirror, {
+          grown: given / ANNOUNCED_BEATS,
+          healed: 0,
+        })
       }
 
       danger.clear()

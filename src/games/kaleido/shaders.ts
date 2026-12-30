@@ -197,10 +197,10 @@ void main() {
   color *= 1.0 + 0.5 * pane.slope;
 
   // In a lit pane, ripples go from the lead to its middle, slowly enough not to flicker.
-  float ripple = pane.edge * life.z - flowed.x * 2.2;
+  float ripple = pane.edge * life.z - flowed.x * 1.1;
   float soft = min(fwidth(ripple), 0.5);
   float wave = abs(fract(ripple) - 0.5) * 2.0;
-  color *= 1.0 - 0.48 * lit * smoothstep(0.5 - soft, 0.5 + soft, wave);
+  color *= 1.0 - 0.44 * lit * smoothstep(0.5 - soft, 0.5 + soft, wave);
 
   // As the look changes, the old panes shrink into nothing and the new ones grow.
   float gone = 1.0 - smoothstep(0.0, which == 1 ? 260.0 : 150.0, abs(radius - uWave));

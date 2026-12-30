@@ -6,7 +6,7 @@ const REACH = 760
 const PIECES = 26
 
 type Crack = Readonly<{
-  /** How far it has grown from the middle outwards, from 0 to 1. */
+  /** How far it has grown from the rim to the middle, from 0 to 1. */
   grown: number
   /** How far it has turned from a crack into the clean edge of a mirror, 0 to 1. */
   healed: number
@@ -14,7 +14,7 @@ type Crack = Readonly<{
 
 /** How far a crack strays from straight, piece by piece: always the same way. */
 const strayAt = (piece: number) =>
-  piece === 0 ? 0 : Math.sin(piece * 12.9898) * 4 * (piece % 2 ? 1 : -1)
+  piece === PIECES ? 0 : Math.sin(piece * 12.9898) * 4 * (piece % 2 ? 1 : -1)
 
 const trace = (
   graphics: Graphics,
@@ -23,13 +23,15 @@ const trace = (
 ) => {
   for (const end of [mirror, mirror + TURN / 2]) {
     const angle = angleOf(end)
-    graphics.moveTo(0, 0)
     const pieces = PIECES * grown
-    for (let i = 1; i <= Math.ceil(pieces); i += 1) {
-      const radius = (Math.min(i, pieces) / PIECES) * REACH
-      const { x, y } = pointAt(angle, radius)
+    for (let i = 0; i <= Math.ceil(pieces); i += 1) {
+      const radius = (1 - Math.min(i, pieces) / PIECES) * REACH
+      const point = pointAt(angle, radius)
       const stray = strayAt(i) * (1 - healed)
-      graphics.lineTo(x + Math.cos(angle) * stray, y + Math.sin(angle) * stray)
+      const x = point.x + Math.cos(angle) * stray
+      const y = point.y + Math.sin(angle) * stray
+      if (i === 0) graphics.moveTo(x, y)
+      else graphics.lineTo(x, y)
     }
   }
 }
