@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { placeAt, SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
 import { hits, isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
 
-const thorn: Shape = { place: 0, stones: 1, arrives: 200, speed: 3, lasts: 0 }
+const thorn: Shape = { place: 0, stones: 1, arrives: 200, speed: 3 }
 
 /** All steps in which a shape hits a self that stays at a place. */
 const hitSteps = (shape: Shape, place: number) =>
@@ -41,12 +41,6 @@ describe("a shape", () => {
     const atEdge = hitSteps(thorn, thorn.place + SECTOR / 2)
     expect(atPoint[0]).toBeLessThan(atEdge[0])
     expect(atPoint.at(-1)).toBeGreaterThan(atEdge.at(-1) ?? 0)
-  })
-
-  it("stays on the circle for longer if it lasts", () => {
-    const steps = hitSteps(thorn, thorn.place)
-    const long = hitSteps({ ...thorn, lasts: 40 }, thorn.place)
-    expect(long).toHaveLength(steps.length + 40)
   })
 
   it("is past once it can't hit any more", () => {

@@ -10,24 +10,18 @@ export type Shape = Readonly<{
   arrives: number
   /** How far it comes in a step. */
   speed: number
-  /** For how many steps more than a short one it is on the circle. */
-  lasts: number
 }>
 
 /** How far a stone is cut in at its sides, before and behind. */
 export const CUT = 11
-/** How long a short shape is, from point to point. */
-const DEPTH = 28
+/** How long a stone is, from point to point. */
+export const DEPTH = 28
 /** How far a self reaches in and out. It is a little less than it looks. */
 const REACH = 7
 
 /** How far a shape's points are from the middle. */
 export const pointsAt = ({ arrives, speed }: Shape, step: number): number =>
   ORBIT + (arrives - step) * speed
-
-/** How far its back is behind its points. */
-export const depthOf = ({ lasts, speed }: Shape): number =>
-  DEPTH + lasts * speed
 
 /** Whether a shape hits a self at a place. */
 export const hits = (shape: Shape, place: number, step: number): boolean => {
@@ -39,12 +33,9 @@ export const hits = (shape: Shape, place: number, step: number): boolean => {
   const fromPoint = Math.abs(inStone - SECTOR / 2) / (SECTOR / 2)
   const cut = fromPoint * CUT
   const points = pointsAt(shape, step)
-  return (
-    points + cut < ORBIT + REACH &&
-    points + depthOf(shape) - cut > ORBIT - REACH
-  )
+  return points + cut < ORBIT + REACH && points + DEPTH - cut > ORBIT - REACH
 }
 
 /** Whether it is too far in to hit anyone any more. */
 export const isPast = (shape: Shape, step: number): boolean =>
-  pointsAt(shape, step) + depthOf(shape) <= ORBIT - REACH
+  pointsAt(shape, step) + DEPTH <= ORBIT - REACH

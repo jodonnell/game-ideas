@@ -13,7 +13,6 @@ const SECTORS = TURN / SECTOR
 type Row = Readonly<{
   beat: number
   blocked: readonly number[]
-  beats?: number
 }>
 
 /** It fills a bar, and leaves the last beat of it free. */
@@ -114,11 +113,12 @@ const FOR_TWO: readonly Pattern[] = [
     ],
   },
   {
-    name: "knock",
+    // Apart, close together, and apart again
+    name: "clap",
     rows: [
-      { beat: 0, blocked: [3], beats: 2 },
-      { beat: 0, blocked: [0, 6] },
-      { beat: 2, blocked: [1, 2, 4, 5] },
+      { beat: 0, blocked: allBut([2, 3, 4, 8, 9, 10]) },
+      { beat: 1, blocked: allBut([0, 1, 5, 6, 7, 11]) },
+      { beat: 2, blocked: allBut([2, 3, 4, 8, 9, 10]) },
     ],
   },
 ]
@@ -149,11 +149,12 @@ const FOR_THREE: readonly Pattern[] = [
     ],
   },
   {
-    name: "rooms",
+    // Now it is the one side of each that is open, then the other
+    name: "sway",
     rows: [
-      { beat: 0, blocked: [0, 3, 6, 9], beats: 2 },
-      { beat: 1, blocked: [1, 7] },
-      { beat: 2, blocked: [2, 8] },
+      { beat: 0, blocked: [0, 2, 3, 6, 8, 9] },
+      { beat: 1, blocked: [0, 1, 3, 6, 7, 9] },
+      { beat: 2, blocked: [0, 2, 3, 6, 8, 9] },
     ],
   },
 ]
@@ -209,7 +210,7 @@ export const shapesOf = (
 ): readonly Shape[] => {
   const { beatSteps, speed } = stageAt(stage)
   const [mirror = 0] = mirrorsAt(stage)
-  return rows.flatMap(({ beat, blocked, beats = 0 }) =>
+  return rows.flatMap(({ beat, blocked }) =>
     together(
       blocked.map((sector) =>
         sectorAt((isFlipped ? SECTORS - sector : sector) + turned),
@@ -219,7 +220,6 @@ export const shapesOf = (
       stones,
       arrives: starts + beat * beatSteps,
       speed,
-      lasts: beats * beatSteps,
     })),
   )
 }

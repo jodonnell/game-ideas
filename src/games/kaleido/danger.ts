@@ -1,7 +1,7 @@
 import type { Graphics } from "pixi.js"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
-import { CUT, depthOf, pointsAt, type Shape } from "./sim/shapes"
+import { CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
 
 const DARK = "#07060c"
 /** The facets of a stone: to the left and right, before and behind. */
@@ -79,34 +79,27 @@ const drawStone = (
   }
 }
 
-/** Draws a shape as a row of cut stones, or as several rows if it lasts. */
+/** Draws a shape as a row of cut stones. */
 export const drawShape = (
   graphics: Graphics,
   shape: Shape,
   drawing: Drawing,
 ) => {
-  const tip = pointsAt(shape, drawing.time)
-  if (tip > BEGINS) return
+  const from = pointsAt(shape, drawing.time)
+  if (from > BEGINS) return
   // Far out, stones are longer, as they are wider there too. On the circle, they
   // are just what hits.
-  const larger = Math.max(1, 1 + 0.5 * (tip / ORBIT - 1))
-  const end = tip + depthOf(shape) + (larger - 1) * 2 * CUT
-  const rows = Math.max(1, Math.round((end - tip) / 50))
-  const long = (end - tip) / rows
-  for (let row = rows - 1; row >= 0; row -= 1) {
-    const from = tip + row * long
-    const to = from + long
-    const grown = Math.min(
-      1,
-      (BEGINS - tip) / (BEGINS - GROWN),
-      1 - (ORBIT - 8 - to) / SHRINKS,
-    )
-    if (grown <= 0.02) continue
-    // One that lasts has no gaps along it that could look like a way through.
-    const cut = CUT * larger * (rows > 1 ? 0.4 : 1)
-    for (let i = 0; i < shape.stones; i += 1) {
-      const place = shape.place + (i + 0.5 - shape.stones / 2) * SECTOR
-      drawStone(graphics, angleOf(place), { from, to, cut, grown }, drawing)
-    }
+  const larger = Math.max(1, 1 + 0.5 * (from / ORBIT - 1))
+  const to = from + DEPTH + (larger - 1) * 2 * CUT
+  const grown = Math.min(
+    1,
+    (BEGINS - from) / (BEGINS - GROWN),
+    1 - (ORBIT - 8 - to) / SHRINKS,
+  )
+  if (grown <= 0.02) return
+  const row = { from, to, cut: CUT * larger, grown }
+  for (let i = 0; i < shape.stones; i += 1) {
+    const place = shape.place + (i + 0.5 - shape.stones / 2) * SECTOR
+    drawStone(graphics, angleOf(place), row, drawing)
   }
 }
