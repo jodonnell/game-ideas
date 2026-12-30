@@ -36,20 +36,26 @@ const createAdvice = (wants: Colour) => {
   const drops = [0, 1].map(() => new Graphics(blobLook))
   const row = new Container()
   let out = 0
+  /** The paints that it asked for more of last. */
+  let asked: readonly Colour[] = []
 
   /** Sets what is in the row one after another, and the bubble around it. */
   const arrange = (wrong: Colour) => {
-    const lacks = isMixed ? [] : lackOf(wrong, wants)
+    const lacks = lackOf(wrong, wants)
+    // It has more now than it lacked before: more of something else would only
+    // send the player back and forth.
+    const spare = lackOf(wants, wrong).filter((paint) => asked.includes(paint))
+    const isOver = spare.length > 0
+    if (!isOver) asked = lacks
+    const told = isMixed ? [] : isOver ? spare : lacks
     got.visible = !isMixed
     words.text = isMixed
       ? "mix these paints first"
-      : isNear(wrong, wants)
-        ? "needs a bit more"
-        : "needs more"
+      : `${isOver ? "has" : "needs"} ${isNear(wrong, wants) ? "a bit " : ""}${isOver ? "too much" : "more"}`
     got.tint = paintOf(wrong)
     drops.forEach((drop, i) => {
-      drop.visible = i < lacks.length
-      if (i < lacks.length) drop.tint = paintOf(lacks[i])
+      drop.visible = i < told.length
+      if (i < told.length) drop.tint = paintOf(told[i])
     })
     let width = -SPACE
     for (const item of row.children.filter(({ visible }) => visible)) {
