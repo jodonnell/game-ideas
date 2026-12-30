@@ -1,16 +1,10 @@
 import { Container, Graphics, GraphicsContext } from "pixi.js"
 import { randomBelow, seedRandom } from "@/src/sim/random"
-import {
-  CELL,
-  CELLS,
-  centreOf,
-  inletOf,
-  isLand,
-  lakeBeside,
-} from "../sim/ground"
+import { CELLS, centreOf, inletOf, isLand, lakeBeside } from "../sim/ground"
+import type { Factory } from "../sim/factory"
 import { PARTS } from "../sim/picture"
 import type { PartId } from "./shapes"
-import type { Moment } from "./moment"
+import { ease, type Moment } from "./moment"
 import { fade } from "./paint"
 
 const GREY = 0xa3a5aa
@@ -90,24 +84,29 @@ export const createMeadow = () => {
       const { id } = PARTS[part]
       const plant = new Graphics(PLANTS[id])
       const { x, y } = centreOf(cell)
-      plant.position.set(x + draw(CELL / 2) - 10, y + draw(CELL / 2) - 6)
+      // Clear of any belt in the cells beside it.
+      plant.position.set(x + draw(9) - 6, y + draw(7) - 3)
       const from = centreOf(inletOf(part))
       const far = Math.hypot(plant.x - from.x, plant.y - from.y)
       meadow.addChild(plant)
       const small = id === "leaves" || id === "hill" ? 0.8 : 0
-      return { plant, part, small, delay: far / WAVE_SPEED }
+      return { plant, cell, part, small, delay: far / WAVE_SPEED, room: 1 }
     })
 
   return {
     meadow,
-    draw({ ages, paints, seconds }: Moment) {
-      for (const { plant, part, small, delay } of plants) {
+    draw(things: Factory["things"], moment: Moment) {
+      const { ages, paints, seconds } = moment
+      for (const each of plants) {
+        const { plant, cell, part, small, delay } = each
+        // It makes way for what is built, and grows again after.
+        each.room = ease(each.room, things[cell] ? 0 : 1, 0.12, moment)
         const age = Math.max(0, (ages[part] ?? 0) - delay)
         const share = Math.min(1, age / 30)
         plant.tint = fade(GREY, paints[part], share)
         const swell = Math.sin(share * Math.PI) * 0.7
-        plant.scale.set(small + share * (1.1 - small) + swell)
-        plant.visible = plant.scale.x > 0
+        plant.scale.set(each.room * (small + share * (1.1 - small) + swell))
+        plant.visible = plant.scale.x > 0.02
         plant.rotation = Math.sin(seconds * 1.3 + plant.x) * 0.08 * share
       }
     },

@@ -17,6 +17,7 @@ import {
   type Side,
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
+import type { Factory } from "../sim/factory"
 import { createMeadow, WAVE_SPEED } from "./meadow"
 import type { Moment } from "./moment"
 import { fade, paintOf } from "./paint"
@@ -175,10 +176,10 @@ export const createGround = (paints: readonly Colour[]) => {
   ground.addChildAt(spread, 1)
   return {
     ground,
-    draw(moment: Moment) {
+    draw(things: Factory["things"], moment: Moment) {
       const { ages, paints, seconds, sinceEnd } = moment
       for (const lake of lakes) lake.draw(seconds)
-      meadow.draw(moment)
+      meadow.draw(things, moment)
       const waves = ages
         .flatMap((age, part) => (age === null ? [] : [{ age, part }]))
         .toSorted((a, b) => b.age - a.age)

@@ -157,7 +157,7 @@ export const createView = (field: Container): View<State> => {
         sinceEnd: shown.length === ages.length ? Math.min(...shown) : null,
       }
       drawnAt = time
-      ground.draw(moment)
+      ground.draw(now.factory.things, moment)
       belts.draw(
         now.factory,
         reached(now.factory.things),
