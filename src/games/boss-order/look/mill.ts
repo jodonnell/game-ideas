@@ -140,10 +140,11 @@ export const createLantern = () => {
       speed = (speed - swing * 0.004) * 0.988
       swing += speed
     },
-    draw(alpha: number, time: number) {
+    draw(alpha: number, time: number, day: number) {
       view.rotation =
         swing - speed * (1 - alpha) + Math.sin(time * 0.017) * 0.02
       halo.alpha = 0.88 + 0.08 * Math.sin(time * 0.21) * Math.sin(time * 0.083)
+      halo.alpha *= 1 - day
     },
   }
 }

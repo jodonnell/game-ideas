@@ -452,7 +452,9 @@ export const createArena = () => {
       show(glow, burning * (0.85 + 0.15 * Math.sin(time * 0.13)))
       motes.draw(time, burning, sunk - sinking * (1 - alpha))
       flow.draw(turned)
-      lantern.draw(alpha, time)
+      // It runs dry once the mill stands still.
+      show(flow.view, 1 - light)
+      lantern.draw(alpha, time, light)
       for (const { shadow, gear } of [
         { shadow: shadows[0], gear: large },
         { shadow: shadows[1], gear: small },

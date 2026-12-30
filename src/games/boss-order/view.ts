@@ -226,6 +226,22 @@ export const createView = (field: Container): View<State> => {
     if (now.player.health > 0 && hasLanded(before.player, now.player)) {
       arena.land(now.player)
       sounds.play("land")
+      if (y < FLOOR) {
+        // The boards creak, and flour falls through them.
+        sounds.play("creak")
+        sparks.burst({
+          x,
+          y: y + 34,
+          count: 14,
+          angle: -UP,
+          spread: 1.3,
+          speed: 2.5,
+          size: 8,
+          life: 46,
+          gravity: 0.08,
+          color: COLORS.moon,
+        })
+      }
       dust(x - 8, y, 4, Math.PI, 3)
       dust(x + 8, y, 4, 0, 3)
     }

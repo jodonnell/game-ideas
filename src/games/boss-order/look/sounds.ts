@@ -18,6 +18,17 @@ const SOUNDS = {
     { from: 520, to: 1500, seconds: 0.13, wave: "sine", volume: 0.13 },
     { from: 780, to: 2200, seconds: 0.1, wave: "sine", volume: 0.07, after: 4 },
   ],
+  creak: [
+    { from: 210, to: 150, seconds: 0.12, wave: "sawtooth", volume: 0.035 },
+    {
+      from: 170,
+      to: 235,
+      seconds: 0.16,
+      wave: "sawtooth",
+      volume: 0.03,
+      after: 8,
+    },
+  ],
   land: [{ from: 130, to: 60, seconds: 0.07, volume: 0.14 }],
   hurt: [
     { from: 420, to: 60, seconds: 0.4, wave: "sawtooth", volume: 0.2 },
