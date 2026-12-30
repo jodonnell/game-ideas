@@ -118,6 +118,7 @@ export const createView = (field: Container): View<State> => {
   let shake = 0
   /** How much nearer it all is for a moment, after a crash */
   let punch = 0
+  let drawnAt = 0
   let memory: ReturnType<typeof createMemory> | null = null
   let overAt: number | null = null
   /** How many instruments had dropped out from when on */
@@ -249,8 +250,10 @@ export const createView = (field: Container): View<State> => {
     band.draw(bandOf(now), { x: RUNNER_X, y: GROUND - height }, time, beat)
     sparks.draw(time, camera)
 
-    shake *= 0.86
-    punch *= 0.86
+    const calms = 0.86 ** clamp(time - drawnAt, 0, 6)
+    drawnAt = time
+    shake *= calms
+    punch *= calms
     const lean = wildness * 0.011 * Math.sin((beat * Math.PI) / 2)
     world.rotation = lean
     const nearer = caughtFor === null ? 0 : smooth(ramp(caughtFor, 6, 44))
@@ -279,6 +282,12 @@ export const createView = (field: Container): View<State> => {
       if (now.replay !== null || now.steps < before.steps) return
       if (now.lost !== before.lost) {
         losses.push({ from: now.steps, lost: now.lost })
+      }
+      const comesDown = stepAt(CHASE)
+      if (before.steps < comesDown && now.steps >= comesDown) {
+        // The hall has fallen in.
+        shake = 18
+        punch = 0.06
       }
       const camera = beatAt(now.steps) * BEAT_WIDTH
       for (const note of now.notes.slice(before.notes.length)) {

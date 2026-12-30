@@ -115,9 +115,10 @@ const levelOn = (levels: readonly Level[], bar: number): number => {
 export const isOwn = (voice: Note["voice"]) =>
   voice === "jump" || voice === "slide" || voice === "strike"
 
-export const levelOf = ({ at, voice }: Note): number => {
+export const levelOf = ({ at, voice, isWritten }: Note): number => {
   const bar = barOf(at)
-  const share = isOwn(voice) ? levelOn(LEAD, bar) : bar < 50 ? 1 : HELD_BACK
+  const isHeldBack = bar >= 50 && isWritten
+  const share = isOwn(voice) ? levelOn(LEAD, bar) : isHeldBack ? HELD_BACK : 1
   return levelOn(LEVELS, bar) * share
 }
 
