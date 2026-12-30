@@ -52,6 +52,9 @@ const FIRST_PLACE = TURN / 8
 export const begin = (seed: number): State =>
   beginAt(FIRST_PLACE, seedRandom(seed))
 
+/** A stick that is pushed up or down is off to the side by up to this. */
+const DRIFT = 0.2
+
 const findHit = (
   shapes: readonly Shape[],
   selves: readonly number[],
@@ -73,7 +76,8 @@ export const step = (state: State, { move, primary }: GameInput): State => {
       : { ...state, over, wantsAgain }
   }
   const lasted = state.lasted + 1
-  const place = placeAt(state.place + Math.sign(move.x))
+  const way = Math.abs(move.x) < DRIFT ? 0 : Math.sign(move.x)
+  const place = placeAt(state.place + way)
   const { stage, beat } = beatAt(lasted)
   const next =
     beat === 0

@@ -53,6 +53,12 @@ describe("the player", () => {
     const little = { ...NO_INPUT, move: { x: 0.4, y: 0.5 } }
     expect(step(start, little).place).toBe(step(start, right).place)
   })
+
+  it("stays where they are if a stick is pushed up and only drifts to the side", () => {
+    const start = begin(1)
+    const up = { ...NO_INPUT, move: { x: 0.05, y: -0.9 } }
+    expect(step(start, up).place).toBe(start.place)
+  })
 })
 
 /** The step in which a player who never moves is hit. */
