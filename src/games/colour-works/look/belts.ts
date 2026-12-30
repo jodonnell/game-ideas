@@ -7,15 +7,22 @@ import {
   type Lane,
   type Thing,
 } from "../sim/factory"
-import { CELL, centreOf, neighbour, opposite, type Side } from "../sim/ground"
+import {
+  CELL,
+  centreOf,
+  neighbour,
+  opposite,
+  wayTo,
+  type Side,
+} from "../sim/ground"
 import { paintOf } from "./paint"
 import { createPool } from "./pool"
-import { alongWay } from "./way"
+import { alongWay, angleOf, leadsNowhere } from "./way"
 
-const BELT = 0x3a3b42
-const RAIL = 0x5f6169
-const BRIDGE_RAIL = 0x9a9ca5
-const ARROW = 0x686a73
+const BELT = 0x50525c
+const RAIL = 0xd6d2c8
+const BRIDGE_RAIL = 0xf4f1ea
+const ARROW = 0x858893
 const BLOB_RADIUS = 9.2
 /** Of how many pieces a corner is drawn. */
 const SMOOTH = 10
@@ -23,9 +30,9 @@ const SMOOTH = 10
 const drawTrack = (froms: readonly Side[], to: Side, isOver: boolean) => {
   const track = new GraphicsContext()
   const layers = [
-    ...(isOver ? [{ width: 48, color: 0x000000, alpha: 0.22 }] : []),
-    { width: 34, color: isOver ? BRIDGE_RAIL : RAIL },
-    { width: 27, color: BELT },
+    ...(isOver ? [{ width: 42, color: 0x000000, alpha: 0.22 }] : []),
+    { width: 30, color: isOver ? BRIDGE_RAIL : RAIL },
+    { width: 24, color: BELT },
   ]
   for (const layer of layers) {
     for (const from of froms) {
@@ -52,6 +59,11 @@ const trackOf = (froms: readonly Side[], to: Side, isOver: boolean) => {
 const arrow = new GraphicsContext()
   .poly([-3.5, -7, 3.5, 0, -3.5, 7], false)
   .stroke({ width: 3, color: ARROW, cap: "round", join: "round" })
+
+/** At the end of a belt whose paint has nowhere to go. */
+const stop = new GraphicsContext()
+  .poly([-4, -9, 5, 0, -4, 9], false)
+  .stroke({ width: 5, color: 0xffffff, cap: "round", join: "round" })
 
 /** Of white and greys, so that it takes on any colour it is tinted with. */
 export const blobLook = new GraphicsContext()
@@ -161,7 +173,9 @@ export const createBelts = () => {
   const low = { tracks: createTracks(false), blobs: createBlobs() }
   const high = { tracks: createTracks(true), blobs: createBlobs() }
   const all = [low.tracks, low.blobs, high.tracks, high.blobs]
-  belts.addChild(...all.map(({ layer }) => layer))
+  const stopLayer = new Container()
+  const stops = createPool(stopLayer, () => new Graphics(stop))
+  belts.addChild(...all.map(({ layer }) => layer), stopLayer)
   return {
     belts,
     draw({ things }: Factory, time: number, alpha: number) {
@@ -179,6 +193,14 @@ export const createBelts = () => {
             ? []
             : feedsOf(things, cell).filter((side) => side !== to)
           const froms = feeds.length === 0 ? [opposite(to)] : feeds
+          const isStuck = lane.blobs[0]?.at === BELT_STEPS
+          if (isStuck && leadsNowhere(things, cell, to)) {
+            const { x, y } = centreOf(cell)
+            const far = CELL * 0.8 + Math.sin(time / 7) * 4
+            const mark = stops.next()
+            mark.position.set(x + wayTo(to).x * far, y + wayTo(to).y * far)
+            mark.rotation = angleOf(to)
+          }
           const level = i === 0 ? low : high
           level.tracks.draw(cell, froms, to, time, grown)
           for (const blob of lane.blobs) {
@@ -192,6 +214,7 @@ export const createBelts = () => {
         })
       })
       for (const each of all) each.finish()
+      stops.finish()
     },
   }
 }

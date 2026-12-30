@@ -1,5 +1,13 @@
 import type { Vector } from "@/src/sim/input"
-import { CELL, opposite, wayTo, type Side } from "../sim/ground"
+import type { Factory } from "../sim/factory"
+import {
+  CELL,
+  isInlet,
+  neighbour,
+  opposite,
+  wayTo,
+  type Side,
+} from "../sim/ground"
 
 const HALF = CELL / 2
 const angleTo = ({ x, y }: Vector) => Math.atan2(y, x)
@@ -31,4 +39,14 @@ export const alongWay = (from: Side, to: Side, share: number) => {
       y: end.y * sin - start.y * cos,
     }),
   }
+}
+
+/** Whether what leaves a cell by a side has nothing there to take it. */
+export const leadsNowhere = (
+  things: Factory["things"],
+  cell: number,
+  to: Side,
+): boolean => {
+  const next = neighbour(cell, to)
+  return next === null || (!things[next] && !isInlet(next))
 }

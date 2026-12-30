@@ -14,7 +14,7 @@ import { createSounds } from "./look/sounds"
 import { clicked, spotFor } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
-import { isPainted } from "./sim/factory"
+import { isAllPainted, isPainted } from "./sim/factory"
 import { PARTS } from "./sim/picture"
 import type { State } from "./sim/rules"
 
@@ -51,13 +51,13 @@ const createCursor = () => {
     cursor,
     draw({ cursor: place, factory, drag, sweep }: State, time: number) {
       const cell = cellAt(place)
+      cursor.visible = !isAllPainted(factory)
       box.visible = cell !== null
       if (cell !== null) box.position.copyFrom(centreOf(cell))
       const isFree = cell !== null && !drag && !sweep
       const spot = isFree ? spotFor(factory.things, cell) : null
-      // On a machine a click only turns it, so there is nothing new to show.
-      const isNew =
-        spot !== null && (factory.things[spot]?.kind ?? "belt") === "belt"
+      // It would hide what is there already.
+      const isNew = spot !== null && !factory.things[spot]
       const things = isNew
         ? factory.things.map((_, each) =>
             each === spot ? clicked(factory.things, spot) : null,
@@ -65,7 +65,8 @@ const createCursor = () => {
         : []
       ghost.machines.visible = isNew
       ghost.draw({ ...factory, things }, time, 0, () => false)
-      turn.visible = spot !== null && !isNew
+      const pointed = spot === null ? null : factory.things[spot]
+      turn.visible = pointed !== null && pointed.kind !== "belt"
       if (spot !== null) {
         const { x, y } = centreOf(spot)
         turn.position.set(x + CELL * 0.72, y - CELL * 0.72)

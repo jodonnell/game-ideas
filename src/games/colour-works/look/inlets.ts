@@ -13,18 +13,28 @@ const DARK = 0x33343a
 /** Between two things in a bubble. */
 const SPACE = 7
 
-/** Comes out over an inlet that got a wrong colour: that, and what it lacks. */
+/** How long a player is left to see for themselves what is missing. */
+const THINK_SECONDS = 7
+
+/**
+ * Comes out over an inlet that got a wrong colour. It holds that against the one
+ * that is wanted, and tells only later what it lacks.
+ */
 const createAdvice = (wants: Colour) => {
   const bubble = new Container()
   const back = new Graphics()
   const got = new Graphics(blobLook)
+  const goal = new Graphics(blobLook)
+  goal.tint = paintOf(wants)
   const drops = [0, 1].map(() => new Graphics(blobLook))
   const row = new Container()
   let out = 0
 
   /** Sets what is in the row one after another, and the bubble around it. */
-  const arrange = (wrong: Colour) => {
-    const lacks = lackOf(wrong, wants)
+  const arrange = (wrong: Colour, isTold: boolean) => {
+    const lacks = isTold ? lackOf(wrong, wants) : []
+    words.text = isTold ? "needs more" : "is not"
+    goal.visible = !isTold
     got.tint = paintOf(wrong)
     drops.forEach((drop, i) => {
       drop.visible = i < lacks.length
@@ -42,19 +52,26 @@ const createAdvice = (wants: Colour) => {
       .poly([-6, 15, 6, 15, 0, 23])
       .fill(DARK)
   }
-  const words = createWords("needs more", 16, () => shown && arrange(shown))
-  row.addChild(got, words, ...drops)
+  const words = createWords("", 16, () => shown && arrange(shown, isTold))
+  row.addChild(got, words, goal, ...drops)
   bubble.addChild(back, row)
   bubble.position.set(8, -36)
   let shown: Colour | null = null
+  let since = 0
+  let isTold = false
   return {
     bubble,
     draw(wrong: Colour | null, moment: Moment) {
       out = ease(out, wrong ? 1 : 0, 0.15, moment)
       bubble.visible = out > 0.02
       bubble.scale.set(out)
-      if (wrong && wrong !== shown) arrange(wrong)
+      // Each blob is a new object, but the same paint is no new try.
+      const isNew = wrong && (!shown || paintOf(wrong) !== paintOf(shown))
+      if (isNew) since = moment.seconds
+      const isLate = moment.seconds - since > THINK_SECONDS
+      if (wrong && (isNew || isLate !== isTold)) arrange(wrong, isLate)
       shown = wrong
+      isTold = isLate
     },
   }
 }

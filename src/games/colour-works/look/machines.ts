@@ -8,7 +8,6 @@ import {
 } from "../sim/factory"
 import {
   centreOf,
-  isInlet,
   lakeBeside,
   middleOfLake,
   neighbour,
@@ -19,7 +18,7 @@ import {
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
 import { paintOf } from "./paint"
-import { angleOf } from "./way"
+import { angleOf, leadsNowhere } from "./way"
 
 const DARK = 0x33343a
 const METAL = 0xd9dade
@@ -99,15 +98,6 @@ const incoming = (
   if (thing?.kind !== "belt") return thing?.colour ?? null
   const lane = thing.lanes.find(({ to }) => to === opposite(side))
   return lane?.blobs[0]?.colour ?? null
-}
-
-const leadsNowhere = (
-  things: Factory["things"],
-  cell: number,
-  { to }: Thing & { to: Side },
-) => {
-  const next = neighbour(cell, to)
-  return next === null || (!things[next] && !isInlet(next))
 }
 
 type Machine = Extract<Thing, { kind: "pump" | "mixer" }>
@@ -190,7 +180,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       machine.scale.set(pop((time - since) / 14))
       const wait = Math.max(0, thing.wait - alpha)
       // It reaches out for as long as its paint has nowhere to go.
-      const reach = leadsNowhere(things, cell, thing)
+      const reach = leadsNowhere(things, cell, thing.to)
         ? 2 + Math.sin(time / 7) * 3
         : 0
       const inner = kind === "mixer" ? 5 : 0
