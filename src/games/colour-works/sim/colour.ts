@@ -32,17 +32,29 @@ export const isClose = isWithin(TOLERANCE)
 /** Whether two are the same but for how a computer counts. */
 export const isSame = isWithin(1e-6)
 
+/** How much more of each paint one colour has than another. */
+const moreIn = (colour: Colour, other: Colour) => {
+  const shares = [
+    { paint: RED, share: colour.red - other.red },
+    { paint: YELLOW, share: colour.yellow - other.yellow },
+    { paint: BLUE, share: colour.blue - other.blue },
+  ]
+  return { shares, most: Math.max(...shares.map(({ share }) => share)) }
+}
+
 /** The paints that would do most to turn a colour into another. */
 export const lackOf = (colour: Colour, wanted: Colour): readonly Colour[] => {
-  const lacks = [
-    { paint: RED, share: wanted.red - colour.red },
-    { paint: YELLOW, share: wanted.yellow - colour.yellow },
-    { paint: BLUE, share: wanted.blue - colour.blue },
-  ]
-  const most = Math.max(...lacks.map(({ share }) => share))
-  return lacks
+  const { shares, most } = moreIn(wanted, colour)
+  return shares
     .filter(({ share }) => share > 0 && share > most * 0.6)
     .map(({ paint }) => paint)
+}
+
+/** The paints that a colour has too much of, unless more of others is missing. */
+export const spareIn = (colour: Colour, wanted: Colour): readonly Colour[] => {
+  const [spare, lack] = [moreIn(colour, wanted), moreIn(wanted, colour)]
+  // If they are as far off as each other, they only seem to differ.
+  return spare.most > lack.most - 1e-6 ? lackOf(wanted, colour) : []
 }
 
 /** More than so many parts can't be counted at a glance. */

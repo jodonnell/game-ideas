@@ -1,5 +1,5 @@
 import { Container, Graphics } from "pixi.js"
-import { isClose, lackOf, type Colour } from "../sim/colour"
+import { isClose, lackOf, spareIn, type Colour } from "../sim/colour"
 import { isPainted, type Factory } from "../sim/factory"
 import { CELL, centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
@@ -72,7 +72,7 @@ const createAdvice = (wants: Colour) => {
     const lacks = lackOf(wrong, wants)
     // It has more now than it lacked before: more of something else would only
     // send the player back and forth.
-    const spare = lackOf(wants, wrong).filter((paint) => asked.includes(paint))
+    const spare = spareIn(wrong, wants).filter((paint) => asked.includes(paint))
     const isOver = spare.length > 0
     if (!isOver) asked = lacks
     const isTold = answer === "lacks"

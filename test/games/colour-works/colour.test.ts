@@ -7,6 +7,7 @@ import {
   lackOf,
   partsOf,
   RED,
+  spareIn,
   YELLOW,
   type Colour,
 } from "@/src/games/colour-works/sim/colour"
@@ -62,6 +63,18 @@ describe("what a colour lacks to be another", () => {
   it("leaves out what is hardly missing next to the rest", () => {
     const nearlyRed = blend([RED, RED, RED, RED, RED, RED, YELLOW])
     expect(lackOf(nearlyRed, blend([RED, YELLOW, BLUE, BLUE]))).toEqual([BLUE])
+  })
+})
+
+describe("what a colour has too much of to be another", () => {
+  it("is the paint that there is more of than was wanted", () => {
+    const LIME = blend([YELLOW, YELLOW, BLUE])
+    expect(spareIn(LIME, GREEN)).toEqual([YELLOW])
+  })
+
+  it("isn't told if something else is missing more", () => {
+    const orange = blend([RED, YELLOW])
+    expect(spareIn(orange, blend([RED, YELLOW, BLUE]))).toEqual([])
   })
 })
 
