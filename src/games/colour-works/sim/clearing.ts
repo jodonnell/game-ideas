@@ -1,6 +1,8 @@
 import { withoutExit } from "./turning"
 import {
+  belt,
   feedsOf,
+  forked,
   hasWay,
   isTaken,
   laneFrom,
@@ -56,7 +58,17 @@ const feedsOfLane = (things: Things, cell: number, lane: Lane) =>
 export const clearLine = (things: Things, start: number): Things => {
   const clicked = things[start]
   if (!clicked) return things
-  if (clicked.kind !== "belt") return empty(things, start)
+  if (clicked.kind !== "belt") {
+    const isInLine =
+      clicked.kind === "mixer" &&
+      feedsOf(things, start).length === 1 &&
+      isTaken(things, start, clicked.to)
+    if (!isInLine) return empty(things, start)
+    // The belt again that it was put on.
+    const { to, fork } = clicked
+    const left = fork ? forked(belt(to), fork.to) : belt(to)
+    return things.with(start, left)
+  }
   const wet = reached(things)
   const first =
     clicked.lanes.findLast((lane) => !wet.has(lane)) ??

@@ -977,6 +977,24 @@ describe("the line that a click with the other button would take", () => {
   })
 })
 
+describe("a mixer that is taken out again", () => {
+  const middle = at(12, 6)
+  const line = drag(START, at(8, 6), at(16, 6))
+
+  it("leaves the line whole that it was put into", () => {
+    const state = remove(click(line, middle), middle)
+    expect(read(state, middle)).toBe("belt right")
+    const split = drag(line, middle, at(12, 10))
+    const back = remove(click(split, middle), middle)
+    expect(read(back, middle)).toBe(read(split, middle))
+  })
+
+  it("leaves nothing where more lines met, as their paints would run together", () => {
+    const fed = drag(click(line, middle), at(12, 10), middle)
+    expect(read(remove(fed, middle), middle)).toBeNull()
+  })
+})
+
 describe("sweeping", () => {
   it("clears nothing from outside of the ground", () => {
     const low = rowOf(CELLS - 1)
