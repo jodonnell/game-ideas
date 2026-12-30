@@ -37,6 +37,9 @@ const LEAVING_BEATS = 1.5
 /** They are there a little before the crack makes them real. */
 const THERE_BEATS = 0.4
 
+/** In how many steps the glass of a new run is whole. */
+const JOINED = 24
+
 /** For how many steps a self leaves a wake. */
 const WAKE_STEPS = 12
 
@@ -128,7 +131,15 @@ export const createView = (field: Container): View<State> => {
     beaten,
   )
 
-  glass.change(0, 0, 0)
+  const changeGlass = (stage: number, how: "breaks" | "joins") => {
+    // The pieces of a crack are gone just on the next beat.
+    const steps = how === "joins" ? JOINED : stageAt(stage).beatSteps
+    glass.change(stage, tiltAt(stage), {
+      how: isCalm.matches ? "spreads" : how,
+      steps,
+    })
+  }
+  changeGlass(0, "joins")
   /** The music may only be allowed once the run has begun. */
   let music: ReturnType<typeof theMusic> = null
   middle.on("destroyed", () => music?.stop())
@@ -196,9 +207,7 @@ export const createView = (field: Container): View<State> => {
     punch = 1
   }
   const onCrack = (state: State, stage: number) => {
-    // Its pieces are gone just on the next beat.
-    const steps = isCalm.matches ? 0 : stageAt(stage).beatSteps
-    glass.change(stage, tiltAt(stage), steps)
+    changeGlass(stage, "breaks")
     bloom(130, 48)
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)
@@ -325,7 +334,7 @@ export const createView = (field: Container): View<State> => {
         isRecord = false
         swell = 0
         trail = []
-        glass.change(0, 0, 0)
+        changeGlass(0, "joins")
         music?.begin()
       } else if (stage !== beatAt(before.lasted).stage) {
         onCrack(now, stage)

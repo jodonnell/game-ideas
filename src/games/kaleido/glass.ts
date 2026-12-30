@@ -32,6 +32,9 @@ type Stroke = Readonly<{
   color: 0 | 1
 }>
 
+/** How one look becomes the next. */
+type Change = "breaks" | "joins" | "spreads"
+
 const HALF = { width: FIELD.width / 2, height: FIELD.height / 2 }
 /** Trails only light whole panes, so few pixels are enough. */
 const TRAILS_RESOLUTION = 0.5
@@ -41,6 +44,8 @@ const SHARPEST = 1.5
 const DRAWN = 0.011
 /** How far a new look spreads in a step. */
 const SPREADS = 20
+/** Further out than the corners: the new look is everywhere. */
+const ALL = 2000
 /** Out here is where the rings of the beat begin. */
 const RIM = 660
 
@@ -125,7 +130,7 @@ const createGlass = () => {
     glProgram: GlProgram.from({ vertex: VERTEX, fragment: GLASS_FRAGMENT }),
     resources: { uTrails: trails.source, glassUniforms },
   })
-  /** The last picture before a crack, and its pieces. */
+  /** What the pieces show: the last picture before a crack, or the next one. */
   const old = newTexture(1)
   const kept = new Sprite(glass)
   const pieces = createPieces(old)
@@ -135,10 +140,11 @@ const createGlass = () => {
   let look = lookAt(0)
   let tilt = 0
   /** How far the look has spread from the middle since it changed. */
-  let wave = 2000
-  /** How much of the time is over in which the old picture breaks, from 0 to 1. */
-  let broken = 1
-  let breakSteps = 1
+  let wave = ALL
+  let change: Change = "spreads"
+  /** How much of the time is over in which pieces are to be seen, from 0 to 1. */
+  let changed = 1
+  let changeSteps = 1
   /** Whether the old picture is still to be kept, for its pieces. */
   let isToKeep = false
   let light = 1
@@ -161,21 +167,26 @@ const createGlass = () => {
   return {
     texture: glass,
     /**
-     * Changes the look. The old picture breaks into pieces along the mirror at `toTilt`,
-     * and they are gone in so many steps. If that is none, the new look spreads from the
-     * middle outwards instead.
+     * Changes the look, in so many steps, with a mirror at `toTilt`. The old picture
+     * breaks into pieces, or the new one is joined from them, or it only spreads from
+     * the middle.
      */
-    change(stage: number, toTilt: number, steps: number) {
+    change(
+      stage: number,
+      toTilt: number,
+      { how, steps }: { how: Change; steps: number },
+    ) {
       setCut(0, look, tilt)
       glassUniforms.uniforms.uFlow.copyWithin(0, 4, 8)
       look = lookAt(stage)
       tilt = toTilt
       setCut(1, look, tilt)
-      wave = steps > 0 ? 2000 : 0
-      broken = steps > 0 ? 0 : 1
-      breakSteps = steps
-      isToKeep = steps > 0
-      if (isToKeep) pieces.breakAlong(toTilt)
+      wave = how === "spreads" ? 0 : ALL
+      change = how
+      changed = how === "spreads" ? 1 : 0
+      changeSteps = steps
+      isToKeep = how === "breaks"
+      if (how !== "spreads") pieces.breakAlong(toTilt)
     },
     /** The glass slips along the cracks at these angles. */
     slip(angles: readonly number[], far: number) {
@@ -221,7 +232,7 @@ const createGlass = () => {
         along: flowed.along + DRAWN * look.flow.along * pace,
       }
       wave += SPREADS
-      broken = Math.min(1, broken + 1 / breakSteps)
+      changed = Math.min(1, changed + 1 / changeSteps)
       light += (brightness - light) * 0.1
     },
     /**
@@ -252,9 +263,16 @@ const createGlass = () => {
       glassShader.resources.uTrails = trails.source
       if (isToKeep) renderer.render({ container: kept, target: old })
       isToKeep = false
+      const isJoining = change === "joins" && changed < 1
+      if (isJoining) {
+        // The pieces show the new picture as it is now, before the old one.
+        renderer.render({ container: glassMesh, target: old })
+        uniforms.uWave = -ALL
+      }
       renderer.render({ container: glassMesh, target: glass })
-      if (broken === 1) return
-      pieces.show(Math.min(1, broken + (alpha - 1) / breakSteps))
+      if (changed === 1) return
+      const part = changed + (alpha - 1) / changeSteps
+      pieces.show(Math.max(0, isJoining ? 1 - part : part))
       renderer.render({
         container: pieces.element,
         target: glass,

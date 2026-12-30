@@ -141,10 +141,12 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
     play.kick(desk.drums, at, 0.7)
     play.boom(desk.drums, at, 0.55)
   }
-  // The pieces ring as they fall, down through the chord of the new key.
-  if (isBreak && inBar < PER_BEAT + 2) {
-    const falling = [16, 14, 11, 9, 7, 4][inBar]
-    play.ting(desk.voices[inBar % 2], at, note(falling) + 12, 0.09)
+  // The pieces ring: up the chord as they come together at the start of a run, and down
+  // as they fall.
+  const rings =
+    stage === 0 ? [4, 7, 9, 11] : isBreak ? [16, 14, 11, 9, 7, 4] : []
+  if (inBar < rings.length) {
+    play.ting(desk.voices[inBar % 2], at, note(rings[inBar]) + 12, 0.09)
   }
   // The last pieces are gone.
   if (isBreak && inBar === PER_BEAT) {
