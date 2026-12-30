@@ -363,6 +363,15 @@ export const drawHat = (
   graphics.fill(0xfff6e0)
 }
 
+type Leap = Readonly<{ from: number; until: number; isIdle: boolean }>
+/** How high above the ground a jump takes them, at a time while it lasts */
+export const jumpHeightAt = ({ from, until, isIdle }: Leap, time: number) => {
+  const share = clamp((time - from) / (until - from))
+  const long = Math.min(1.5, (until - from) / 60)
+  const highest = isIdle ? IDLE_JUMP_HEIGHT : JUMP_HEIGHT * Math.max(1, long)
+  return highest * 4 * share * (1 - share)
+}
+
 export const createRunner = (): RunnerView => {
   const graphics = new Graphics()
   /** The tip of the hat lags behind. */
@@ -583,12 +592,7 @@ export const createRunner = (): RunnerView => {
         const share = clamp((time - body.from) / (body.until - body.from))
         const after = ramp(time, body.until, body.until + 7)
         if (body.action === "jump") {
-          const long = Math.min(1.5, (body.until - body.from) / 60)
-          const highest =
-            body.cue === null
-              ? IDLE_JUMP_HEIGHT
-              : JUMP_HEIGHT * Math.max(1, long)
-          height = highest * 4 * share * (1 - share)
+          height = jumpHeightAt({ ...body, isIdle: body.cue === null }, time)
           squash = share < 1 ? -0.1 * Math.cos(Math.PI * share) ** 2 : 0
           if (after > 0) squash = 0.24 * Math.sin(Math.PI * after)
           pose = mixPoses(jumpPose(share), pose, after)

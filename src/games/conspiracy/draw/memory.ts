@@ -10,7 +10,7 @@ import { mixColors, paletteAt } from "./palette"
 import { DANGER, MARGIN, RIGHT } from "./place"
 import { createMarcher } from "./marchers"
 import { createPlaying, PART_COLORS, type Playing } from "./playing"
-import { createRunner } from "./runner"
+import { createRunner, jumpHeightAt } from "./runner"
 import { createSinger } from "./singers"
 import { clamp, mix, overshoot, ramp, scatter, smooth } from "./shapes"
 
@@ -83,6 +83,46 @@ const STAIRS: readonly Stair[] = CUES.flatMap(({ tones }, cue) =>
 )
 
 const endOf = (index: number) => STAIRS[index + 1]?.at ?? LENGTH
+
+/** How high the way is at a step. They go up to the next stair just before it. */
+const highAt = (step: number) => {
+  const index = STAIRS.findLastIndex(({ at }) => at <= step)
+  const from = STAIRS[index]?.high ?? 0
+  const next = STAIRS[index + 1]
+  return next
+    ? mix(from, next.high, smooth(ramp(step, next.at - 7, next.at)))
+    : from
+}
+
+/** How near one is, from which bar on: far when all play, near for the whispering */
+const VIEWS = [
+  { bar: 1, size: 1 },
+  { bar: 33, size: 1 },
+  { bar: 36, size: 0.7 },
+  { bar: 48, size: 0.7 },
+  { bar: 50.5, size: 1 },
+  { bar: 57, size: 1 },
+  { bar: 59, size: 1.2 },
+  { bar: 64.5, size: 1.2 },
+  { bar: 67, size: 0.72 },
+  { bar: 72, size: 0.72 },
+  { bar: 75, size: 1 },
+] as const
+const viewAt = (beat: number) => {
+  const bar = beat / BEATS_PER_BAR + 1
+  const i = Math.max(
+    0,
+    VIEWS.findLastIndex((each) => each.bar <= bar),
+  )
+  const next = VIEWS[i + 1]
+  return next
+    ? mix(VIEWS[i].size, next.size, smooth(ramp(bar, VIEWS[i].bar, next.bar)))
+    : VIEWS[i].size
+}
+/** Below all that can be seen, from however far away */
+const DEPTHS = 1500
+/** For how long one sees which way they went, in steps */
+const TRAIL = 80
 
 /** The sky from the night to the morning, at the top and at the bottom. */
 const SKIES = [
@@ -213,7 +253,13 @@ const createSky = () => {
 }
 
 /** The one whose head it is, seen from outside. */
-const drawFace = (graphics: Graphics, hasSpoon: boolean, time: number) => {
+const drawFace = (
+  graphics: Graphics,
+  hasSpoon: boolean,
+  time: number,
+  /** From 0 to 1, as he can't help liking what he heard */
+  yields: number,
+) => {
   graphics.clear()
   const isBlinking = time % 260 < 9
   for (const side of [-1, 1]) {
@@ -232,7 +278,7 @@ const drawFace = (graphics: Graphics, hasSpoon: boolean, time: number) => {
         .fill(DARK)
       if (isBlinking) graphics.rect(x - 40, -26, 80, 44).fill(ROCK)
     }
-    const slant = hasSpoon ? -6 : 14
+    const slant = hasSpoon ? -6 : mix(14, -5, yields)
     graphics
       .poly([
         x - 46,
@@ -266,8 +312,8 @@ const drawFace = (graphics: Graphics, hasSpoon: boolean, time: number) => {
       .fill(0xfff3b8)
   } else {
     graphics
-      .moveTo(-58, 78)
-      .quadraticCurveTo(0, 42, 58, 78)
+      .moveTo(-58, mix(78, 62, yields))
+      .quadraticCurveTo(0, mix(42, 104, yields), 58, mix(78, 58, yields))
       .stroke({ width: 9, color: DANGER, cap: "round" })
   }
 }
@@ -289,6 +335,9 @@ export const createMemory = (
   const rock = new Graphics()
   const choir = new Container()
   const march = new Container()
+  /** All that comes nearer and goes further away */
+  const stage = new Container()
+  const seen = { left: -MARGIN, right: RIGHT }
   const glow = createLights()
   const orchestra = createPlaying()
   /** Outside, and with all of the light there is. */
@@ -312,19 +361,10 @@ export const createMemory = (
     march.addChild(marcher.graphics)
     return { ...marcher, name, joins: stepAt(joins) }
   })
-  container.addChild(
-    sky.container,
-    glow.sky,
-    choir,
-    rock,
-    march,
-    face,
-    lights,
-    band.container,
-    figure,
-    glow.air,
-    company,
-  )
+  container.addChild(sky.container, glow.sky, stage, face, glow.air, company)
+
+  const trail = new Graphics()
+  stage.addChild(choir, rock, lights, march, trail, band.container, figure)
 
   /** When each stair was lit, or null. */
   const litAt = STAIRS.map(({ at, cue, order }) => {
@@ -366,11 +406,11 @@ export const createMemory = (
     const near = 1 - ramp(out, 0, 0.35)
     const first = Math.max(
       0,
-      STAIRS.findLastIndex(({ at }) => xAt(at) < -MARGIN),
+      STAIRS.findLastIndex(({ at }) => xAt(at) < seen.left),
     )
-    let last = STAIRS.findIndex(({ at }) => xAt(at) > RIGHT)
+    let last = STAIRS.findIndex(({ at }) => xAt(at) > seen.right)
     if (last < 0) last = STAIRS.length
-    const outline = [xAt(first === 0 ? -400 : STAIRS[first].at), 900]
+    const outline = [xAt(first === 0 ? -400 : STAIRS[first].at), DEPTHS]
     if (first === 0) {
       outline.push(xAt(-400), yAt(0), xAt(STAIRS[0].at) - 14 * near, yAt(0))
     }
@@ -401,8 +441,8 @@ export const createMemory = (
       ]) {
         outline.push(top.x + x, top.y + y)
       }
-      outline.push(top.x + 560, 900)
-    } else outline.push(xAt(STAIRS[last].at), 900)
+      outline.push(top.x + 560, DEPTHS)
+    } else outline.push(xAt(STAIRS[last].at), DEPTHS)
     for (const { deep, color } of ROCKS) {
       const down = deep * near
       if (near === 0 && deep > 0 && color !== ROCK) continue
@@ -413,18 +453,21 @@ export const createMemory = (
     if (near > 0) {
       // The tunnel goes up as the way above it does.
       const along: number[] = []
-      for (let x = -MARGIN; x <= RIGHT; x += 70) along.push(x)
+      for (let x = seen.left; x <= seen.right + 70; x += 70) along.push(x)
       const wayAt = (x: number) =>
         yAt(climbAt(now + (x - PLACE.x) / STEP_WIDTH))
       const rough = (x: number, salt: number) =>
         12 * scatter(Math.floor((x + now * STEP_WIDTH) / 70), salt)
+      // Always inside of the rock, however far down the tune goes
+      const rockAt = (x: number) =>
+        yAt(highAt(now + (x - PLACE.x) / STEP_WIDTH)) + 46
       const roof = along.flatMap((x) => [
         x,
-        wayAt(x) + TUNNEL.top - rough(x, 31),
+        Math.max(wayAt(x) + TUNNEL.top - rough(x, 31), rockAt(x)),
       ])
       const floor = along
         .toReversed()
-        .flatMap((x) => [x, wayAt(x) + TUNNEL.floor + 8])
+        .flatMap((x) => [x, Math.max(wayAt(x) + TUNNEL.floor + 8, rockAt(x))])
       rock.poly([...roof, ...floor]).fill({
         color: mixColors(0x140c26, 0x5a1c40, playing.fullness),
         alpha: near,
@@ -461,13 +504,17 @@ export const createMemory = (
         const deep = TUNNEL.floor + 46 + 250 * scatter(i, 6)
         const y = wayAt(x) + deep
         const isLit = scatter(i, 7) < 0.3 + 0.7 * playing.fullness
-        rock.roundRect(x, y, 22, 30, 10).fill({
-          color: isLit ? 0xffc65c : DARK,
-          alpha: near * (isLit ? 0.85 : 0.6),
-        })
+        // A window has two halves, or it would be only a hole.
+        rock
+          .roundRect(x, y, 15, 30, 6)
+          .roundRect(x + 19, y, 15, 30, 6)
+          .fill({
+            color: isLit ? 0xffc65c : DARK,
+            alpha: near * (isLit ? 0.85 : 0.6),
+          })
         if (isLit && i % 3 === 0) {
           // Someone looks out.
-          rock.circle(x + 11, y + 20, 8).fill({ color: ROCK, alpha: near })
+          rock.circle(x + 26, y + 20, 7).fill({ color: ROCK, alpha: near })
         }
       }
     }
@@ -503,13 +550,14 @@ export const createMemory = (
         }
       } else {
         lights
-          .rect(x, y - 2, wide, 3 * near + 1)
+          .rect(x, y - 2 + 6 * near, wide, 3 * near + 1)
           .fill({ color: 0x4a3d78, alpha: 0.8 })
       }
       // Where they were hit, it has bitten.
       const dodge = state.dodges[cue]
-      if (order === 0 && dodge?.isHit && now >= dodge.at) {
-        const size = mix(0.45, 1, near)
+      const isKing = CUES[cue].kind === "king"
+      if (order === 0 && !isKing && dodge?.isHit && now >= dodge.at) {
+        const size = mix(0.26, 1, near)
         for (let tooth = 0; tooth < 4; tooth += 1) {
           const from = x + tooth * 22 * size
           lights
@@ -525,6 +573,44 @@ export const createMemory = (
             .stroke({ width: 3 * size, color: DARK, join: "round" })
         }
       }
+    }
+  }
+
+  /** Which way they jumped and slid, in the colour of the stairs that it lit */
+  const drawTrail = (
+    now: number,
+    xAt: (step: number) => number,
+    yAt: (high: number) => number,
+    out: number,
+  ) => {
+    trail.clear()
+    trail.visible = out === 0
+    if (!trail.visible) return
+    for (const { cue, at, isHit } of state.dodges) {
+      const { action, until: ends } = CUES[cue]
+      const until = stepAt(ends)
+      if (isHit || action === "strike" || at > now || until < now - TRAIL) {
+        continue
+      }
+      const from = Math.max(at, now - TRAIL)
+      const to = Math.min(until, now)
+      const upper: number[] = []
+      const lower: number[] = []
+      for (let step = from; step <= to; step += 2) {
+        const up =
+          action === "jump"
+            ? jumpHeightAt({ from: at, until, isIdle: false }, step) + 34
+            : 16
+        const y = yAt(highAt(step)) - up * SIZE
+        // It gets thinner as it gets older.
+        const thick = 21 * clamp(1 - (now - step) / TRAIL)
+        upper.push(xAt(step), y - thick)
+        lower.unshift(xAt(step), y + thick)
+      }
+      if (upper.length < 4) continue
+      trail
+        .poly([...upper, ...lower])
+        .fill({ color: COLORS[action], alpha: 0.62 })
     }
   }
 
@@ -560,8 +646,9 @@ export const createMemory = (
       const stand = stands[cue]
       if (!stand) return
       const { at, high } = stand
-      const x = xAt(at) + 30
-      const isSeen = x > -2 * MARGIN && x < RIGHT + MARGIN
+      // A bit further on, so that the runner isn't before their face as they sing
+      const x = xAt(at) + 78
+      const isSeen = x > seen.left - MARGIN && x < seen.right + MARGIN
       if (!isSeen) {
         singers.get(cue)?.singer.container.destroy({ children: true })
         singers.delete(cue)
@@ -635,15 +722,13 @@ export const createMemory = (
   }
 
   /**
-   * Where someone stands in the last row, from 0 to 1. Once the mountain has its
-   * spoon back, nobody stands in front of its face: it is chewing on it.
+   * Where someone stands in the end, from 0 to 1: all the way up the stairs, as a
+   * choir. Nobody stands in front of the mountain's face.
    */
   const placeInRow = (share: number) => {
-    const from = 80
-    const to = FIELD.width - from
-    if (!isCaught) return mix(from, to, share)
-    const x = mix(from, to - 2 * FACE_ROOM, share)
-    return x < TOP.x - FACE_ROOM ? x : x + 2 * FACE_ROOM
+    const x = mix(104, TOP.x - (isCaught ? FACE_ROOM + 40 : 128), share)
+    const step = (x - FOOT.x) / (STEP_WIDTH * WHOLE)
+    return { x, y: FOOT.y - climbAt(step) * WHOLE }
   }
 
   /** Whoever was in it, and in which order they came */
@@ -653,7 +738,6 @@ export const createMemory = (
     .filter((kind) => kind !== "chasm")
     .map((kind, i, all) => {
       const singer = createSinger(kind, i)
-      singer.container.scale.set(0.7)
       company.addChild(singer.container)
       const hits = state.dodges.filter(
         ({ cue, isHit }) => isHit && CUES[cue].kind === kind,
@@ -661,7 +745,7 @@ export const createMemory = (
       const share = all.length === 1 ? 0.5 : i / (all.length - 1)
       return {
         singer,
-        x: placeInRow(share),
+        ...placeInRow(share),
         laughs: hits.length,
       }
     })
@@ -679,13 +763,18 @@ export const createMemory = (
     const bowAt = (i: number) =>
       Math.max(0, Math.sin((sinceOver - 200) * 0.045 - i * 0.42)) ** 4 *
       ramp(sinceOver, 190, 230)
-    cast.forEach(({ singer, x, laughs }, i) => {
+    cast.forEach(({ singer, x, y, laughs }, i) => {
       const bow = bowAt(i)
-      singer.container.position.set(x, mix(930, 652, comeAt(i)) + 8 * bow)
-      singer.container.scale.set(0.7 * (1 + 0.1 * bow), 0.7 * (1 - 0.24 * bow))
+      const size = 0.52 * comeAt(i)
+      singer.container.position.set(x, y + 4)
+      singer.container.scale.set(
+        size * (1 + 0.1 * bow),
+        size * (1 - 0.24 * bow),
+      )
       singer.draw({
         awake: 1,
-        sings: 0,
+        // The last chord still rings.
+        sings: isCaught ? 0 : 0.7 * (1 - ramp(sinceOver, 190, 330)),
         laughs: isCaught && laughs > 0 && bow < 0.1,
         look: clamp((TOP.x - x) / 400, -1, 1),
         night: ASLEEP,
@@ -695,13 +784,9 @@ export const createMemory = (
     const joined = players.filter(({ joins }) => joins <= now)
     joined.forEach(({ graphics, draw }, i) => {
       const bow = bowAt(i * 2 + 1)
-      const [middle, room] = isCaught
-        ? [(TOP.x - FACE_ROOM) / 2 + 20, TOP.x - FACE_ROOM - 90]
-        : [FIELD.width / 2, FIELD.width]
-      const apart = Math.min(196, room / joined.length)
-      const x = middle + (i - (joined.length - 1) / 2) * apart
+      const x = 836 + (i - (joined.length - 1) / 2) * 148
       graphics.position.set(x, mix(980, 716, comeAt(i * 2 + 3)))
-      graphics.scale.set(0.74, 0.74 * (1 - 0.2 * bow))
+      graphics.scale.set(0.8, 0.8 * (1 - 0.2 * bow))
       draw({
         stride: 0.12,
         energy: 0,
@@ -726,13 +811,13 @@ export const createMemory = (
         ? smooth(ramp(sinceOver, 0, 150))
         : // From further away, so that it can be seen which way it goes
           0.52 * Math.sin(Math.PI * rewinds) ** 0.7
-      const index = STAIRS.findLastIndex(({ at }) => at <= now)
-      const from = STAIRS[index]?.high ?? 0
-      const next = STAIRS[index + 1]
-      const high = next
-        ? mix(from, next.high, smooth(ramp(now, next.at - 7, next.at)))
-        : from
+      const high = highAt(now)
       const beat = beatAt(now)
+      const view = mix(viewAt(beat), 1, ramp(out, 0, 0.35))
+      stage.scale.set(view)
+      stage.position.set(PLACE.x * (1 - view), PLACE.y * (1 - view))
+      seen.left = PLACE.x - (PLACE.x + MARGIN) / view
+      seen.right = PLACE.x + (RIGHT - PLACE.x) / view
 
       const zoom = Math.exp(mix(0, Math.log(WHOLE), out))
       // The camera climbs evenly, and the runner goes up and down with the tune.
@@ -752,11 +837,13 @@ export const createMemory = (
       if (!isSettled) drawMountain(now, xAt, yAt, out, playing)
       drawChoir(now, time, xAt, yAt, out)
       drawMarch(now, beat, yAt, out, playing)
+      drawTrail(now, xAt, yAt, out)
       isSettled = out === 1
       drawCompany(isBack ? sinceOver : 0, time, now)
       face.visible = out > 0
-      face.alpha = ramp(out, 0.7, 1)
-      if (out > 0.7) drawFace(face, isCaught, time)
+      face.alpha = ramp(out, 0.97, 1)
+      const yields = smooth(ramp(sinceOver, 230, 290))
+      if (out > 0.97) drawFace(face, isCaught, time, yields)
 
       // Once they are caught, there is nobody left to show.
       figure.visible = !(isCaught && now >= ended)
