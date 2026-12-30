@@ -197,6 +197,10 @@ void main() {
   color = mix(color * 0.8, light * (0.8 + 0.4 * pane.id), lit);
   color *= 1.0 + 0.5 * pane.slope;
 
+  // However it is lit, it is never as bright as the darkest stone.
+  color = min(color, vec3(0.72));
+  color *= min(1.0, 0.4 / max(dot(color, vec3(0.299, 0.587, 0.114)), 0.001));
+
   // In a lit pane, ripples go from the lead to its middle, slowly enough not to flicker.
   // Close to the circle there are none, as that is where one looks for a way through.
   float ripple = pane.edge * life.z - flowed.x * 1.1;
@@ -213,6 +217,6 @@ void main() {
   // It is calm around the circle where the selves are, and black in the middle.
   color *= mix(0.4, 1.0, smoothstep(130.0, 340.0, radius)) * smoothstep(8.0, 60.0, radius);
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
-  finalColor = vec4(min(color, vec3(0.68)) * uLight, 1.0);
+  finalColor = vec4(color * uLight, 1.0);
 }
 `
