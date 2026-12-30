@@ -21,6 +21,8 @@ const STROKES: Readonly<Record<string, readonly (readonly number[])[]>> = {
     [2, 0, 8, 0, 8, 5, 2, 8, 0, 10, 0, 16, 10, 16, 10, 10, 8, 8, 2, 5, 2, 0],
   ],
   9: [[1, 16, 7, 16, 10, 13, 10, 0, 3, 0, 0, 3, 0, 9, 10, 9]],
+  // It takes no room of its own
+  ".": [[13.5, 15, 13.5, 15.6]],
 }
 /** Only the letters that are needed. */
 const LETTERS: Readonly<Record<string, readonly (readonly number[])[]>> = {
@@ -71,10 +73,12 @@ const contextOf = (sign: string) => {
   return made
 }
 
-/** Seconds, to a tenth: the tenth is smaller. `align` is 0 for left and 0.5 for middle. */
+/** Seconds, with a point and a smaller tenth. `align` is 0 for left and 0.5 for middle. */
 export const createFigures = (height: number, align: 0 | 0.5) => {
   const element = new Container()
   const scale = height / HEIGHT
+  const point = element.addChild(new Graphics(contextOf(".")))
+  point.scale.set(scale)
   const digits: Graphics[] = []
   let shown = ""
   return {
@@ -89,16 +93,17 @@ export const createFigures = (height: number, align: 0 | 0.5) => {
         digits.push(digit)
         element.addChild(digit)
       }
-      const width = (text.length - 1) * ADVANCE + 8
+      const width = (text.length - 1) * ADVANCE + 12
+      point.x = ((text.length - 2) * ADVANCE - width * align) * scale
       digits.forEach((digit, i) => {
         digit.visible = i < text.length
         if (!digit.visible) return
         const isTenth = i === text.length - 1
         digit.context = contextOf(text[i])
-        digit.scale.set(scale * (isTenth ? 0.55 : 1))
+        digit.scale.set(scale * (isTenth ? 0.6 : 1))
         digit.position.set(
-          (i * ADVANCE + (isTenth ? 1 : 0) - width * align) * scale,
-          (isTenth ? HEIGHT * 0.45 : 0) * scale,
+          (i * ADVANCE + (isTenth ? 4 : 0) - width * align) * scale,
+          (isTenth ? HEIGHT * 0.4 : 0) * scale,
         )
       })
     },
