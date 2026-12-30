@@ -1,4 +1,5 @@
 import { playSound } from "@/src/session/sound"
+import { makerOf } from "./inlets"
 import { isPainted, type Factory } from "../sim/factory"
 import { PARTS } from "../sim/picture"
 import { outcome, type State } from "../sim/rules"
@@ -19,6 +20,8 @@ export const createSounds = () => {
   /** Notes to come, one after another. */
   const tune: number[] = []
   let sinceNote = 0
+  /** The parts whose colour a mixer has made before anything led there. */
+  const made = new Set<number>()
 
   const playWork = ({ factory: old }: State, { factory, drag }: State) => {
     if (old.things === factory.things) return
@@ -36,6 +39,10 @@ export const createSounds = () => {
 
   const playPaint = ({ factory: old }: State, { factory }: State) => {
     PARTS.forEach(({ amount }, part) => {
+      if (!made.has(part) && makerOf(factory, part) >= 0) {
+        made.add(part)
+        tune.push(4, 7)
+      }
       const { filled, wrong } = factory.parts[part]
       const before = old.parts[part]
       if (wrong && !before.wrong) {

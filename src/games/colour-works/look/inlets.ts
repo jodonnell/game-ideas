@@ -113,7 +113,7 @@ const createAdvice = (wants: Colour) => {
 }
 
 /** Which mixer makes the colour of a part that nothing leads to yet. */
-const makerOf = ({ things, parts }: Factory, part: number): number => {
+export const makerOf = ({ things, parts }: Factory, part: number): number => {
   const isWaiting = parts[part].filled === 0 && !things[inletOf(part) - 1]
   if (!isWaiting) return -1
   return things.findIndex(
