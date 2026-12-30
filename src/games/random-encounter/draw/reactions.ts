@@ -1,4 +1,3 @@
-import { FIELD } from "@/src/sim/field"
 import { ATTACKS, BODY, MOST_LIGHTS } from "../sim/attacks"
 import { attackOf, BODIES, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
@@ -10,8 +9,6 @@ import type { Effects } from "./effects"
 import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
 
-/** Nothing is said farther out than this, where it would be cut off. */
-const EDGE = 250
 /** In the middle of the winner's pose, the next ones are there. */
 export const STARTLED = AFTERWARDS - INTO - 16
 
@@ -117,7 +114,7 @@ export const createReactions = (
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
       // Aside, on the way the blow went, so that no mark is hidden by it
       const way = Math.sign(now.vx) || -now.facing
-      const x = Math.max(EDGE, Math.min(FIELD.width - EDGE, now.x + way * 62))
+      const x = now.x + way * 62
       numbers.lost(now.id, lost, x, y, color)
     }
     if (was.height > 0 && now.height === 0) {
@@ -171,6 +168,7 @@ export const createReactions = (
       camera.closeUp(0.45, at.x, at.y)
       const isWon = now.player.health > 0
       SOUNDS.lastBlow()
+      numbers.clear()
       backdrop.show({
         at,
         color: isWon ? "#ff7a3d" : "#a3203a",

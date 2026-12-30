@@ -95,11 +95,15 @@ export const createCamera = (
       const ending = last * last * (3 - 2 * last)
       const close = between(wasCloser, closer, alpha)
       const scale =
-        between(frame.before.scale, frame.now.scale, alpha) *
+        between(
+          between(frame.before.scale, frame.now.scale, alpha),
+          NEAR,
+          ending,
+        ) *
         (1 + close + rush * 2.4 + settle * 0.7 + ending * 0.08)
       const pull = Math.min(1, close * 1.6 + rush + ending * 0.8)
       const isOnPlayer = rush > 0 || ending > 0
-      const aim = ending > 0 ? -212 : rush > 0 ? -70 : focus.y
+      const aim = ending > 0 ? -188 : rush > 0 ? -70 : focus.y
       const center = between(frame.before.x, frame.now.x, alpha)
       const middle = {
         x: center + ((isOnPlayer ? player.x : focus.x) - center) * pull,

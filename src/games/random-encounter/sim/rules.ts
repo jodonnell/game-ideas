@@ -14,7 +14,7 @@ import { flyOn, type Shot } from "./shots"
 /** How long the enemies wait as a fight begins. */
 const CALM = 45
 /** How long it is from the end of a fight to the next, or to the outcome. */
-export const AFTERWARDS = 86
+export const AFTERWARDS = 104
 /** Everything stops for longer as the last blow of a fight lands. */
 export const LAST_STOP = 26
 /** How much health is given back between two fights. */

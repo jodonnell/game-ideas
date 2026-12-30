@@ -130,7 +130,7 @@ export const knightPose = (knight: Fighter, mood: Mood): Pose => {
       hipY: 41 + pump / 4,
       lean: -0.12,
       handBackX: -4,
-      handBackY: 128 + pump,
+      handBackY: 112 + pump,
       tool: 1.6,
     }
   }

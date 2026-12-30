@@ -89,9 +89,9 @@ export const createHud = (parent: Container) => {
       }
 
       // It slams onto the screen, and fades.
-      const age = isWon ? decided : since
+      const age = isWon ? Math.max(0, decided - 6) : since
       const slam = Math.max(0, 1 - age / 9)
-      const last = isWon ? STARTLED - 6 : READ
+      const last = isWon ? STARTLED - 10 : READ
       const isSaid = decided === 0 || isWon
       title.scale.set(1 + slam * slam * 2.5)
       title.alpha = isSaid
