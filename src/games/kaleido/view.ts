@@ -118,7 +118,7 @@ export const createView = (field: Container): View<State> => {
   bestTime.element.position.set(106, 121)
   field.addChild(sprite, middle, time.element, bestWord, bestTime.element)
 
-  glass.change(0, 0)
+  glass.change(0, 0, 0)
   /** The music may only be allowed once the run has begun. */
   let music: ReturnType<typeof theMusic> = null
   middle.on("destroyed", () => music?.stop())
@@ -181,7 +181,9 @@ export const createView = (field: Container): View<State> => {
     punch = 1
   }
   const onCrack = (state: State, stage: number) => {
-    glass.change(stage, tiltAt(stage))
+    // It has folded over just on the next beat.
+    const steps = isCalm.matches ? 0 : stageAt(stage).beatSteps
+    glass.change(stage, tiltAt(stage), steps)
     bloom(130, 48)
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)
@@ -297,13 +299,14 @@ export const createView = (field: Container): View<State> => {
       }
       if (before.hit && !now.hit) {
         trail = []
-        glass.change(0, 0)
+        glass.change(0, 0, 0)
         music?.begin()
       } else if (stage !== beatAt(before.lasted).stage) {
         onCrack(now, stage)
         music?.crack()
       }
       punch = Math.max(0, punch - 0.06)
+      if (stage > 0 && beat === 1) punch = 0.6
       splinters.step()
 
       if (now.hit === null) {

@@ -73,6 +73,8 @@ uniform vec4 uFlow[2];
 uniform vec4 uLife[2];
 uniform float uWave;
 uniform float uLight;
+// The mirror that the picture folds over at, and how far it is over, from 0 to half a turn
+uniform vec2 uOver;
 // For two cracks: their angle, and how far the glass has slipped along them
 uniform vec4 uSlip;
 
@@ -159,12 +161,43 @@ vec2 slipped(vec2 p, float angle, float far) {
   return p + way * side * far;
 }
 
+// One half of the old picture turns over like a page, onto the other half. On its back
+// is the new one, mirrored. How far away the eye is, in units of the field:
+const float EYE = 2400.0;
+const float PAGE = 1000.0;
+struct Spot {
+  vec2 at;
+  int which;
+  float light;
+};
+Spot foldedOver(vec2 p) {
+  vec2 along = vec2(sin(uOver.x), -cos(uOver.x));
+  vec2 aside = vec2(-along.y, along.x);
+  float x = dot(p, aside);
+  float c = cos(uOver.y);
+  float s = sin(uOver.y);
+  // Which point of the page is seen here, if any
+  float far = x / (c + x * s / EYE);
+  float near = 1.0 - far * s / EYE;
+  if (far > 0.0 && far < PAGE && near > 0.0) {
+    float side = c > 0.0 ? 1.0 : -1.0;
+    vec2 at = aside * far * side + along * dot(p, along) * near;
+    return Spot(at, c > 0.0 ? 0 : 1, 0.4 + 0.6 * abs(c));
+  }
+  // Where the page has been, the new picture comes out of its shadow.
+  if (x > 0.0) return Spot(p, 1, smoothstep(-0.2, 1.2, s + (c < 0.0 ? 1.0 : 0.0)));
+  return Spot(p, 0, 1.0 - 0.5 * smoothstep(1.0, 3.0, uOver.y));
+}
+
 void main() {
   vec2 p = (vUV - 0.5) * FIELD;
   p = slipped(slipped(p, uSlip.x, uSlip.y), uSlip.z, uSlip.w);
+  Spot spot = Spot(p, length(p) < uWave ? 1 : 0, 1.0);
+  if (uOver.y > 0.0) spot = foldedOver(p);
+  p = spot.at;
   float radius = length(p);
   float angle = atan(p.x, -p.y);
-  int which = radius < uWave ? 1 : 0;
+  int which = spot.which;
   vec4 cut = uCut[which];
   vec2 flowed = uFlow[which].xy;
   float folded = foldAngle(angle, cut.y, cut.x);
@@ -220,7 +253,7 @@ void main() {
   color *= 1.0 - 0.44 * lit * smoothstep(150.0, 330.0, radius) * smoothstep(0.5 - soft, 0.5 + soft, wave);
 
   // As the look changes, the old panes shrink into nothing and the new ones grow.
-  float gone = 1.0 - smoothstep(0.0, 80.0, abs(radius - uWave));
+  float gone = uOver.y > 0.0 ? 0.0 : 1.0 - smoothstep(0.0, 80.0, abs(radius - uWave));
   float lead = smoothstep(0.02, 0.05, pane.edge - gone * 0.5);
   // Near the circle the lead is fainter, so that its lines aren't in the way there.
   color *= mix(mix(0.5, 0.08, smoothstep(150.0, 300.0, radius)) * (1.0 - gone), 1.0, lead);
@@ -228,6 +261,6 @@ void main() {
   // It is calm around the circle where the selves are, and black in the middle.
   color *= mix(0.4, 1.0, smoothstep(130.0, 340.0, radius)) * smoothstep(8.0, 60.0, radius);
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
-  finalColor = vec4(color * uLight, 1.0);
+  finalColor = vec4(color * uLight * spot.light, 1.0);
 }
 `

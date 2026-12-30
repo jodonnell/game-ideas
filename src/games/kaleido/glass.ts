@@ -111,6 +111,7 @@ const createGlass = () => {
     uLife: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
     uWave: { value: 0, type: "f32" },
     uLight: { value: 1, type: "f32" },
+    uOver: { value: new Float32Array(2), type: "vec2<f32>" },
     uSlip: { value: new Float32Array(4), type: "vec4<f32>" },
   })
   const glassShader = new Shader({
@@ -123,6 +124,9 @@ const createGlass = () => {
   let tilt = 0
   /** How far the look has spread from the middle since it changed. */
   let wave = 2000
+  /** How far the picture has folded over since, from 0 to 1. */
+  let over = 1
+  let foldSteps = 1
   let light = 1
   let flowedBefore = { inward: 0, along: 0 }
   let flowed = flowedBefore
@@ -139,14 +143,19 @@ const createGlass = () => {
 
   return {
     texture: glass,
-    /** Changes the look, from the middle outwards. */
-    change(stage: number, toTilt: number) {
+    /**
+     * Changes the look. It folds over along the mirror at `toTilt`, in so many steps. If
+     * that is none, it spreads from the middle outwards.
+     */
+    change(stage: number, toTilt: number, steps: number) {
       setCut(0, look, tilt)
       glassUniforms.uniforms.uFlow.copyWithin(0, 4, 8)
       look = lookAt(stage)
       tilt = toTilt
       setCut(1, look, tilt)
-      wave = 0
+      wave = steps > 0 ? 2000 : 0
+      over = steps > 0 ? 0 : 1
+      foldSteps = steps
     },
     /** The glass slips along the cracks at these angles. */
     slip(angles: readonly number[], far: number) {
@@ -192,6 +201,7 @@ const createGlass = () => {
         along: flowed.along + DRAWN * look.flow.along * pace,
       }
       wave += SPREADS
+      over = Math.min(1, over + 1 / foldSteps)
       light += (brightness - light) * 0.1
     },
     draw(renderer: Renderer, alpha: number) {
@@ -213,6 +223,9 @@ const createGlass = () => {
       )
       uniforms.uWave = wave - SPREADS * (1 - alpha)
       uniforms.uLight = light
+      const part = over === 1 ? 0 : over + alpha / foldSteps
+      // It is lifted slowly, and falls.
+      uniforms.uOver.set([tilt, Math.PI * Math.min(1, part) ** 1.7])
       glassShader.resources.uTrails = trails.source
       renderer.render({ container: glassMesh, target: glass })
     },

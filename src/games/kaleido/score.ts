@@ -100,6 +100,11 @@ export const playMoment = (
     play.kick(desk.drums, at, 0.7)
     play.boom(desk.drums, at, 0.4)
   }
+  // The glass has folded over.
+  if (isBreak && inBar === PER_BEAT) {
+    play.kick(desk.drums, at, 0.7)
+    play.clap(desk.drums, at, 0.4)
+  }
   if (!isBreak) {
     if (inBeat === 2) play.hat(desk.drums, at, 0.3)
     if (stage > 0 && inBeat % 2 === 1) play.hat(desk.drums, at, 0.13, 0.02)
