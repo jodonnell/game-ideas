@@ -6,6 +6,7 @@ import { createGround } from "./look/ground"
 import { createHints } from "./look/hints"
 import { createInlets } from "./look/inlets"
 import { createMachines } from "./look/machines"
+import { createButterflies } from "./look/butterflies"
 import type { Moment } from "./look/moment"
 import { paintOf } from "./look/paint"
 import { createPicture, middleOf } from "./look/picture"
@@ -14,7 +15,7 @@ import { createLabel } from "./look/words"
 import { createSounds } from "./look/sounds"
 import { clicked, endDrag, spotFor } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
-import { CELL, cellAt, centreOf } from "./sim/ground"
+import { CELL, cellAt, centreOf, inletOf } from "./sim/ground"
 import { isAllPainted, isPainted, reached } from "./sim/factory"
 import { PARTS } from "./sim/picture"
 import type { State } from "./sim/rules"
@@ -94,6 +95,7 @@ export const createView = (field: Container): View<State> => {
   const ground = createGround([BLUE, YELLOW, RED])
   const belts = createBelts()
   const machines = createMachines()
+  const butterflies = createButterflies()
   const picture = createPicture()
   const inlets = createInlets()
   const hints = createHints()
@@ -104,6 +106,7 @@ export const createView = (field: Container): View<State> => {
     ground.ground,
     belts.belts,
     machines.machines,
+    butterflies.butterflies,
     picture.picture,
     inlets.inlets,
     hints.hints,
@@ -126,6 +129,7 @@ export const createView = (field: Container): View<State> => {
         seconds: time / STEPS_PER_SECOND,
         elapsed: Math.max(0, time - drawnAt),
         ages,
+        paints: now.factory.parts.map((part) => paintOf(part.paint)),
         sinceEnd: shown.length === ages.length ? Math.min(...shown) : null,
       }
       drawnAt = time
@@ -138,6 +142,7 @@ export const createView = (field: Container): View<State> => {
         alpha,
         (cell) => now.drag !== null || cell === pointed,
       )
+      butterflies.draw(moment)
       picture.draw(now.factory, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
@@ -151,14 +156,14 @@ export const createView = (field: Container): View<State> => {
         const isGone = thing !== null && now.factory.things[cell] === null
         if (isGone) sparks.puff(centreOf(cell), steps)
       })
-      const splash = (part: number, count: number) => {
-        const colour = paintOf(now.factory.parts[part].paint)
-        sparks.splash(middleOf(PARTS[part].id), colour, count, steps)
-      }
+      const colourOf = (part: number) => paintOf(now.factory.parts[part].paint)
+      const splash = (part: number, count: number) =>
+        sparks.splash(middleOf(PARTS[part].id), colourOf(part), count, steps)
       PARTS.forEach((_, part) => {
         if (finished[part] || !isPainted(now.factory, part)) return
         finished[part] = steps
-        splash(part, 50)
+        splash(part, 90)
+        sparks.splash(centreOf(inletOf(part)), colourOf(part), 30, steps)
       })
       // When all is painted, each part splashes once more, one after another.
       const last = Math.max(...finished.map((step) => step ?? Infinity))

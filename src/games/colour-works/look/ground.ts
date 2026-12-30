@@ -18,16 +18,18 @@ import {
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
 import { createMeadow, WAVE_SPEED } from "./meadow"
-import { ease, type Moment } from "./moment"
+import type { Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { RAINBOW } from "./life"
 import { drawStrokes } from "./strokes"
 
-const LAND = 0x8f9196
-const AWAKE = 0x9abb7e
+/** The land before any part of the picture is painted, and after each of them. */
+const LANDS = [
+  0x8f9196, 0x8fa5ad, 0x93b58c, 0x9cc07c, 0xa1c376, 0xa5c876, 0xa9cc78,
+]
 const SAND = 0xe9dfc4
 /** How long a finished part's colour takes to run over all the ground. */
-const RING_STEPS = (FIELD.width * 0.8) / WAVE_SPEED
+const RING_STEPS = FIELD.width / WAVE_SPEED
 const BENCH = 0x2a2a30
 
 const corner = (column: number, row: number): Vector => ({
@@ -174,26 +176,36 @@ export const createGround = (paints: readonly Colour[]) => {
   const ring = new Graphics()
   ground.addChild(land, strokes, dots, meadow.meadow, ring, bench)
   ground.addChild(...lakes.map(({ lake }) => lake))
-  let awake = 0
+  const spread = new Graphics()
+  ground.addChildAt(spread, 1)
   return {
     ground,
     draw(moment: Moment) {
-      const { ages, seconds, sinceEnd } = moment
+      const { ages, paints, seconds, sinceEnd } = moment
       for (const lake of lakes) lake.draw(seconds)
       meadow.draw(moment)
-      const share = ages.filter((age) => age !== null).length / ages.length
-      awake = ease(awake, share, 0.02, moment)
-      land.tint = fade(LAND, AWAKE, awake)
+      const waves = ages
+        .flatMap((age, part) => (age === null ? [] : [{ age, part }]))
+        .toSorted((a, b) => b.age - a.age)
+      const running = waves.filter(({ age }) => age < RING_STEPS)
+      land.tint = LANDS[waves.length - running.length]
 
+      // The paint of a finished part runs over the ground, and wakes it up.
+      spread.clear()
       ring.clear()
-      ages.forEach((age, part) => {
-        if (age === null || age > RING_STEPS) return
+      running.forEach(({ age, part }, i) => {
         const { x, y } = centreOf(inletOf(part))
-        ring.circle(x, y, 1 + age * WAVE_SPEED).stroke({
-          width: 14,
-          color: 0xffffff,
-          alpha: 0.5 * (1 - age / RING_STEPS),
-        })
+        const far = 1 + age * WAVE_SPEED
+        const color = paints[part]
+        const rest = 1 - age / RING_STEPS
+        spread
+          .circle(x, y, far)
+          .fill(LANDS[waves.length - running.length + i + 1])
+        ring
+          .circle(x, y, far)
+          .stroke({ width: 20 + 50 * rest, color, alpha: 0.3 + 0.5 * rest })
+          .circle(x, y, Math.max(1, far - 60))
+          .stroke({ width: 9, color, alpha: 0.6 * rest })
       })
       // At the very end a rainbow runs over all the ground.
       if (sinceEnd === null || sinceEnd > 2 * RING_STEPS) return

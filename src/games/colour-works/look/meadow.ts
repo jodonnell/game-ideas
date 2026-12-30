@@ -9,20 +9,11 @@ import {
   lakeBeside,
 } from "../sim/ground"
 import { PARTS } from "../sim/picture"
+import type { PartId } from "./shapes"
 import type { Moment } from "./moment"
 import { fade } from "./paint"
 
 const GREY = 0xa3a5aa
-const LEAF = 0x5f9e54
-/** Little things that grow, each with the colour it wakes up in. */
-const PLANTS = [
-  { colour: LEAF, look: grass() },
-  { colour: LEAF, look: grass() },
-  { colour: 0xffffff, look: flower() },
-  { colour: 0xffd84a, look: flower() },
-  { colour: 0xff7f8c, look: flower() },
-  { colour: 0xb98af0, look: flower() },
-] as const
 /** How fast a finished part's colour runs over the ground, in units a step. */
 export const WAVE_SPEED = 14
 
@@ -35,6 +26,22 @@ function grass() {
     .moveTo(5, 0)
     .quadraticCurveTo(5, -5, 9, -8)
     .stroke({ width: 2.6, color: 0xffffff, cap: "round" })
+}
+function mushrooms() {
+  const look = new GraphicsContext()
+  for (const [x, y, size] of [
+    [0, 0, 1],
+    [10, 3, 0.65],
+  ]) {
+    look
+      .roundRect(x - 2.5 * size, y - 1, 5 * size, 8 * size, 2)
+      .fill(0xe8e4da)
+      .moveTo(x - 8 * size, y)
+      .quadraticCurveTo(x, y - 15 * size, x + 8 * size, y)
+      .closePath()
+      .fill(0xffffff)
+  }
+  return look
 }
 /** A few of them together, the first the biggest. */
 function flower() {
@@ -57,7 +64,17 @@ function flower() {
   return look
 }
 
-/** What grows on the ground. It is grey until the colour of a part reaches it. */
+/** What each part of the picture lets grow. Only the grass is there before. */
+const PLANTS: Readonly<Record<PartId, GraphicsContext>> = {
+  sky: flower(),
+  leaves: grass(),
+  hill: grass(),
+  trunk: mushrooms(),
+  walls: flower(),
+  roof: flower(),
+}
+
+/** What grows on the ground, in the paint that wakes it up. */
 export const createMeadow = () => {
   const meadow = new Container()
   let random = seedRandom(4)
@@ -67,27 +84,30 @@ export const createMeadow = () => {
     return drawn.value
   }
   const plants = Array.from({ length: CELLS }, (_, cell) => cell)
-    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(3) === 0)
+    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(5) < 2)
     .map((cell) => {
-      const { colour, look } = PLANTS[draw(PLANTS.length)]
       const part = draw(PARTS.length)
-      const plant = new Graphics(look)
+      const { id } = PARTS[part]
+      const plant = new Graphics(PLANTS[id])
       const { x, y } = centreOf(cell)
       plant.position.set(x + draw(CELL / 2) - 10, y + draw(CELL / 2) - 6)
       const from = centreOf(inletOf(part))
       const far = Math.hypot(plant.x - from.x, plant.y - from.y)
       meadow.addChild(plant)
-      return { plant, colour, part, delay: far / WAVE_SPEED }
+      const small = id === "leaves" || id === "hill" ? 0.8 : 0
+      return { plant, part, small, delay: far / WAVE_SPEED }
     })
 
   return {
     meadow,
-    draw({ ages, seconds }: Moment) {
-      for (const { plant, colour, part, delay } of plants) {
+    draw({ ages, paints, seconds }: Moment) {
+      for (const { plant, part, small, delay } of plants) {
         const age = Math.max(0, (ages[part] ?? 0) - delay)
         const share = Math.min(1, age / 30)
-        plant.tint = fade(GREY, colour, share)
-        plant.scale.set(0.8 + share * 0.2 + Math.sin(share * Math.PI) * 0.7)
+        plant.tint = fade(GREY, paints[part], share)
+        const swell = Math.sin(share * Math.PI) * 0.7
+        plant.scale.set(small + share * (1.1 - small) + swell)
+        plant.visible = plant.scale.x > 0
         plant.rotation = Math.sin(seconds * 1.3 + plant.x) * 0.08 * share
       }
     },

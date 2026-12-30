@@ -7,6 +7,8 @@ export type Moment = Readonly<{
   elapsed: number
   /** For each part, how many steps ago it was finished, or null. */
   ages: readonly (number | null)[]
+  /** The colour that each part is painted with. */
+  paints: readonly number[]
   /** How many steps ago the last of them was finished, or null. */
   sinceEnd: number | null
 }>
