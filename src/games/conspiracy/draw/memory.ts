@@ -25,6 +25,8 @@ const SIZE = 1.45
 /** Where the whole mountain is in the end: its foot on the left, and its top. */
 const FOOT = { x: 40, y: 740 }
 const TOP = { x: 850, y: 432 }
+/** How much of the last row its face needs to each side */
+const FACE_ROOM = 165
 const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
 const HEIGHT = (FOOT.y - TOP.y) / WHOLE
 /** From here on it is level, so that all of them are at the top for the last chord. */
@@ -632,6 +634,18 @@ export const createMemory = (
     })
   }
 
+  /**
+   * Where someone stands in the last row, from 0 to 1. Once the mountain has its
+   * spoon back, nobody stands in front of its face: it is chewing on it.
+   */
+  const placeInRow = (share: number) => {
+    const from = 80
+    const to = FIELD.width - from
+    if (!isCaught) return mix(from, to, share)
+    const x = mix(from, to - 2 * FACE_ROOM, share)
+    return x < TOP.x - FACE_ROOM ? x : x + 2 * FACE_ROOM
+  }
+
   /** Whoever was in it, and in which order they came */
   const cast = [
     ...new Set(CUES.slice(0, state.dodges.length).map(({ kind }) => kind)),
@@ -647,7 +661,7 @@ export const createMemory = (
       const share = all.length === 1 ? 0.5 : i / (all.length - 1)
       return {
         singer,
-        x: mix(80, FIELD.width - 80, share),
+        x: placeInRow(share),
         laughs: hits.length,
       }
     })
@@ -681,7 +695,11 @@ export const createMemory = (
     const joined = players.filter(({ joins }) => joins <= now)
     joined.forEach(({ graphics, draw }, i) => {
       const bow = bowAt(i * 2 + 1)
-      const x = FIELD.width / 2 + (i - (joined.length - 1) / 2) * 196
+      const [middle, room] = isCaught
+        ? [(TOP.x - FACE_ROOM) / 2 + 20, TOP.x - FACE_ROOM - 90]
+        : [FIELD.width / 2, FIELD.width]
+      const apart = Math.min(196, room / joined.length)
+      const x = middle + (i - (joined.length - 1) / 2) * apart
       graphics.position.set(x, mix(980, 726, comeAt(i * 2 + 3)))
       graphics.scale.set(0.94, 0.94 * (1 - 0.2 * bow))
       draw({
