@@ -4,6 +4,7 @@ import { FIELD } from "@/src/sim/field"
 import { FLOOR } from "../sim/arena"
 import { BOSS } from "../sim/boss"
 import { COLORS } from "./colors"
+import { lidShape } from "./lid"
 import { between } from "./motion"
 
 const PIECES = 9
@@ -138,9 +139,8 @@ export const createPieces = () => {
         .circle(Math.cos(angle) * 11 - 3, Math.sin(angle) * 11 - 4, 3)
         .fill(COLORS.white)
       if (shut > 0) {
-        const half = Math.asin(1 - 2 * shut)
         pupil
-          .arc(0, 0, EYE_REACH + 1, Math.PI + half, Math.PI * 2 - half)
+          .poly(lidShape({ x: 0, y: 0 }, EYE_REACH + 1, shut, 0))
           .fill(COLORS.stoneDark)
       }
     },

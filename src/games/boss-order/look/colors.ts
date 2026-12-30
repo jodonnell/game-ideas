@@ -17,6 +17,7 @@ export const COLORS = {
   stone: "#b7ab98",
   stoneDark: "#857a6c",
   stoneLight: "#d8cdb9",
+  mouth: "#3a1f24",
   eye: "#fff2c9",
   danger: "#ff6a3d",
   dangerLight: "#ffc36b",

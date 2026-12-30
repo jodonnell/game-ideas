@@ -9,12 +9,14 @@ import {
   type Boss,
 } from "../sim/boss"
 import { COLORS } from "./colors"
+import { lidShape } from "./lid"
 import { between, createSpring, smooth } from "./motion"
 
 const TURN = Math.PI * 2
 /** How long it bursts at the seams, once beaten, before it breaks. */
 export const BREAK_STEPS = 62
 const EYE = { reach: 27, y: -14 } as const
+const TEETH = 4
 const MOUTH = { y: 34, width: 62 } as const
 
 const drawStone = () => {
@@ -155,14 +157,39 @@ const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
   return isAngry(boss) ? { ...CALM, lid: 0.15, frown: 0.45 } : CALM
 }
 
-/** A piece of a circle, from its top down to a line. */
-const drawLid = (eye: Graphics, down: number, tilt: number, color: string) => {
-  if (down <= 0.02) return
-  const reach = EYE.reach + 1.5
-  const angle = Math.asin(Math.max(-1, Math.min(1, 1 - 2 * down)))
-  eye
-    .arc(0, EYE.y, reach, Math.PI + angle + tilt, TURN - angle + tilt)
-    .fill(color)
+/** A crooked line while it is shut, and a mouth full of teeth as it opens. */
+const drawMouth = (face: Graphics, open: number, inside: string) => {
+  const half = MOUTH.width / 2
+  const line = (side: 1 | -1) =>
+    Array.from({ length: 2 * TEETH + 1 }, (_, i) => {
+      const across = i / TEETH - 1
+      const bow = Math.sqrt(1 - across * across) * open * 24 * side
+      const zigzag = Math.abs(across) === 1 ? 0 : i % 2 ? 4 : -4
+      return { x: across * half * (1 - 0.15 * open), y: MOUTH.y + bow + zigzag }
+    })
+  const top = line(-1)
+  const bottom = line(1)
+  face
+    .poly([...top, ...bottom.toReversed()])
+    .fill(inside)
+    .stroke({ color: COLORS.outline, width: 5, join: "round" })
+  if (open < 0.2) return
+  for (const [edge, way] of [
+    [top, 1],
+    [bottom, -1],
+  ] as const) {
+    for (let i = 1; i < 2 * TEETH - 1; i += 2) {
+      const from = edge[i]
+      const to = edge[i + 1]
+      face
+        .poly([
+          { x: from.x - 4, y: from.y },
+          { x: to.x, y: to.y },
+          { x: (from.x + to.x) / 2 - 2, y: from.y + way * (5 + 9 * open) },
+        ])
+        .fill(COLORS.stoneLight)
+    }
+  }
 }
 
 /** The boss: a face on a wheel, that turns with it. */
@@ -310,22 +337,8 @@ export const createBossLook = () => {
       if (breaking > 0) flash.alpha = breaking ** 3 * 0.9
 
       const open = gape.at(alpha)
-      const half = MOUTH.width / 2
       face.clear()
-      const inside = angry ? COLORS.danger : "#3a1f24"
-      // A crooked line of teeth, which opens.
-      const teeth = 6
-      const line = (side: 1 | -1) =>
-        Array.from({ length: teeth + 1 }, (_, i) => {
-          const across = (i / teeth) * 2 - 1
-          const bow = (1 - across * across) * open * 17 * side
-          const zigzag = i === 0 || i === teeth ? 0 : i % 2 ? 4 : -4
-          return { x: across * half, y: MOUTH.y + bow + zigzag }
-        })
-      face
-        .poly([...line(-1), ...line(1).reverse()])
-        .fill(inside)
-        .stroke({ color: COLORS.outline, width: 5, join: "round" })
+      drawMouth(face, open, angry ? COLORS.danger : COLORS.mouth)
 
       face
         .circle(0, EYE.y, EYE.reach + 6)
@@ -347,7 +360,13 @@ export const createBossLook = () => {
       const side = seenX < 0 ? -1 : 1
       const tilt = frown.at(alpha) * side * 0.6
       const isBlinking = time % 210 < 7 && now.act === "rest"
-      drawLid(face, isBlinking ? 1 : lid.at(alpha), tilt, COLORS.stoneDark)
+      const down = isBlinking ? 1 : lid.at(alpha)
+      if (down > 0.02) {
+        face
+          .poly(lidShape({ x: 0, y: EYE.y }, EYE.reach + 1, down, tilt))
+          .fill(COLORS.stoneDark)
+          .stroke({ color: COLORS.outline, width: 4, join: "round" })
+      }
     },
   }
 }
