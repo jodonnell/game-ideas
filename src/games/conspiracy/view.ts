@@ -80,6 +80,8 @@ const CROWD_PARALLAX = 0.5
 
 export const createView = (field: Container): View<State> => {
   const performer = createPerformer()
+  /** A leap brings all its notes at once. These are still to come. */
+  let unheard: State["notes"][number][] = []
   field.once("destroyed", performer.stop)
 
   const world = new Container()
@@ -361,7 +363,10 @@ export const createView = (field: Container): View<State> => {
       if (isSetDown || now.lost !== before.lost) {
         losses.push({ from: now.steps, lost: now.lost })
       }
-      if (isSetDown) return
+      if (isSetDown) {
+        unheard = now.notes.filter(({ at }) => at > now.steps)
+        return
+      }
       const comesDown = stepAt(CHASE)
       if (before.steps < comesDown && now.steps >= comesDown) {
         // The hall has fallen in.
@@ -369,10 +374,13 @@ export const createView = (field: Container): View<State> => {
         punch = 0.06
       }
       const camera = beatAt(now.steps) * BEAT_WIDTH
-      for (const note of now.notes.slice(before.notes.length)) {
+      unheard.push(...now.notes.slice(before.notes.length))
+      for (const note of unheard) {
+        if (note.at > now.steps) continue
         band.sound(note.voice, note.force)
         orchestra.sound(note.voice, note.force)
       }
+      unheard = unheard.filter(({ at }) => at > now.steps)
       const palette = paletteAt(beatAt(now.steps) / BEATS_PER_BAR + 1, 1)
       const dodge = now.dodges.at(-1)
       if (dodge && now.dodges.length > before.dodges.length) {
