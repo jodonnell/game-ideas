@@ -2,10 +2,13 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import type { bandOf, State } from "../sim/rules"
 import { PARTS } from "../sim/score"
+import { GROUND } from "./place"
 import { PART_COLORS } from "./playing"
 import { mix } from "./shapes"
 
 const DARK = 0x120d18
+/** For how long one can be seen that is knocked away, in steps */
+const GONE_STEPS = 75
 
 /** The small lights that follow the runner, one for each instrument. */
 export const createBand = () => {
@@ -27,13 +30,30 @@ export const createBand = () => {
       .circle(-1, -1, 2.6)
       .circle(6, -1, 2.6)
       .fill(DARK)
-    light.addChild(halo, body)
+    // What it looks like when it is knocked out of the band
+    const gasp = new Graphics()
+      .circle(-4, -3, 5)
+      .circle(6, -3, 5)
+      .fill(0xffffff)
+      .stroke({ width: 1.5, color: DARK })
+      .circle(-4, -3, 1.8)
+      .circle(6, -3, 1.8)
+      .ellipse(1, 6, 3, 4)
+      .fill(DARK)
+    const ring = new Graphics()
+      .circle(0, 0, 30)
+      .stroke({ width: 5, color, alpha: 0.9 })
+    light.addChild(halo, ring, body, gasp)
     light.visible = false
     container.addChild(light)
     return {
       name,
       light,
       halo,
+      ring,
+      gasp,
+      /** Where it was when it was knocked away. */
+      from: { x: 0, y: 0 } as Vector,
       place: { x: -80, y: 200 + i * 20 } as Vector,
       energy: 0,
       /** When it was knocked away, in steps. */
@@ -59,6 +79,8 @@ export const createBand = () => {
       lastTime = time
       lights.forEach((each, i) => {
         const isIn = band.includes(each.name)
+        /** How far it is on its way out */
+        let gone = 0
         if (isIn) {
           if (!each.light.visible || each.lostAt !== null) {
             // It comes flying in from behind.
@@ -67,7 +89,7 @@ export const createBand = () => {
             each.light.visible = true
           }
           const to = {
-            x: runner.x - 122 - i * 33,
+            x: runner.x - 112 - i * 27,
             y:
               runner.y -
               104 -
@@ -83,20 +105,29 @@ export const createBand = () => {
           each.light.alpha = 1
           each.light.rotation = 0.2 * Math.sin(beat * Math.PI + i)
         } else if (each.light.visible) {
-          each.lostAt ??= time
-          const gone = time - each.lostAt
-          // Knocked away, it tumbles up and out of sight.
-          each.place = {
-            x: each.place.x - 5 * passed,
-            y: each.place.y + (gone * 0.12 - 6) * passed,
+          if (each.lostAt === null) {
+            each.lostAt = time
+            each.from = each.place
           }
-          each.light.rotation = gone * 0.3
-          each.light.alpha = Math.max(0, 1 - gone / 70)
-          if (gone > 70) each.light.visible = false
+          gone = (time - each.lostAt) / GONE_STEPS
+          // Knocked away, it goes head over heels past the runner, and is left behind.
+          const high = 210 * 4 * gone * (1 - gone)
+          each.place = {
+            x: mix(each.from.x, 40, gone) + 250 * Math.sin(Math.PI * gone),
+            y: mix(each.from.y, GROUND - 10, gone) - high,
+          }
+          each.light.rotation = -gone * 14
+          if (gone >= 1) each.light.visible = false
         }
         each.energy *= 0.88 ** passed
         each.light.position.set(each.place.x, each.place.y)
-        each.light.scale.set(1.15 + 0.35 * each.energy)
+        each.light.scale.set(
+          1.15 + 0.35 * each.energy + 1.1 * Math.sin(Math.PI * gone),
+        )
+        each.gasp.visible = gone > 0
+        each.ring.visible = gone > 0 && gone < 0.3
+        each.ring.scale.set(1 + 7 * gone)
+        each.ring.alpha = 1 - gone / 0.3
         each.halo.scale.set(1 + 1.2 * each.energy)
       })
     },

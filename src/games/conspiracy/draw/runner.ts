@@ -592,6 +592,22 @@ export const createRunner = (): RunnerView => {
       }
 
       const head = drawPose(pose, time, mishap !== null)
+      if (squash > 0.4) {
+        // Flat as they are, their eyes still stick out at the top.
+        const [wide, high] = [1 / (1 + squash * 0.7), 1 / (1 - squash)]
+        const y = head.y - 14 - 11 * high
+        const isBlinking = time % 26 < 4
+        for (const side of [-1, 1]) {
+          const x = head.x + 4 + side * 11 * wide
+          graphics
+            .ellipse(x, y, 12 * wide, 12 * high)
+            .fill(OUTLINE)
+            .ellipse(x, y, 9.5 * wide, (isBlinking ? 2 : 9.5) * high)
+            .fill(0xffffff)
+            .ellipse(x + 2 * wide, y, 4 * wide, (isBlinking ? 1 : 4) * high)
+            .fill(OUTLINE)
+        }
+      }
       if (hit && hurtBy?.kind === "bats" && mishap) {
         for (let i = 0; i < 3; i += 1) {
           const around = time * 0.13 + (i / 3) * 2 * Math.PI
