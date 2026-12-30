@@ -354,7 +354,9 @@ describe("the boss below half its health", () => {
   })
 
   it("rolls at the player as it follows another attack with that", () => {
-    const [, second] = signs(aboutPair("stones", "roll"))
+    const start = aboutPair("stones", "roll")
+    const boss: Boss = { ...start.boss, facing: 1 }
+    const [, second] = signs({ ...start, boss })
     expect(second.facing).toBe(-1)
     expect(isBounding(second)).toBe(false)
   })

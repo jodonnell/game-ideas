@@ -76,7 +76,7 @@ export const createHud = () => {
       if (told !== null) {
         words.text = told
         // Once it is won, there is room where the bars were.
-        words.position.set(FIELD.width / 2, boss.health === 0 ? 670 : 236)
+        words.position.set(FIELD.width / 2, boss.health === 0 ? 670 : 146)
         show(words, Math.min(1, words.alpha + 0.08))
       }
       if (boss.health === 0) show(status, Math.max(0, 1 - stepsOver / 60))

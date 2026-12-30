@@ -1,4 +1,4 @@
-import { Graphics } from "pixi.js"
+import { Container, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { BULLET_SPEED } from "../sim/bullets"
@@ -22,10 +22,15 @@ import { between, smooth } from "./motion"
 const danger = (alpha: number) => ({ color: COLORS.danger, alpha })
 
 /** A lit strip along the floor, with arrows the way it will roll. */
-const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
-  const { facing } = boss
+const drawLane = (
+  signs: Graphics,
+  { facing }: Boss,
+  middle: number,
+  time: number,
+  shown: number,
+) => {
   // From its edge, so that its face stays clear.
-  const x = boss.x + facing * BOSS.reach
+  const x = middle + facing * BOSS.reach
   const end = facing > 0 ? FIELD.width : 0
   const length = Math.max(0, (end - x) * facing) * shown
   signs
@@ -279,8 +284,14 @@ const besideFlames = ({ waves, player }: State) => {
 }
 
 /** Points up at a player who has jumped out of the picture. */
-const drawAbove = (signs: Graphics, { x, y, health }: Player) => {
-  if (y > 30 || health === 0) return
+const drawAbove = (
+  signs: Graphics,
+  before: Player,
+  now: Player,
+  alpha: number,
+) => {
+  if (now.y > 30 || now.health === 0) return
+  const x = between(before.x, now.x, alpha)
   signs
     .poly([x - 20, 44, x, 16, x + 20, 44])
     .fill(COLORS.player)
@@ -289,8 +300,11 @@ const drawAbove = (signs: Graphics, { x, y, health }: Player) => {
 
 /** All that hurts or is about to, but for the boss itself. */
 export const createSigns = () => {
-  /** What is about to come. It is seen behind the boss. */
-  const warnings = new Graphics()
+  const coming = new Graphics()
+  const present = new Graphics()
+  /** Where it is or gets dangerous. It is seen behind the boss. */
+  const warnings = new Container()
+  warnings.addChild(coming, present)
   const view = new Graphics()
   return {
     warnings,
@@ -298,56 +312,54 @@ export const createSigns = () => {
     draw(before: State, now: State, alpha: number, time: number) {
       const { boss } = now
       view.clear()
-      warnings.clear()
-      warnings.alpha = besideFlames(now)
+      coming.clear()
+      present.clear()
+      coming.alpha = besideFlames(now)
+      const x = between(before.boss.x, boss.x, alpha)
       if (boss.health > 0 && now.player.health > 0) {
         const isSign = boss.act === "sign"
+        const signs = isSign ? coming : present
         const progress = 1 - boss.stepsLeft / signSteps(boss)
         const shown = smooth(progress * 5)
         if (isBounding(boss)) {
-          drawBounds(warnings, boss, isSign ? shown : 1)
+          drawBounds(signs, boss, isSign ? shown : 1)
         } else if (boss.act !== "rest" && boss.attack === "roll") {
-          drawLane(warnings, boss, time, isSign ? shown : 1)
+          drawLane(signs, boss, x, time, isSign ? shown : 1)
         }
         if (isSign && boss.attack === "stones") {
-          drawColumns(warnings, boss, time, progress)
+          drawColumns(signs, boss, time, progress)
         }
         if (boss.attack === "leap" && boss.act !== "rest") {
           const from =
             before.boss.act === "sign" ? before.boss.target : boss.target
           const target = between(from, boss.target, alpha)
-          if (isSign) drawFlight(warnings, boss, target, shown)
-          drawTarget(warnings, target, time, isSign ? shown : 1, !isSign)
+          if (isSign) drawFlight(signs, boss, target, shown)
+          drawTarget(signs, target, time, isSign ? shown : 1, !isSign)
         }
       }
       if (boss.health > 0) {
         // Its shadow, which is small and faint while it is high up.
         const y = between(before.boss.y, boss.y, alpha)
         const near = Math.max(0.15, 1 - (FLOOR - BOSS.reach - y) / 600)
-        warnings
-          .ellipse(
-            between(before.boss.x, boss.x, alpha),
-            FLOOR + 5,
-            BOSS.reach * 1.15 * near,
-            10 * near,
-          )
+        present
+          .ellipse(x, FLOOR + 5, BOSS.reach * 1.15 * near, 10 * near)
           .fill({ color: COLORS.outline, alpha: 0.7 * near })
       }
       for (const { x, y, wait } of now.stones) {
         const from = before.stones.find((each) => each.x === x)?.y ?? y
         const at = between(from, y, alpha)
-        warnings
+        present
           .rect(x - STONE.reach, FLOOR, 2 * STONE.reach, 10)
           .fill(COLORS.danger)
         const top = Math.max(0, at)
-        warnings
+        present
           .rect(x - STONE.reach, top, 2 * STONE.reach, FLOOR - top)
           .fill(danger(0.24))
-        markPlatforms(warnings, x, y, 1)
+        markPlatforms(present, x, y, 1)
         const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }
-      drawAbove(view, now.player)
+      drawAbove(view, before.player, now.player, alpha)
       for (const { x, y, direction } of now.waves) {
         const at = x - direction * WAVE_SPEED * (1 - alpha)
         drawWave(view, at, y, direction, time)

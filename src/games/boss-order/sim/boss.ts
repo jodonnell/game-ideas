@@ -298,9 +298,7 @@ const attack = (boss: Boss): Boss => {
 
 const attackSteps = (boss: Boss) => {
   if (boss.attack === null) return 0
-  return isHasty(boss) && !boss.isSecond
-    ? HASTY_STONES_STEPS
-    : ATTACK_STEPS[boss.attack]
+  return isHasty(boss) ? HASTY_STONES_STEPS : ATTACK_STEPS[boss.attack]
 }
 
 const beginAttack = (boss: Boss): Boss => ({
@@ -315,7 +313,7 @@ export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
   if (boss.act === "enter") return enter(boss)
   if (boss.act === "attack") {
     const next = attack(boss)
-    const isDone = next.act === "rest" && (boss.isSecond || !isAngry(next))
+    const isDone = boss.isSecond || !isAngry(next)
     return playerX === null || next.act === "attack" || isDone
       ? next
       : follow(next, playerX)
