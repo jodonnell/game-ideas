@@ -7,8 +7,8 @@ const CORNERS = 60
 const PARTS = 8
 /** How far each corner of a broken place is in from the rim. */
 const BITE = {
-  small: [11, 14, 9],
-  large: [7, 17, 21, 18, 21, 18, 6],
+  small: [13, 10],
+  large: [8, 18, 21, 18, 20, 7],
 } as const
 
 const cornerOf = (angle: number) =>
@@ -64,7 +64,7 @@ export const createStone = () => {
       .fill(COLORS.stone)
     flash.clear().poly(shape(-4)).fill(COLORS.white)
   }
-  /** Breaks a bit off, there or at the next place that is still whole. */
+  /** Breaks a bit off, there or at the next place where there is room. */
   const chip = (angle: number, size: keyof typeof BITE) => {
     const bite = BITE[size]
     const wanted = cornerOf(angle) - Math.floor(bite.length / 2)
@@ -79,6 +79,7 @@ export const createStone = () => {
       redraw()
       return
     }
+    if (size === "large") chip(angle, "small")
   }
   // Two old ones, so that one sees it turn from the beginning.
   chip(2.3, "small")
