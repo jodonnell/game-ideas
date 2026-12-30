@@ -225,7 +225,10 @@ export const playRecord = (
   }
 }
 
-/** The sound of a row that arrives: the more stones it has, the fuller. */
+/**
+ * The sound of a row that arrives: the more stones it has, the fuller. The stones of
+ * each stage have their own.
+ */
 export const playArrival = (
   play: Instruments,
   to: AudioNode,
@@ -233,11 +236,35 @@ export const playArrival = (
   stones: number,
 ) => {
   const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
-  const key = keyOf({ stage, run })
   const up = (Math.floor(sixteenth / PER_BEAT) % BAR_BEATS) * 2
+  const note = (degree: number) =>
+    keyOf({ stage, run }) + inScale(root + degree + up)
   const volume = 0.07 + stones * 0.008
-  for (const degree of [0, 4]) {
-    play.glass(to, at, key + inScale(root + degree + up), volume, 0.3)
-  }
+  const lands = [
+    () => {
+      for (const degree of [0, 4]) play.glass(to, at, note(degree), volume, 0.3)
+    },
+    // Fangs bite
+    () => {
+      for (const degree of [0, 4]) play.pluck(to, at, note(degree), volume)
+      play.clap(to, at, volume * 0.5)
+    },
+    // Bows are let go
+    () => {
+      play.glass(to, at, note(0) - 12, volume * 1.3, 0.5)
+      play.pluck(to, at, note(7), volume * 0.7)
+    },
+    // Saws rasp
+    () => {
+      play.pluck(to, at, note(0) - 12, volume * 1.2)
+      play.hat(to, at, volume * 1.5, 0.16)
+    },
+    // Twins come in twos
+    () => {
+      play.glass(to, at, note(4), volume, 0.2)
+      play.glass(to, at + 0.05, note(7), volume, 0.3)
+    },
+  ]
+  lands[(Math.max(1, stage) - 1) % lands.length]()
   play.hat(to, at, volume, 0.08)
 }
