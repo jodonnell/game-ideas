@@ -349,10 +349,17 @@ describe("a drag over other belts", () => {
     expect(read(state, middle)).toBe("belt right+down")
   })
 
-  it("leaves no paint on a corner that it crosses", () => {
+  it("leaves no paint on it that had come round a corner", () => {
     const corner = drag(START, SHORE, at(9, 2), at(9, 5))
     const full = play(corner, ...Array(20 * BELT_STEPS).fill({}))
-    const crossed = drag(full, at(7, 2), at(12, 2))
+    // What fed the corner goes, and the new line comes the same way.
+    const cut = play(
+      full,
+      { pointer: centreOf(at(8, 2)), secondary: PRESS },
+      { pointer: centreOf(at(7, 2)), secondary: HOLD },
+      { pointer: centreOf(at(7, 2)), secondary: LET_GO },
+    )
+    const crossed = drag(cut, at(8, 2), at(12, 2))
     const thing = crossed.factory.things[at(9, 2)]
     const lanes = thing?.kind === "belt" ? thing.lanes : []
     expect(lanes.length).toBe(2)
@@ -404,6 +411,13 @@ describe("a drag over other belts", () => {
     const state = drag(row, A, middle, at(11, 8))
     expect(read(state, A)).toBe("belt right")
     expect(read(state, middle)).toBe("belt right/down")
+  })
+
+  it("splits a line at its corner, when it goes straight on there", () => {
+    const corner = drag(START, A, RIGHT, DOWN)
+    const state = drag(corner, middle, at(16, 5))
+    expect(read(state, RIGHT)).toBe("belt down/right")
+    expect(read(state, at(14, 5))).toBe("belt right")
   })
 
   it("splits what comes out of a mixer that leads on", () => {

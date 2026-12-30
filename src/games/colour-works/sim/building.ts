@@ -118,6 +118,13 @@ const aimBelt = (
   return isSplit ? forked(aimed(lane.to), to) : aimed(to)
 }
 
+/** Whether a line came to a place along a belt that led there already. */
+const isJoined = ({ path }: Drag, i: number, cameBy: Side): boolean => {
+  // The place where it began was old if anything stood there when it left.
+  const before = i === 1 ? path[1].wasLeft : i > 0 ? path[i - 1].was : null
+  return before?.kind === "belt" && before.lanes.some((l) => hasWay(l, cameBy))
+}
+
 /** What a cell becomes when a line leaves it by a side. */
 const aim = (
   { things, drag }: Laid,
@@ -145,8 +152,12 @@ const aim = (
     thing.lanes.length === 1 &&
     !(was?.kind === "belt" && was.lanes.some((old) => hasWay(old, lane.to)))
   if (isNew) return belt(to)
-  // A line that begins at a bridge goes on along it.
+  // A line that begins at a bridge goes on along it. One that comes along a belt
+  // to its corner splits it there.
   const isBridge = thing.lanes.length > 1
+  if (cameBy && !isBridge && isJoined(drag, drag.path.length - 1, cameBy)) {
+    return aimBelt(things, cell, thing, to, null)
+  }
   return aimBelt(things, cell, thing, to, isBridge ? (cameBy ?? to) : cameBy)
 }
 
@@ -238,13 +249,11 @@ const canLeave = (
   if (lane.fork) return false
   if (!isTaken(things, cell, to) || to === opposite(cameBy)) return true
   // It is a corner if something else comes in where the line does, or leaves.
-  const before = i > 0 ? drag.path[i - 1].was : null
-  const isJoined =
-    before?.kind === "belt" && before.lanes.some((lane) => lane.to === cameBy)
   const feeds = feedsOf(things, cell).filter(
     (feed) => i < 0 || feed !== opposite(cameBy),
   )
-  const isStraight = !isJoined && feeds.every((feed) => feed === opposite(to))
+  const isStraight =
+    !isJoined(drag, i, cameBy) && feeds.every((feed) => feed === opposite(to))
   return side === cameBy && isStraight
 }
 
