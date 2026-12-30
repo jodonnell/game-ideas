@@ -4,6 +4,7 @@ import { isPainted, type Factory } from "../sim/factory"
 import { CELL, centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
 import { blobLook } from "./belts"
+import { markOf } from "./marks"
 import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
 import { drawIcon } from "./picture"
@@ -28,12 +29,27 @@ const isNear = (a: Colour, b: Colour) =>
   Math.abs(a.yellow - b.yellow) < NEAR &&
   Math.abs(a.blue - b.blue) < NEAR
 
+/** A blob of a paint, with the mark of that. */
+const createMarked = () => {
+  const look = new Container()
+  const blob = new Graphics(blobLook)
+  const mark = new Graphics()
+  look.addChild(blob, mark)
+  return {
+    look,
+    show(colour: Colour) {
+      blob.tint = paintOf(colour)
+      mark.context = markOf(colour)
+    },
+  }
+}
+
 /** Comes out over an inlet that got a wrong colour, and tells what it lacks. */
 const createAdvice = (wants: Colour) => {
   const bubble = new Container()
   const back = new Graphics()
-  const got = new Graphics(blobLook)
-  const drops = [0, 1].map(() => new Graphics(blobLook))
+  const got = createMarked()
+  const drops = [0, 1].map(createMarked)
   const row = new Container()
   let out = 0
   /** The paints that it asked for more of last. */
@@ -48,14 +64,14 @@ const createAdvice = (wants: Colour) => {
     const isOver = spare.length > 0
     if (!isOver) asked = lacks
     const told = isMixed ? [] : isOver ? spare : lacks
-    got.visible = !isMixed
+    got.look.visible = !isMixed
     words.text = isMixed
       ? "mix these paints first"
       : `${isOver ? "has" : "needs"} ${isNear(wrong, wants) ? "a bit " : ""}${isOver ? "too much" : "more"}`
-    got.tint = paintOf(wrong)
+    got.show(wrong)
     drops.forEach((drop, i) => {
-      drop.visible = i < told.length
-      if (i < told.length) drop.tint = paintOf(told[i])
+      drop.look.visible = i < told.length
+      if (i < told.length) drop.show(told[i])
     })
     let width = -SPACE
     for (const item of row.children.filter(({ visible }) => visible)) {
@@ -70,7 +86,7 @@ const createAdvice = (wants: Colour) => {
       .fill(DARK)
   }
   const words = createWords("", 16, () => shown && arrange(shown))
-  row.addChild(got, words, ...drops)
+  row.addChild(got.look, words, ...drops.map(({ look }) => look))
   bubble.addChild(back, row)
   bubble.position.set(8, -36)
   let shown: Colour | null = null

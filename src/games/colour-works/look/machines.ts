@@ -25,6 +25,7 @@ import {
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
 import { callSize, emptyDrop } from "./drop"
+import { markOf } from "./marks"
 import { paintOf } from "./paint"
 import { angleOf } from "./way"
 
@@ -204,8 +205,12 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
   const exits = [new Graphics(nozzle), new Graphics(nozzle)]
   const body = new Graphics(kind === "pump" ? pumpBody : mixerBody)
   const paint = new Graphics(pool)
+  const drawnFrom = lakeBeside(cell)
   if (kind === "pump") machine.addChild(createHose(cell))
   machine.addChild(...exits, body, paint)
+  if (kind === "pump" && drawnFrom) {
+    machine.addChild(new Graphics(markOf(drawnFrom)))
+  }
   const mixer = kind === "mixer" ? createMixing(paint, since) : null
   if (mixer) machine.addChild(mixer.mixing)
   paint.visible = kind === "pump"

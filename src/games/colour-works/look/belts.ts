@@ -18,15 +18,16 @@ import {
   type Side,
 } from "../sim/ground"
 import { callSize, emptyDrop } from "./drop"
+import { markOf } from "./marks"
 import { paintOf } from "./paint"
 import { createPool } from "./pool"
 import { alongSplit, alongWay, angleOf } from "./way"
 
-const BELT = 0x50525c
+const BELT = 0x3f414a
 const DRY = 0x9b9ca1
 const RAIL = 0xd6d2c8
 const BRIDGE_RAIL = 0xf4f1ea
-const ARROW = 0x858893
+const ARROW = 0x7a7d88
 const BLOB_RADIUS = 9.2
 /** Of how many pieces a corner is drawn. */
 const SMOOTH = 10
@@ -102,10 +103,6 @@ export const blobLook = new GraphicsContext()
   .circle(-0.6, -1, BLOB_RADIUS - 1.6)
   .fill(0xffffff)
 
-const blobShine = new GraphicsContext()
-  .ellipse(-3, -4.2, 3, 1.9)
-  .fill({ color: 0xffffff, alpha: 0.75 })
-
 const isBridge = (thing: Thing | null) =>
   thing?.kind === "belt" && thing.lanes.length === 2
 
@@ -179,10 +176,10 @@ const createTracks = () => {
 const createBlobs = () => {
   const layer = new Container()
   const blobLayer = new Container()
-  const shineLayer = new Container()
-  layer.addChild(blobLayer, shineLayer)
+  const markLayer = new Container()
+  layer.addChild(blobLayer, markLayer)
   const blobs = createPool(blobLayer, () => new Graphics(blobLook))
-  const shines = createPool(shineLayer, () => new Graphics(blobShine))
+  const marks = createPool(markLayer, () => new Graphics())
   return {
     layer,
     draw(cell: number, blob: Blob, { to: main, fork }: Lane, share: number) {
@@ -193,11 +190,13 @@ const createBlobs = () => {
       const look = blobs.next()
       look.tint = paintOf(colour)
       look.position.set(middle.x + x, middle.y + y)
-      shines.next().position.copyFrom(look.position)
+      const mark = marks.next()
+      mark.context = markOf(colour)
+      mark.position.copyFrom(look.position)
     },
     finish() {
       blobs.finish()
-      shines.finish()
+      marks.finish()
     },
   }
 }
