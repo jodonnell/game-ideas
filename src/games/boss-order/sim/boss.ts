@@ -1,5 +1,6 @@
 import type { Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { randomBelow, seedRandom } from "@/src/sim/random"
 import { betweenWalls, FLOOR } from "./arena"
 
 export const BOSS = { reach: 70, health: 120 } as const
@@ -11,7 +12,11 @@ const ROLL_SPEED = 640 / STEPS_PER_SECOND
 const LEAP_STEPS = 52
 const LEAP_HEIGHT = 380
 
-export type Attack = "roll" | "leap"
+/** How long it stays where it is while stones fall. */
+const STONES_STEPS = 56
+
+export type Attack = "roll" | "leap" | "stones"
+const ALL_ATTACKS: readonly Attack[] = ["roll", "leap", "stones"]
 
 export type Boss = Readonly<{
   /** Its middle: it is a wheel. */
@@ -21,23 +26,31 @@ export type Boss = Readonly<{
   /** It rests, then gives the sign of an attack, and then does it. */
   act: "rest" | "sign" | "attack"
   /** The attack that it does, or did last. */
-  attack: Attack
-  /** How long it still rests, gives its sign, or is in the air. */
+  attack: Attack | null
+  /** What it does before it does anything again. */
+  toCome: readonly Attack[]
+  /** How long it still rests, gives its sign, or goes on with its attack. */
   stepsLeft: number
   facing: 1 | -1
   /** Where its leap comes down. */
   target: number
+  /** Whether stones fall in the odd columns, or in the even ones. */
+  marksOdd: boolean
+  random: number
 }>
 
-export const newBoss = (x: number): Boss => ({
+export const newBoss = (x: number, seed: number): Boss => ({
   x,
   y: FLOOR - BOSS.reach,
   health: BOSS.health,
   act: "rest",
-  attack: "roll",
+  attack: null,
+  toCome: [],
   stepsLeft: REST_STEPS,
   facing: -1,
   target: x,
+  marksOdd: false,
+  random: seedRandom(seed),
 })
 
 export const isInBoss = ({ x, y }: Vector, boss: Boss) =>
@@ -71,13 +84,27 @@ const aim = (boss: Boss, playerX: number): Boss => ({
   target: betweenWalls(playerX, BOSS.reach),
 })
 
-const beginSign = (boss: Boss, playerX: number): Boss => ({
-  ...aim(boss, playerX),
-  act: "sign",
-  attack: boss.attack === "roll" ? "leap" : "roll",
-  stepsLeft: signSteps(boss),
-  facing: wayToRoll(boss, playerX),
-})
+/** Each once, in any order, and then all of them again. Never one twice. */
+const chooseAttack = (boss: Boss): Boss => {
+  const left = boss.toCome.length > 0 ? boss.toCome : ALL_ATTACKS
+  const choice = left.filter((each) => each !== boss.attack)
+  const { value, random } = randomBelow(boss.random, choice.length)
+  const attack = choice[value]
+  const toCome = left.filter((each) => each !== attack)
+  return { ...boss, attack, toCome, random }
+}
+
+const beginSign = (boss: Boss, playerX: number): Boss => {
+  const marks = randomBelow(boss.random, 2)
+  return {
+    ...aim(boss, playerX),
+    act: "sign",
+    stepsLeft: signSteps(boss),
+    facing: wayToRoll(boss, playerX),
+    marksOdd: marks.value === 1,
+    random: marks.random,
+  }
+}
 
 const roll = (boss: Boss): Boss => {
   const rolled = goTo(boss, boss.x + boss.facing * ROLL_SPEED)
@@ -96,21 +123,38 @@ const leap = (boss: Boss): Boss => {
   return stepsLeft === 0 ? beginRest(leapt) : leapt
 }
 
-const ATTACKS = { roll, leap }
+const waitForStones = (boss: Boss): Boss =>
+  boss.stepsLeft > 0
+    ? { ...boss, stepsLeft: boss.stepsLeft - 1 }
+    : beginRest(boss)
+
+const attack = (boss: Boss): Boss => {
+  if (boss.attack === "roll") return roll(boss)
+  return boss.attack === "leap" ? leap(boss) : waitForStones(boss)
+}
+
+const beginAttack = (boss: Boss): Boss => ({
+  ...boss,
+  act: "attack",
+  stepsLeft: boss.attack === "leap" ? LEAP_STEPS : STONES_STEPS,
+})
 
 /** What it does next. It begins nothing if there is no player to fight. */
 export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
-  const attack = ATTACKS[boss.attack]
   if (boss.act === "attack") return attack(boss)
   if (boss.act === "rest") {
     if (boss.stepsLeft > 0) return { ...boss, stepsLeft: boss.stepsLeft - 1 }
-    return playerX === null ? boss : beginSign(boss, playerX)
+    return playerX === null ? boss : beginSign(chooseAttack(boss), playerX)
   }
   const aimed = playerX === null ? boss : aim(boss, playerX)
   return boss.stepsLeft > 0
     ? { ...aimed, stepsLeft: boss.stepsLeft - 1 }
-    : attack({ ...aimed, act: "attack", stepsLeft: LEAP_STEPS })
+    : attack(beginAttack(aimed))
 }
+
+/** Whether it has just begun to let stones fall. */
+export const hasLoosened = (before: Boss, now: Boss) =>
+  before.act === "sign" && now.act === "attack" && now.attack === "stones"
 
 /** Whether it has just come down from a leap. */
 export const hasSlammed = (before: Boss, now: Boss) =>

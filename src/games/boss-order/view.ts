@@ -4,6 +4,8 @@ import { FIELD } from "@/src/sim/field"
 import { FLOOR, PLATFORMS } from "./sim/arena"
 import { BOSS } from "./sim/boss"
 import { PLAYER } from "./sim/player"
+import { COLUMN_WIDTH, COLUMNS, isMarked, STONE } from "./sim/stones"
+import { WAVE } from "./sim/waves"
 import type { State } from "./sim/rules"
 
 const between = (from: number, to: number, alpha: number) =>
@@ -39,8 +41,9 @@ export const createView = (field: Container): View<State> => {
     .circle(0, -40, 14)
     .fill("#1d2233")
   const bullets = new Graphics()
+  const dangers = new Graphics()
   const health = new Graphics()
-  field.addChild(drawArena(), boss, player, bullets, health)
+  field.addChild(drawArena(), boss, dangers, player, bullets, health)
 
   return {
     draw(before, now, alpha) {
@@ -51,12 +54,30 @@ export const createView = (field: Container): View<State> => {
       player.scale.x = now.player.facing
       player.visible = now.player.health > 0
       player.alpha = now.player.safe % 8 < 4 ? 1 : 0.35
-      boss.position.set(between(before.boss.x, now.boss.x, alpha), now.boss.y)
+      boss.position.set(
+        between(before.boss.x, now.boss.x, alpha),
+        between(before.boss.y, now.boss.y, alpha),
+      )
       boss.rotation = boss.x / BOSS.reach
       boss.visible = now.boss.health > 0
       bullets.clear()
       for (const { x, y } of now.bullets) {
         bullets.roundRect(x - 10, y - 3, 20, 6, 3).fill("#fff3b0")
+      }
+      dangers.clear()
+      for (const { x, y } of now.waves) {
+        dangers.circle(x, y, WAVE.reach).fill("#ff7a59")
+      }
+      for (const { x, y } of now.stones) {
+        dangers.circle(x, y, STONE.reach).fill("#ff7a59")
+      }
+      if (now.boss.act === "sign" && now.boss.attack === "stones") {
+        for (let i = 0; i < COLUMNS; i += 1) {
+          if (!isMarked(now.boss, i)) continue
+          dangers
+            .rect(i * COLUMN_WIDTH, 0, COLUMN_WIDTH, FLOOR)
+            .fill({ color: "#ff7a59", alpha: 0.2 })
+        }
       }
       health
         .clear()

@@ -8,6 +8,12 @@ import {
   type Attack,
   type Boss,
 } from "@/src/games/boss-order/sim/boss"
+import {
+  COLUMN_WIDTH,
+  columnMiddle,
+  COLUMNS,
+  isMarked,
+} from "@/src/games/boss-order/sim/stones"
 import { PLAYER } from "@/src/games/boss-order/sim/player"
 import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
 import { FIELD } from "@/src/sim/field"
@@ -160,11 +166,102 @@ describe("leaping", () => {
   })
 })
 
+/** The middles of the columns that stones don't fall in. */
+const freeColumns = ({ boss }: State) =>
+  Array.from({ length: COLUMNS }, (_, i) => i)
+    .filter((column) => !isMarked(boss, column))
+    .map(columnMiddle)
+
+describe("bringing down stones", () => {
+  it("drops one in each marked column, once its sign is over", () => {
+    let now = about("stones")
+    const free = freeColumns(now)
+    while (now.boss.act === "sign") {
+      expect(now.stones).toHaveLength(0)
+      now = step(now, NO_INPUT)
+    }
+    expect(now.stones).toHaveLength(COLUMNS - free.length)
+    for (const { x } of now.stones) expect(free).not.toContain(x)
+  })
+
+  it("lets them fall down to the floor, where they break", () => {
+    let now = about("stones")
+    while (now.stones.length === 0) now = step(now, NO_INPUT)
+    const next = step(now, NO_INPUT)
+    expect(next.stones[0].y).toBeGreaterThan(now.stones[0].y)
+    for (let i = 0; i < LONG && now.stones.length > 0; i += 1) {
+      now = step(now, NO_INPUT)
+      for (const { y } of now.stones) expect(y).toBeLessThan(FLOOR)
+    }
+    expect(now.stones).toHaveLength(0)
+  })
+
+  const under = (state: State, x: number): State => ({
+    ...state,
+    player: { ...state.player, x },
+  })
+
+  it("hurts whoever stays in a marked column", () => {
+    const start = about("stones")
+    const x = freeColumns(start)[0] + COLUMN_WIDTH
+    expect(isHurtBy(under(start, x), () => NO_INPUT)).toBe(true)
+  })
+
+  it("can be run away from in time, wherever one stands", () => {
+    for (let x = PLAYER.width; x < FIELD.width / 2; x += 40) {
+      const start = under(about("stones"), x)
+      const free = freeColumns(start).reduce((a, b) =>
+        Math.abs(a - x) < Math.abs(b - x) ? a : b,
+      )
+      const hands = ({ player }: State) =>
+        Math.abs(player.x - free) < 10
+          ? NO_INPUT
+          : run(Math.sign(free - player.x))
+      expect(isHurtBy(start, hands)).toBe(false)
+    }
+  })
+})
+
+/** The attacks that the boss begins with. */
+const firstAttacks = (seed: number, count: number, health?: number) => {
+  const attacks: Boss[] = []
+  let boss: Boss = { ...begin(seed).boss, health: health ?? BOSS.health }
+  while (attacks.length < count) {
+    const next = stepBoss(boss, FIELD.width / 2)
+    if (next.act === "sign" && boss.act !== "sign") attacks.push(next)
+    boss = next
+  }
+  return attacks.map(({ attack }) => attack)
+}
+
+describe("the order of its attacks", () => {
+  it("is the same for the same seed, and another for another", () => {
+    expect(firstAttacks(1, 10)).toEqual(firstAttacks(1, 10))
+    expect(firstAttacks(1, 10)).not.toEqual(firstAttacks(2, 10))
+  })
+
+  it("has all three, and never one twice in a row", () => {
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const attacks = firstAttacks(seed, 20)
+      expect(new Set(attacks).size).toBe(3)
+      attacks.slice(1).forEach((attack, i) => {
+        expect(attack).not.toBe(attacks[i])
+      })
+    }
+  })
+
+  it("has each of them early on", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      expect(new Set(firstAttacks(seed, 4)).size).toBe(3)
+    }
+  })
+})
+
 describe("the boss", () => {
   it("turns to the player for a roll, unless a wall is in the way", () => {
     const next = (x: number, playerX: number) => {
-      let boss: Boss = { ...newBoss(x), attack: "roll" }
-      while (boss.act === "rest") boss = stepBoss(boss, playerX)
+      let boss: Boss = newBoss(x, 1)
+      while (boss.act !== "sign") boss = stepBoss(boss, playerX)
       return boss.facing
     }
     const middle = FIELD.width / 2

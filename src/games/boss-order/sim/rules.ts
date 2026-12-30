@@ -1,8 +1,9 @@
 import { FIELD } from "@/src/sim/field"
-import type { GameInput } from "@/src/sim/input"
+import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   BOSS,
+  hasLoosened,
   hasSlammed,
   isInBoss,
   newBoss,
@@ -19,6 +20,7 @@ import {
   stepPlayer,
   type Player,
 } from "./player"
+import { fallOn, STONE, stonesFrom } from "./stones"
 import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 
 /** How long everything stands still, so that a heavy blow is felt. */
@@ -33,15 +35,17 @@ export type State = Readonly<{
   boss: Boss
   bullets: readonly Bullet[]
   waves: readonly Wave[]
+  stones: readonly Vector[]
 }>
 
-export const begin = (_seed: number): State => ({
+export const begin = (seed: number): State => ({
   steps: 0,
   stopped: 0,
   player: newPlayer(FIELD.width / 4),
-  boss: newBoss((FIELD.width * 3) / 4),
+  boss: newBoss((FIELD.width * 3) / 4, seed),
   bullets: [],
   waves: [],
+  stones: [],
 })
 
 const isOver = ({ player, boss }: State) =>
@@ -62,11 +66,12 @@ const shootOn = (state: State): State => {
 
 /** Lets whatever touches the player hurt them. */
 const strike = (state: State): State => {
-  const { player, boss, waves } = state
+  const { player, boss, waves, stones } = state
   if (player.safe > 0) return state
   const dangers = [
     { x: boss.x, y: boss.y, reach: BOSS.reach },
     ...waves.map(({ x, y }) => ({ x, y, reach: WAVE.reach })),
+    ...stones.map(({ x, y }) => ({ x, y, reach: STONE.reach })),
   ]
   const met = dangers.find((each) => isTouching(player, each, each.reach))
   if (!met) return state
@@ -76,12 +81,16 @@ const strike = (state: State): State => {
 const moveBoss = (state: State, playerX: number | null): State => {
   const boss = stepBoss(state.boss, playerX)
   const waves = runOn(state.waves)
+  const stones = fallOn(state.stones)
   return {
     ...state,
     boss,
     waves: hasSlammed(state.boss, boss)
       ? [...waves, ...wavesFrom(boss)]
       : waves,
+    stones: hasLoosened(state.boss, boss)
+      ? [...stones, ...stonesFrom(boss)]
+      : stones,
   }
 }
 
