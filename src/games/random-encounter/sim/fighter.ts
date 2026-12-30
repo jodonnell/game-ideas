@@ -18,7 +18,7 @@ type Act =
   /** Has somebody over their head. */
   | "hold"
   | "held"
-  /** Has just come down from a kick. */
+  /** Has just come down from a kick that hit nobody. */
   | "landing"
   /** Has just thrown somebody. */
   | "letGo"
@@ -175,7 +175,9 @@ export const moveOn = (current: Fighter): Fighter => {
   const isLanding = fighter.height > 0 && !inAir
   if (isLanding && fighter.act === "flung") return beginAct(moved, "down")
   if (isLanding && fighter.act === "lunge") return recovering(moved)
-  if (isLanding && fighter.act === "kick")
-    return beginAct({ ...moved, vx: 0 }, "landing")
+  if (isLanding && fighter.act === "kick") {
+    const isMissed = fighter.hit.length === 0
+    return beginAct({ ...moved, vx: 0 }, isMissed ? "landing" : "free")
+  }
   return moved.since >= stepsOf(moved) ? freed(moved) : moved
 }

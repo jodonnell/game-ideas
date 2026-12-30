@@ -134,7 +134,15 @@ describe("a kick", () => {
     expect(lost(start, landed)).toBe(ATTACKS.kick.damage)
   })
 
-  it("costs a moment after landing, in which nothing else can be done", () => {
+  it("leads on as soon as they are down again, if it landed", () => {
+    const hit = until(step(jumping(facing(CLOSE)), LIGHT), isHurt)
+    const down = until(hit, ({ player }) => player.height === 0)
+    const next = step(down, LIGHT)
+    expect(next.player.act).toBe("light")
+    expect(next.enemies[0].act).toBe("stunned")
+  })
+
+  it("costs a moment after a miss, in which nothing else can be done", () => {
     const isDown = ({ player }: State) => player.height === 0
     const kicked = until(step(jumping(begin(1)), LIGHT), isDown)
     expect(step(kicked, push(1)).player.x).toBe(kicked.player.x)
