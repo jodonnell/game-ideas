@@ -32,7 +32,8 @@ export const createSaying = () => {
     const { player, enemies, fight, decided, landed } = state
     const advice = adviceFor(state)
     if (decided === 0) return advice ?? (since < READ ? APPEARS[fight] : null)
-    if (decided === 1) {
+    // The picture stands still in this step, but the blow lands only once.
+    if (decided === 1 && landed.length > 0) {
       const last = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)
       const standing = enemies.filter(({ health }) => health > 0)
       // Whoever shot may be beaten before the shot gets there.
