@@ -160,6 +160,18 @@ describe("a drag", () => {
     expect(count(state)).toBe(4)
   })
 
+  it("lays a line to where it is let go, however short it was", () => {
+    const [from, to] = [centreOf(A), centreOf(neighbour(A, "right")!)]
+    // Just over the edge, which is no pull yet.
+    const over = { x: from.x + (to.x - from.x) * 0.55, y: from.y }
+    const state = dragOver(START, [from, over])
+    expect(read(state, A)).toBe("belt right")
+    expect(read(state, neighbour(A, "right")!)).toBe("belt right")
+    // A hand that clicks at an edge may tremble over it.
+    const edge = { x: from.x + (to.x - from.x) * 0.48, y: from.y }
+    expect(read(dragOver(START, [edge, over]), A)).toBe("mixer right")
+  })
+
   it("takes back what it laid when it goes back", () => {
     const state = drag(START, A, RIGHT, at(11, 5))
     expect(count(state)).toBe(2)
@@ -315,6 +327,12 @@ describe("a drag over other belts", () => {
 
   it("crosses a belt that it goes straight over", () => {
     const state = drag(row, at(11, 3), at(11, 7))
+    expect(read(state, middle)).toBe("belt right+down")
+  })
+
+  it("leaves a bridge as it is that it begins at", () => {
+    const bridge = drag(row, at(11, 3), at(11, 7))
+    const state = drag(bridge, middle, at(11, 6))
     expect(read(state, middle)).toBe("belt right+down")
   })
 

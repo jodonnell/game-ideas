@@ -104,9 +104,10 @@ const aim = (
     const paint = lakeBeside(cell)
     return paint ? pump(paint, to) : belt(to)
   }
-  return thing.kind === "belt"
-    ? aimBelt(things, cell, thing, to, cameBy)
-    : { ...thing, to }
+  if (thing.kind !== "belt") return { ...thing, to }
+  // A line that begins at a bridge goes on along it.
+  const isBridge = thing.lanes.length > 1
+  return aimBelt(things, cell, thing, to, isBridge ? (cameBy ?? to) : cameBy)
 }
 
 /** What a cell becomes when a line comes into it, going a certain way. */

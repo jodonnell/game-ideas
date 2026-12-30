@@ -30,6 +30,8 @@ const FIRST_REPEAT = Math.round(0.22 * STEPS_PER_SECOND)
 const NEXT_REPEAT = Math.round(0.06 * STEPS_PER_SECOND)
 /** How far out of its cell a line's end is pulled before it follows. */
 const PULL = 0.2
+/** How far a hand may tremble in a click. */
+const TREMBLE = 0.3
 const MOST_UNDONE = 50
 
 type Push = Readonly<{ x: number; y: number; steps: number }>
@@ -43,6 +45,8 @@ export type State = Readonly<{
   /** The way that the cursor is pushed without a mouse, and for how long. */
   push: Push
   drag: Drag | null
+  /** Where the button that builds went down last. */
+  pressedAt: Vector
   /** Where the cursor was if it is removing things, and if it left its cell. */
   sweep: Readonly<{ cursor: Vector; hasMoved: boolean }> | null
   /** What stood there before each thing the player did, to undo it. */
@@ -67,6 +71,7 @@ export const begin = (_seed: number): State => ({
   pointer: null,
   push: NO_PUSH,
   drag: null,
+  pressedAt: centreOf(FIRST_SHORE ?? 0),
   sweep: null,
   past: [],
   isKept: false,
@@ -108,20 +113,34 @@ const pulledTo = (drag: Drag, cursor: Vector): number => {
 }
 
 const lay = (state: State, { primary }: GameInput): State => {
-  const cell = cellAt(state.cursor)
-  let { drag } = state
-  let { things } = state.factory
-  if (primary.isPressed && cell !== null) drag = beginDrag(cell)
+  const { cursor } = state
+  const cell = cellAt(cursor)
+  const isBegun = primary.isPressed && cell !== null
+  const drag = isBegun ? beginDrag(cell) : state.drag
+  const pressedAt = isBegun ? cursor : state.pressedAt
   if (!drag) return state
 
-  const laid = dragTo({ things, drag }, pulledTo(drag, state.cursor))
-  things = laid.things
-  drag = laid.drag
-  if (!primary.isDown) {
-    things = drag.hasMoved ? endDrag(laid) : click(things, drag.path[0].cell)
-    drag = null
+  const { things } = state.factory
+  const laid = dragTo({ things, drag }, pulledTo(drag, cursor))
+  if (primary.isDown) {
+    const factory = { ...state.factory, things: laid.things }
+    return { ...state, pressedAt, drag: laid.drag, factory }
   }
-  return { ...state, drag, factory: { ...state.factory, things } }
+  const far = Math.hypot(cursor.x - pressedAt.x, cursor.y - pressedAt.y)
+  // A short line is still one, even if it was never pulled out of its cell.
+  const done =
+    laid.drag.hasMoved || far < 2 * centreOf(0).x * TREMBLE
+      ? laid
+      : dragTo(laid, cellNear(cursor))
+  const built = done.drag.hasMoved
+    ? endDrag(done)
+    : click(things, drag.path[0].cell)
+  return {
+    ...state,
+    pressedAt,
+    drag: null,
+    factory: { ...state.factory, things: built },
+  }
 }
 
 /** The way from one cell to another, or the one that is nearest to it. */
