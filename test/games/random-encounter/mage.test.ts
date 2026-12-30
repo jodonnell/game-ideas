@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
+import { WALL } from "@/src/games/random-encounter/sim/fighter"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT } from "@/src/sim/input"
@@ -33,6 +34,18 @@ describe("a mage", () => {
     const start = attacking(facing(FAR, "mage"))
     const shot = until(start, hasShot)
     expect(hurt(start, until(shot, isShotGone, push(-1)))).toBe(0)
+  })
+
+  it("his shot can be blocked at the wall, however near he is", () => {
+    const near = attacking(facing(50, "mage"))
+    const start = {
+      ...near,
+      player: { ...near.player, x: WALL },
+      enemies: near.enemies.map((each) => ({ ...each, x: WALL + 50 })),
+    }
+    const over = after(start, push(-1), ATTACKS.cast.windUp + 10)
+    expect(hasShot(over)).toBe(false)
+    expect(hurt(start, over)).toBe(0)
   })
 
   it("his shot can be jumped, and flies on out of the field", () => {

@@ -8,12 +8,12 @@ const GUARD_STEPS = 12
 /** In how many steps an attack lands on them where they stand, if it does. */
 const landsIn = (from: Fighter, to: Fighter): number => {
   const attack = attackOf(from)
-  if (!attack || from.act === "cast" || from.hit.includes(to.id))
-    return Infinity
+  if (!attack || from.hit.includes(to.id)) return Infinity
   const { windUp, active, reach, dash } = attack
   const ahead = (to.x - from.x) * from.facing
   const left = windUp + active - Math.max(windUp, from.since)
   if (ahead <= 0 || left <= 0) return Infinity
+  if (from.act === "cast") return left + ahead / SHOT.speed
   const gap = Math.max(0, ahead - reach - BODIES[to.kind].half)
   if (gap > dash * left) return Infinity
   const wait = Math.max(0, windUp - from.since)
