@@ -1,6 +1,7 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import type { Colour } from "./colour"
-import { CELLS, neighbour, opposite, SIDES, type Side } from "./ground"
+import { blend, isClose, type Colour } from "./colour"
+import { CELLS, inletOf, neighbour, opposite, SIDES, type Side } from "./ground"
+import { PARTS } from "./picture"
 
 /** How long a blob takes over a cell. */
 export const BELT_STEPS = STEPS_PER_SECOND / 3
@@ -8,6 +9,7 @@ export const BELT_STEPS = STEPS_PER_SECOND / 3
 export const GAP = BELT_STEPS / 2
 /** From one blob of a pump to the next. */
 export const PUMP_STEPS = (STEPS_PER_SECOND * 2) / 3
+export const MIX_STEPS = STEPS_PER_SECOND / 3
 
 type Blob = Readonly<{
   colour: Colour
@@ -36,14 +38,34 @@ type Belt = Readonly<{
   kind: "belt"
   lanes: readonly [Lane] | readonly [Lane, Lane]
 }>
-export type Thing = Pump | Belt
+type Mixer = Readonly<{
+  kind: "mixer"
+  to: Side
+  /** The blob it is mixing, until that has left. */
+  colour: Colour | null
+  /** Steps until that is ready. */
+  wait: number
+}>
+export type Thing = Pump | Belt | Mixer
+
+type PartState = Readonly<{
+  /** How many blobs of the right colour it has. */
+  filled: number
+  /** The wrong colour that muddied it, until a right one comes. */
+  wrong: Colour | null
+}>
 
 export type Factory = Readonly<{
   /** What stands in each cell. */
   things: readonly (Thing | null)[]
+  /** In the order of `PARTS`. */
+  parts: readonly PartState[]
 }>
 
-export const EMPTY: Factory = { things: Array(CELLS).fill(null) }
+export const EMPTY: Factory = {
+  things: Array(CELLS).fill(null),
+  parts: PARTS.map(() => ({ filled: 0, wrong: null })),
+}
 
 export const pump = (colour: Colour, to: Side): Pump => ({
   kind: "pump",
@@ -62,6 +84,15 @@ export const crossing = (under: Side, over: Side): Belt => ({
     { to: over, blobs: [] },
   ],
 })
+export const mixer = (to: Side): Mixer => ({
+  kind: "mixer",
+  to,
+  colour: null,
+  wait: 0,
+})
+
+export const isPainted = ({ parts }: Factory, part: number): boolean =>
+  parts[part].filled >= PARTS[part].amount
 
 /** The lane that takes what comes in by a side. */
 const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
@@ -120,6 +151,15 @@ const work = (
   return thing && { ...thing, wait: Math.max(0, thing.wait - 1) }
 }
 
+const hasExit = (thing: Thing | null, side: Side): boolean =>
+  thing?.kind === "belt"
+    ? thing.lanes.some(({ to }) => to === side)
+    : thing?.to === side
+
+/** The sides by which paint can come into a cell. */
+const feedsOf = (things: Factory["things"], cell: number): readonly Side[] =>
+  SIDES.filter((side) => hasExit(next(things, cell, side), opposite(side)))
+
 /** The paint that is ready to leave a thing by a side. */
 const readyAt = (thing: Thing | null, side: Side): Colour | null => {
   if (thing?.kind === "belt") {
@@ -134,7 +174,15 @@ const withoutReady = (thing: Thing, side: Side): Thing =>
     ? mapLanes(thing, (lane) =>
         lane.to === side ? { ...lane, blobs: lane.blobs.slice(1) } : lane,
       )
-    : { ...thing, wait: PUMP_STEPS }
+    : thing.kind === "pump"
+      ? { ...thing, wait: PUMP_STEPS }
+      : { ...thing, colour: null }
+
+/** What a part becomes of a blob. */
+const paint = (state: PartState, part: number, colour: Colour): PartState =>
+  isClose(colour, PARTS[part].wants)
+    ? { filled: state.filled + 1, wrong: null }
+    : { filled: Math.max(0, state.filled - 1), wrong: colour }
 
 /** All sides, so that the one that was served last has its turn last. */
 const sidesAfter = (side: Side) => {
@@ -148,11 +196,13 @@ export const flow = (factory: Factory): Factory => {
     work(factory.things, thing, cell),
   )
 
+  const ready = (cell: number, side: Side) =>
+    readyAt(next(things, cell, side), opposite(side))
   /** Takes what is ready to come into a cell by a side, if anything is. */
   const take = (cell: number, side: Side): Colour | null => {
     const source = neighbour(cell, side)
     const thing = source === null ? null : things[source]
-    const colour = readyAt(thing, opposite(side))
+    const colour = ready(cell, side)
     if (source === null || !thing || !colour) return null
     things[source] = withoutReady(thing, opposite(side))
     return colour
@@ -171,10 +221,25 @@ export const flow = (factory: Factory): Factory => {
     return lane
   }
 
+  /** It takes from all sides at once, so that none gets ahead. */
+  const mix = (cell: number, thing: Mixer): Mixer => {
+    const feeds = feedsOf(things, cell).filter((side) => side !== thing.to)
+    const isReady = feeds.every((side) => ready(cell, side))
+    if (thing.colour || feeds.length < 2 || !isReady) return thing
+    const colours = feeds.flatMap((side) => take(cell, side) ?? [])
+    return { ...thing, colour: blend(colours), wait: MIX_STEPS }
+  }
+
   things.forEach((thing, cell) => {
+    if (thing?.kind === "mixer") things[cell] = mix(cell, thing)
     if (thing?.kind === "belt") {
       things[cell] = mapLanes(thing, (lane) => fill(cell, thing, lane))
     }
   })
-  return { ...factory, things }
+  const parts = factory.parts.map((state, part) => {
+    if (isPainted(factory, part)) return state
+    const colour = take(inletOf(part), "left")
+    return colour ? paint(state, part, colour) : state
+  })
+  return { things, parts }
 }

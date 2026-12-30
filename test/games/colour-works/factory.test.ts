@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { BLUE, RED, YELLOW } from "@/src/games/colour-works/sim/colour"
+import {
+  blend,
+  BLUE,
+  RED,
+  YELLOW,
+  type Colour,
+} from "@/src/games/colour-works/sim/colour"
 import {
   belt,
   BELT_STEPS,
@@ -7,6 +13,9 @@ import {
   EMPTY,
   flow,
   GAP,
+  isPainted,
+  MIX_STEPS,
+  mixer,
   pump,
   PUMP_STEPS,
   type Factory,
@@ -14,11 +23,13 @@ import {
 } from "@/src/games/colour-works/sim/factory"
 import {
   CELLS,
+  inletOf,
   isLand,
   neighbour,
   SIDES,
   type Side,
 } from "@/src/games/colour-works/sim/ground"
+import { PARTS } from "@/src/games/colour-works/sim/picture"
 
 /** A cell further along a way, which must not lead off the ground. */
 const along = (cell: number, ...way: readonly Side[]) =>
@@ -191,5 +202,115 @@ describe("belts that cross", () => {
       LONG,
     )
     expect(coloursAt(factory, along(MIDDLE, "down"))).toContain(BLUE)
+  })
+})
+
+describe("a mixer", () => {
+  const out = along(MIDDLE, "right")
+  /** A mixer in the middle that is fed by pumps, and what comes out of it. */
+  const mixed = (feeds: Partial<Record<Side, Colour>>) => {
+    const pumps = SIDES.flatMap((side) => {
+      const colour = feeds[side]
+      const facing = SIDES[(SIDES.indexOf(side) + 2) % SIDES.length]
+      return colour
+        ? [[along(MIDDLE, side), pump(colour, facing)] as const]
+        : []
+    })
+    return coloursAt(
+      run(
+        build([MIDDLE, mixer("right")], [out, belt("right")], ...pumps),
+        LONG,
+      ),
+      out,
+    )
+  }
+
+  it("blends one blob from each side that feeds it", () => {
+    const green = blend([BLUE, YELLOW])
+    const colours = mixed({ up: BLUE, down: YELLOW })
+    expect(colours).toContainEqual(green)
+    expect(new Set(colours.map((colour) => colour.blue))).toEqual(
+      new Set([green.blue]),
+    )
+  })
+
+  it("counts a paint twice that comes from two sides", () => {
+    expect(mixed({ up: YELLOW, left: YELLOW, down: BLUE })).toContainEqual(
+      blend([YELLOW, YELLOW, BLUE]),
+    )
+  })
+
+  it("waits for a second side, as one paint makes no mix", () => {
+    expect(mixed({ left: BLUE })).toEqual([])
+  })
+
+  it("waits for a side whose belt is still empty", () => {
+    const factory = build(
+      [along(MIDDLE, "up"), pump(BLUE, "down")],
+      [along(MIDDLE, "down"), pump(YELLOW, "up")],
+      [along(MIDDLE, "left"), belt("right")],
+      [MIDDLE, mixer("right")],
+      [out, belt("right")],
+    )
+    expect(coloursAt(run(factory, LONG), out)).toEqual([])
+  })
+
+  it("feeds another mixer", () => {
+    const factory = build(
+      [along(MIDDLE, "up"), pump(BLUE, "down")],
+      [along(MIDDLE, "left"), pump(YELLOW, "right")],
+      [MIDDLE, mixer("down")],
+      [along(MIDDLE, "down", "left"), pump(RED, "right")],
+      [along(MIDDLE, "down"), mixer("right")],
+      [along(MIDDLE, "down", "right"), belt("right")],
+    )
+    expect(
+      coloursAt(run(factory, LONG), along(MIDDLE, "down", "right")),
+    ).toContainEqual(blend([RED, blend([BLUE, YELLOW])]))
+  })
+
+  it("keeps up with two pumps on each side", () => {
+    expect(MIX_STEPS).toBeLessThanOrEqual(PUMP_STEPS / 2)
+  })
+})
+
+describe("a part of the picture", () => {
+  /** The first part, with a pump right at its inlet. */
+  const fed = (colour: Colour) =>
+    build([along(inletOf(0), "left"), pump(colour, "right")])
+  const right = PARTS[0].wants
+  const wrong = blend([RED, YELLOW])
+  const withPump = (factory: Factory, colour: Colour): Factory => ({
+    ...factory,
+    things: fed(colour).things,
+  })
+
+  it("fills with blobs of the colour it wants", () => {
+    const { parts } = run(fed(right), 3 * PUMP_STEPS)
+    expect(parts[0]).toEqual({ filled: 3, wrong: null })
+    expect(parts[1]).toEqual(EMPTY.parts[1])
+  })
+
+  it("is set back and muddied by a wrong colour", () => {
+    const some = run(fed(right), 3 * PUMP_STEPS)
+    const { parts } = flow(withPump(some, wrong))
+    expect(parts[0]).toEqual({ filled: 2, wrong })
+  })
+
+  it("is never less than empty", () => {
+    expect(run(fed(wrong), 3 * PUMP_STEPS).parts[0].filled).toBe(0)
+  })
+
+  it("is cleaned by the right colour", () => {
+    const muddy = flow(fed(wrong))
+    expect(flow(withPump(muddy, right)).parts[0].wrong).toBeNull()
+  })
+
+  it("takes no more once it is painted, so that nothing spoils it", () => {
+    const painted = run(fed(right), (PARTS[0].amount + 1) * PUMP_STEPS)
+    expect(painted.parts[0].filled).toBe(PARTS[0].amount)
+    expect(isPainted(painted, 0)).toBe(true)
+    expect(isPainted(painted, 1)).toBe(false)
+    expect(run(withPump(painted, wrong), LONG).parts).toEqual(painted.parts)
   })
 })
