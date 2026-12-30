@@ -73,9 +73,10 @@ export const createView = (field: Container): View<State> => {
     dark,
     signs.warnings,
     pieces.view,
+    // Behind the boss, so that nothing flies in front of its face.
+    sparks.view,
     boss.view,
     signs.view,
-    sparks.view,
     player.view,
   )
   field.addChild(world, flash, hud.view)
@@ -141,7 +142,7 @@ export const createView = (field: Container): View<State> => {
         sparks.ring({
           ...eye,
           life: 14,
-          size: 80,
+          size: 130,
           color: COLORS.eye,
           width: 14,
         })
