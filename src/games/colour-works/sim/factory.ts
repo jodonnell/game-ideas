@@ -12,7 +12,7 @@ import {
 import { PARTS } from "./picture"
 
 /** How long a blob takes over a cell. */
-export const BELT_STEPS = STEPS_PER_SECOND / 4
+export const BELT_STEPS = STEPS_PER_SECOND / 5
 /** How far apart blobs stay on a belt, counted like `at`. */
 export const GAP = BELT_STEPS / 2
 /** Where a blob chooses its way in a belt that splits: in the middle. */
