@@ -4,7 +4,8 @@ import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
 import { createKing } from "./draw/king"
 import { createMemory } from "./draw/memory"
-import { createBank, createObstacle, type Obstacle } from "./draw/obstacles"
+import type { Obstacle } from "./draw/obstacle"
+import { createBank, createObstacle } from "./draw/obstacles"
 import { mixColors, paletteAt } from "./draw/palette"
 import {
   BEAT_WIDTH,

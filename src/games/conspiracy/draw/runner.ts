@@ -2,8 +2,9 @@ import { Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { CUES } from "../sim/course"
 import type { State } from "../sim/rules"
-import { stepAt } from "../sim/tempo"
-import { SPAT_AT } from "../sound/arrangement"
+import { drawBat } from "./bats"
+import { mishapAt } from "./mishaps"
+import { DANGER, POTS } from "./place"
 import { clamp, jointBetween, mix, ramp, smooth } from "./shapes"
 
 const HAT = 0xe8412f
@@ -19,8 +20,8 @@ const OUTLINE = 0x120d18
 
 const JUMP_HEIGHT = 118
 const IDLE_JUMP_HEIGHT = 58
-/** For how long it can be seen that something was thrown at them. */
-const HURT_STEPS = 32
+/** For how long they wear what was thrown at them. */
+const POT_STEPS = 130
 
 const add = (a: Vector, x: number, y: number): Vector => ({
   x: a.x + x,
@@ -115,6 +116,23 @@ const SLIDE_POSE: Pose = {
     { x: 8, y: -28 },
   ],
   spoon: -3.05,
+}
+
+/** Arms and legs all over the place */
+const flailPose = (pose: Pose, time: number): Pose => {
+  const wave = (turn: number, reach: number) => ({
+    x: 24 + 8 * Math.cos(time * 0.55 + turn),
+    y: -58 + reach * Math.sin(time * 0.55 + turn),
+  })
+  const [front, back] = [wave(0, 20), wave(2.6, 20)]
+  return {
+    ...pose,
+    hands: [
+      add(pose.hip, front.x, front.y),
+      add(pose.hip, -back.x - 4, back.y),
+    ],
+    spoon: -1.1 + 0.5 * Math.sin(time * 0.55),
+  }
 }
 
 /** They got away, and hold it up for all to see. */
@@ -331,6 +349,42 @@ export const createRunner = (): RunnerView => {
     }
 
     arm(hands[0], COAT)
+    return head
+  }
+
+  /** They wear it like a helmet, and look out through the crack. */
+  const drawPot = (head: Vector, color: number, worn: number) => {
+    // It wobbles when it lands, and jumps off in the end.
+    const off = ramp(worn, 0.9, 1)
+    const angle = 0.3 * Math.sin(worn * 40) * Math.exp(-worn * 7) + 0.12 - off
+    const at = (x: number, y: number): [number, number] => [
+      head.x + 2 + x * Math.cos(angle) - y * Math.sin(angle),
+      head.y - 6 - 70 * off + x * Math.sin(angle) + y * Math.cos(angle),
+    ]
+    graphics
+      .moveTo(...at(-25, 17))
+      .bezierCurveTo(...at(-40, -34), ...at(40, -34), ...at(25, 17))
+      .closePath()
+      .fill(color)
+      .stroke({ width: 4.5, color: OUTLINE, join: "round" })
+      .moveTo(...at(-28, 17))
+      .lineTo(...at(28, 17))
+      .stroke({ width: 13, color: OUTLINE, cap: "round" })
+      .moveTo(...at(-28, 17))
+      .lineTo(...at(28, 17))
+      .stroke({ width: 6, color, cap: "round" })
+      .moveTo(...at(-27, -9))
+      .lineTo(...at(-13, -15))
+      .lineTo(...at(0, -9))
+      .lineTo(...at(13, -15))
+      .lineTo(...at(27, -9))
+      .stroke({ width: 3, color: DANGER, join: "round" })
+      .ellipse(...at(12, 3), 11, 7)
+      .fill(OUTLINE)
+      .circle(...at(13, 3), 4)
+      .fill(0xffffff)
+      .circle(...at(15 + Math.sin(worn * 30), 3), 2)
+      .fill(OUTLINE)
   }
 
   /** What the eye sees of a spoon that is swung as fast as this. */
@@ -394,49 +448,44 @@ export const createRunner = (): RunnerView => {
 
       const hit = dodges.at(-1)
       const isBusy = body && hit && body.cue !== null && body.from > hit.at
-      let isHurt = false
-      if (hit?.isHit && !isBusy) {
-        const { action, until } = CUES[hit.cue]
-        if (action === "jump") {
-          // The mouth takes them in, chews on them, and spits them out.
-          const share = ramp(time, hit.at, stepAt(until + 0.2))
-          const flight = ramp(share, SPAT_AT, 1)
-          isHurt = share < 1
-          if (isHurt) {
-            height =
-              flight === 0
-                ? -900 * Math.min(share, 0.07)
-                : mix(-70, 0, flight) + 760 * flight * (1 - flight)
-            graphics.visible = share < 0.07 || flight > 0
-            aside = 75 * ramp(share, 0, 0.07) * (1 - flight)
-            spin = -4 * Math.PI * flight ** 0.8
-            pose = mixPoses(jumpPose(0.5), pose, ramp(flight, 0.85, 1))
-          }
-        } else if (action === "slide") {
-          // Flat as a cake, until it lets go of them
-          const free = stepAt(until)
-          const back = ramp(time, free, free + 20)
-          isHurt = back < 1
-          if (isHurt) {
-            squash =
-              0.62 * smooth(ramp(time, hit.at - 1, hit.at + 3)) * (1 - back) -
-              0.3 * Math.sin(2 * Math.PI * back) * (1 - back)
-          }
-        } else {
-          const share = ramp(time, hit.at, hit.at + HURT_STEPS)
-          isHurt = share < 1
-          if (isHurt) {
-            height += 52 * Math.sin(Math.PI * share)
-            spin = -2 * Math.PI * smooth(share)
-            pose = mixPoses(jumpPose(0.5), pose, ramp(share, 0.8, 1))
-          }
-        }
+      const hurtBy = hit?.isHit ? CUES[hit.cue] : null
+      const mishap =
+        hit && hurtBy && !isBusy ? mishapAt(hurtBy, hit.at, time) : null
+      if (mishap) {
+        height += mishap.height ?? 0
+        aside = mishap.aside ?? 0
+        spin = mishap.spin ?? 0
+        squash = mishap.squash ?? squash
+        pose = mixPoses(pose, jumpPose(0.5), mishap.tumbles ?? 0)
+        pose = mixPoses(pose, flailPose(pose, time), mishap.flails ?? 0)
+        graphics.visible = !mishap.isGone
       }
 
-      drawPose(pose, time, isHurt)
+      const head = drawPose(pose, time, mishap !== null)
+      if (hit && hurtBy?.kind === "bats" && mishap) {
+        for (let i = 0; i < 3; i += 1) {
+          const around = time * 0.13 + (i / 3) * 2 * Math.PI
+          drawBat(
+            graphics,
+            head.x + 40 * Math.cos(around),
+            head.y - 8 + 15 * Math.sin(around * 1.7),
+            13,
+            Math.sin(time * 0.9 + i),
+            0x5a3a78,
+          )
+        }
+      }
+      if (hit && hurtBy?.kind === "pot") {
+        const worn = ramp(time, hit.at + 4, hit.at + POT_STEPS)
+        if (worn > 0 && worn < 1)
+          drawPot(head, POTS[hit.cue % POTS.length], worn)
+      }
       graphics.pivot.set(0, spin === 0 ? 0 : -46)
       graphics.rotation = spin
-      graphics.scale.set(1 + squash * 0.7, 1 - squash)
+      graphics.scale.set(
+        (1 + squash * 0.7) * (1 - (mishap?.thin ?? 0)),
+        1 - squash + 0.12 * (mishap?.thin ?? 0),
+      )
       graphics.x = aside
       graphics.y = -height + (spin === 0 ? 0 : -46)
       return height
