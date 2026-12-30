@@ -1,4 +1,5 @@
 import type { Graphics } from "pixi.js"
+import { FIELD } from "@/src/sim/field"
 import { DAZED, SHOT, STEADY } from "../sim/attacks"
 import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import type { Shot } from "../sim/shots"
@@ -32,29 +33,30 @@ export const drawSigns = (
     const { x, facing, since, height, kind } = enemy
     const { slow } = enemy
     const share = Math.min(1, (since + alpha + slow) / (attack.windUp + slow))
-    if (enemy.act !== "cast") {
-      // As far as somebody can stand and still be hit
-      const { half } = BODIES.player
-      const far = attack.reach + half + attack.dash * attack.active
-      const arrow = (length: number) =>
-        floor.poly([
-          x,
-          -6,
-          x + facing * (length - 14),
-          -6,
-          x + facing * length,
-          6,
-          x + facing * (length - 14),
-          18,
-          x,
-          18,
-        ])
-      arrow(far).fill({ color: "#ff4f5e", alpha: 0.28 })
-      arrow(Math.max(14, far * share)).fill({
-        color: isSteady(enemy) ? "#ff4f5e" : "#ffcf5c",
-        alpha: 0.85,
-      })
-    }
+    // As far as somebody can stand and still be hit
+    const { half } = BODIES.player
+    const far =
+      enemy.act === "cast"
+        ? FIELD.width
+        : attack.reach + half + attack.dash * attack.active
+    const arrow = (length: number) =>
+      floor.poly([
+        x,
+        -6,
+        x + facing * (length - 14),
+        -6,
+        x + facing * length,
+        6,
+        x + facing * (length - 14),
+        18,
+        x,
+        18,
+      ])
+    arrow(far).fill({ color: "#ff4f5e", alpha: 0.28 })
+    arrow(Math.max(14, far * share)).fill({
+      color: isSteady(enemy) ? "#ff4f5e" : "#ffcf5c",
+      alpha: 0.85,
+    })
     const jumped = isSteady(enemy)
       ? since - (attack.windUp - STEADY)
       : since + slow

@@ -1,11 +1,11 @@
-import { Container, Graphics, Text } from "pixi.js"
+import { Graphics, type Container } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { BODIES } from "../sim/fighter"
 import { LAST_FIGHT } from "../sim/fights"
 import type { State } from "../sim/rules"
 import { STARTLED } from "./reactions"
+import { createText, createWords } from "./words"
 
-const FONT = "Open Sans"
 const BAR = { x: 32, y: 30, width: 380, height: 22 }
 
 const APPEARS = [
@@ -16,35 +16,15 @@ const APPEARS = [
 /** How long that is to be read */
 const READ = 74
 
-const text = (size: number, color: string) => {
-  const words = new Text({
-    text: "",
-    style: {
-      fontFamily: FONT,
-      fontSize: size,
-      fontWeight: "bold",
-      fill: color,
-      stroke: { color: "#15121f", width: 6, join: "round" },
-    },
-  })
-  words.anchor.set(0.5)
-  return words
-}
-
 export const createHud = (parent: Container) => {
-  // Text that is drawn before its font is there would keep another one.
-  const words = new Container()
-  words.visible = false
-  void document.fonts.load(`bold 20px "${FONT}"`).then(() => {
-    words.visible = true
-  })
   const bars = new Graphics()
-  const title = text(64, "#fff3d6")
-  title.position.set(FIELD.width / 2, 170)
-  const again = text(40, "#ffcf5c")
+  parent.addChild(bars)
+  const words = createWords(parent)
+  const title = createText(38, "#ffffff")
+  title.position.set(FIELD.width / 2, 128)
+  const again = createText(40, "#ffcf5c")
   again.position.set(FIELD.width / 2, 298)
   words.addChild(title, again)
-  parent.addChild(bars, words)
 
   /** The bar goes down at once, and what was lost follows after. It fills up slowly. */
   let trailing: number = BODIES.player.health
@@ -62,11 +42,9 @@ export const createHud = (parent: Container) => {
     },
     draw({ player, fight, decided }: State) {
       const isLost = player.health === 0
-      const isWon = decided > 0 && !isLost && fight < LAST_FIGHT
-      if (words.visible) {
-        title.text = isWon ? "Victory!" : APPEARS[fight]
-        again.text = isLost ? "Continue? Press R" : "Again? Press R"
-      }
+      const isWon = decided > 0 && !isLost
+      title.text = isWon ? "Victory!" : APPEARS[fight]
+      again.text = isLost ? "Try again? Press R" : "Again? Press R"
       const { x, y, width, height } = BAR
       const full = BODIES.player.health
       const color = player.health > 30 ? "#ff7a3d" : "#ff3b4e"
@@ -85,20 +63,40 @@ export const createHud = (parent: Container) => {
         bars.circle(at, y + height / 2, 13).fill("#15121f")
         bars
           .circle(at, y + height / 2, 8)
-          .fill(i < fight ? "#ffcf5c" : i === fight ? "#ff7a3d" : "#3b3350")
+          .fill(
+            i < fight || (i === fight && isWon)
+              ? "#ffcf5c"
+              : i === fight
+                ? "#ff7a3d"
+                : "#3b3350",
+          )
       }
 
       // It slams onto the screen, and fades.
       const age = isWon ? Math.max(0, decided - 6) : since
       const slam = Math.max(0, 1 - age / 9)
-      const last = isWon ? STARTLED - 10 : READ
+      const isOver = isLost || (isWon && fight === LAST_FIGHT)
+      const last = isOver ? Infinity : isWon ? STARTLED - 10 : READ
       const isSaid = decided === 0 || isWon
-      title.scale.set(1 + slam * slam * 2.5)
+      title.scale.set(1 + slam * slam * 1.5)
       title.alpha = isSaid
         ? Math.max(0, Math.min(1 - slam, (last - age) / 10))
         : 0
-      const isOver = isLost || (decided > 0 && !isWon)
       again.visible = isOver && decided > 60
+      const { alpha } = title
+      if (alpha > 0) {
+        // The box in which such a game says everything
+        const half = title.width / 2 / title.scale.x + 34
+        bars
+          .roundRect(title.x - half, title.y - 34, half * 2, 68, 12)
+          .fill({ color: "#1c2a63", alpha: alpha * 0.94 })
+          .stroke({ width: 5, color: "#f4f1ff", alpha })
+      }
+      if (isOver && decided > 40) {
+        bars
+          .rect(0, 204, FIELD.width, 126)
+          .fill({ color: "#0b0b10", alpha: 0.6 })
+      }
       again.scale.set(1 + Math.sin(decided * 0.12) * 0.05)
     },
   }

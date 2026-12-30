@@ -19,8 +19,13 @@ export type Pen = Readonly<{
   mark: (points: readonly Point[], width: number, color: string) => void
 }>
 
-export const createPen = (g: Graphics, flash: string | null): Pen => {
-  const ink = flash ?? INK
+export const createPen = (
+  g: Graphics,
+  flash: string | null,
+  /** The colour of the line around each part */
+  edge = INK,
+): Pen => {
+  const ink = flash ?? edge
   const paint = (color: string) => flash ?? color
   const trace = (points: readonly Point[]) => {
     points.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, -y) : g.lineTo(x, -y)))

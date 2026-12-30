@@ -9,6 +9,8 @@ import type { Effects } from "./effects"
 import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
 
+/** The calm that is left as one sees the health that was given back */
+const GIVEN_AT = 22
 /** In the middle of the winner's pose, the next ones are there. */
 export const STARTLED = AFTERWARDS - INTO - 16
 
@@ -19,19 +21,17 @@ export const createReactions = (
   backdrop: Backdrop,
   numbers: Numbers,
 ) => {
-  /** Whoever has blocked once needs no words for it any more. */
-  let hasBlocked = false
+  /** How much health was given back for this fight */
+  let given = 0
 
-  const onLanding = ({ how, by, on, x, height, way, isBlocked }: Landing) => {
+  const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
     const y = -height
     if (isBlocked) {
       effects.ring(x, y, 62, "#9fe8ff")
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
       SOUNDS.block()
-      if (on === 0) hasBlocked = true
-      if (by === 0) numbers.say("Throw him!", x, y - 110, "#ffcf5c", 1.1)
-      else numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
+      if (on === 0) numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
       return
     }
     if (how === "body") {
@@ -137,9 +137,6 @@ export const createReactions = (
     if (was.act === now.act) return
     if (now.act === "lunge" || now.act === "swing" || now.act === "cast") {
       SOUNDS.warn[now.act]()
-      if (now.act === "lunge" && !hasBlocked) {
-        numbers.say("Hold away!", now.x, -now.height - 176, "#9fe8ff", 1.1)
-      }
     }
     if (now.act === "hold") SOUNDS.grab()
     if (now.act === "letGo") {
@@ -151,8 +148,13 @@ export const createReactions = (
 
   return (before: State, now: State, isNew: boolean) => {
     if (isNew) {
+      given = now.player.health - before.player.health
       SOUNDS.begin()
       return
+    }
+    if (now.calm === GIVEN_AT && before.calm !== GIVEN_AT && given > 0) {
+      const y = -BODIES.player.tall - 20
+      numbers.say(`+${given}`, now.player.x, y, "#8df06a", 1)
     }
     now.landed.forEach(onLanding)
     if (before.stop > 0) return
@@ -183,7 +185,7 @@ export const createReactions = (
       if (isLast) return
       if (now.decided === STARTLED) {
         const y = -BODIES.player.tall - 60
-        numbers.say("!", now.player.x, y, "#ffcf5c", 1.8)
+        numbers.say("!", now.player.x, y, "#ffffff", 1.8)
         SOUNDS.startled()
       }
       if (now.decided === AFTERWARDS - INTO) SOUNDS.intoBattle()

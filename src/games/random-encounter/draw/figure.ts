@@ -1,5 +1,5 @@
 import { Container, Graphics } from "pixi.js"
-import { attackOf, BODIES, type Fighter } from "../sim/fighter"
+import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import { drawHero, heroPose } from "./hero"
 import { drawKnight, knightPose } from "./knight"
 import { drawMage, magePose } from "./mage"
@@ -103,7 +103,10 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       else turning.y += middle * (1 - pose.stretch) * (1 - lying)
       g.y = middle
       g.clear()
-      drawBody(createPen(g, flashing > 0 ? "#ffffff" : ink), pose, now, clock)
+      // Nothing stops them now: that is to be seen on all of them.
+      const edge = isSteady(now) ? "#ff2d46" : undefined
+      const flash = flashing > 0 ? "#ffffff" : ink
+      drawBody(createPen(g, flash, edge), pose, now, clock)
       const isBeaten = now.health === 0 && now.act === "down"
       // Whoever is about to hit is in front of everybody.
       const isAttacking = now.kind !== "player" && attackOf(now) !== null

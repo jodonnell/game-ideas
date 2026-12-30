@@ -1,5 +1,6 @@
-import { Text, type Container } from "pixi.js"
+import type { Container, Text } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
+import { createText, createWords } from "./words"
 
 const MOST = 8
 const LIFE = 44
@@ -21,20 +22,11 @@ type Note = {
 
 /** How much was taken from somebody, over their head. A row of blows adds up. */
 export const createNumbers = (parent: Container) => {
+  const words = createWords(parent)
   const notes: Note[] = Array.from({ length: MOST }, () => {
-    const text = new Text({
-      text: "",
-      style: {
-        fontFamily: "Open Sans",
-        fontSize: 34,
-        fontWeight: "bold",
-        fill: "#ffffff",
-        stroke: { color: "#15121f", width: 7, join: "round" },
-      },
-    })
-    text.anchor.set(0.5)
+    const text = createText(34, "#ffffff")
     text.visible = false
-    parent.addChild(text)
+    words.addChild(text)
     return { text, who: -1, sum: 0, age: LIFE, x: 0, y: 0, size: 1 }
   })
   let next = 0

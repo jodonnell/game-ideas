@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
+import { createAdvice } from "./draw/advice"
 import { createBackdrop } from "./draw/backdrop"
 import { createCamera } from "./draw/camera"
 import { createEffects } from "./draw/effects"
@@ -44,6 +45,7 @@ export const createView = (field: Container): View<State> => {
   const room = createRoom(world)
   world.addChild(under, figures, over)
   const numbers = createNumbers(world)
+  const advice = createAdvice(world)
   const hud = createHud(field)
   field.addChild(shade)
 
@@ -93,6 +95,7 @@ export const createView = (field: Container): View<State> => {
     if (!isStopped) effects.step()
     backdrop.step()
     numbers.step()
+    advice.step(now)
     react(before, now, isNew)
     now.enemies.forEach((each) => {
       if (since !== arrivesAt(each)) return
@@ -130,6 +133,7 @@ export const createView = (field: Container): View<State> => {
       if (isSigned) drawBars(over, fighters)
       effects.draw(under, over, still)
       numbers.draw()
+      advice.draw(now, fighters)
       camera.draw(now, alpha)
       hud.draw(now)
     },
