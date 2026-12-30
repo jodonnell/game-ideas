@@ -1,5 +1,5 @@
 import { Container, Graphics } from "pixi.js"
-import { lackOf, type Colour } from "../sim/colour"
+import { isClose, lackOf, type Colour } from "../sim/colour"
 import { isPainted, type Factory } from "../sim/factory"
 import { CELL, centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
@@ -111,6 +111,48 @@ const createAdvice = (wants: Colour) => {
   }
 }
 
+/** Which mixer makes the colour of a part that nothing leads to yet. */
+const makerOf = ({ things, parts }: Factory, part: number): number => {
+  const isWaiting = parts[part].filled === 0 && !things[inletOf(part) - 1]
+  if (!isWaiting) return -1
+  return things.findIndex(
+    (thing) =>
+      thing?.kind === "mixer" &&
+      thing.colour &&
+      isClose(thing.colour, PARTS[part].wants),
+  )
+}
+
+/** Rings that go out from a part and from the mixer that makes its colour. */
+const createMatch = (part: number) => {
+  const match = new Container()
+  const rings = [0, 1].map(() =>
+    new Graphics()
+      .circle(0, 0, 20)
+      .stroke({ width: 7, color: DARK })
+      .circle(0, 0, 20)
+      .stroke({ width: 4, color: paintOf(PARTS[part].wants) }),
+  )
+  match.addChild(...rings)
+  const { x, y } = centreOf(inletOf(part))
+  rings[0].position.set(x + 17, y - 1)
+  let shown = 0
+  return {
+    match,
+    draw(factory: Factory, moment: Moment) {
+      const maker = makerOf(factory, part)
+      shown = ease(shown, maker < 0 ? 0 : 1, 0.1, moment)
+      match.visible = shown > 0.02
+      if (maker >= 0) rings[1].position.copyFrom(centreOf(maker))
+      const beat = (moment.seconds * 0.8) % 1
+      rings.forEach((ring, i) => {
+        ring.scale.set((i === 0 ? 0.6 : 1.1) + beat * 0.7)
+        ring.alpha = shown * (1 - beat)
+      })
+    },
+  }
+}
+
 const createInlet = (part: number) => {
   const { id, wants, amount } = PARTS[part]
   const colour = paintOf(wants)
@@ -151,11 +193,13 @@ const createInlet = (part: number) => {
   inlet.addChild(plate, gauge, blob, icon, tick, cross)
   advice.bubble.position.x += inlet.x
   advice.bubble.position.y += inlet.y
+  const match = createMatch(part)
   let filled = 0
   let gulp = 0
   return {
     inlet,
     bubble: advice.bubble,
+    match: match.match,
     draw(factory: Factory, moment: Moment) {
       const { wrong, paint } = factory.parts[part]
       level = ease(level, factory.parts[part].filled / amount, 0.12, moment)
@@ -166,6 +210,7 @@ const createInlet = (part: number) => {
       const isComing =
         before?.kind === "belt" &&
         before.lanes.some(({ blobs }) => blobs.length > 0)
+      match.draw(factory, moment)
       advice.draw(wrong, isComing, moment)
       cross.visible = wrong !== null && !isDone
       tick.visible = isDone
@@ -182,6 +227,7 @@ export const createInlets = () => {
   const inlets = new Container()
   const all = PARTS.map((_, part) => createInlet(part))
   inlets.addChild(...all.map(({ inlet }) => inlet))
+  inlets.addChild(...all.map(({ match }) => match))
   inlets.addChild(...all.map(({ bubble }) => bubble))
   return {
     inlets,
