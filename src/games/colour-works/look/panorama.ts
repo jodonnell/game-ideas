@@ -27,6 +27,8 @@ const drawTree = (g: Graphics, paints: Paints, [x, y, size]: Spot) => {
     .rect(x - 3.5 * size, y - 34 * size, 7 * size, 35 * size)
     .fill(paints.trunk)
   for (const { lift, tone } of [
+    // Its outline first.
+    { lift: -1.8, tone: fade(paints.leaves, 0x000000, 0.4) },
     { lift: 0, tone: fade(paints.leaves, 0x000000, 0.22) },
     { lift: 4, tone: paints.leaves },
     { lift: 9, tone: fade(paints.leaves, 0xffffff, 0.16) },
@@ -114,8 +116,12 @@ const drawLand = (paints: Paints): Container => {
     .lineTo(-60, 560)
     .lineTo(LEFT, 560)
     .closePath()
-    .poly([WIDTH, 398, RIGHT, 401, RIGHT, 470, WIDTH, 470])
     .fill(fade(paints.hill, 0xffffff, 0.42))
+    .poly([WIDTH, 398, RIGHT, 401, RIGHT, 470, WIDTH, 470])
+    .fill(fade(paints.hill, 0xffffff, 0.53))
+    .moveTo(WIDTH, 397)
+    .lineTo(RIGHT, 400)
+    .stroke(edge)
   // It goes on just as the hill in the picture ends, on both sides of it.
   const near = new Graphics()
     .moveTo(LEFT, 520)
@@ -138,7 +144,11 @@ const drawLand = (paints: Paints): Container => {
     .rect(0, 640, WIDTH, BOTTOM - 640)
     .fill({ color: 0x000000, alpha: 0.07 })
   lawn
-    .poly([236, 640, 308, 640, 318, BOTTOM, 210, BOTTOM])
+    .moveTo(236, 640)
+    .quadraticCurveTo(206, 671, 202, BOTTOM)
+    .lineTo(292, BOTTOM)
+    .quadraticCurveTo(295, 668, 308, 640)
+    .closePath()
     .fill({ color: 0xffffff, alpha: 0.45 })
   for (let i = 0; i < 90; i += 1) {
     const x = LEFT + ((i * 0.7549) % 1) * (PLACE.x - 10)
@@ -158,7 +168,7 @@ const drawLand = (paints: Paints): Container => {
   const line = new Graphics()
     .moveTo(LEFT, 520)
     .bezierCurveTo(-700, 452, -520, 470, -380, 520)
-    .bezierCurveTo(-240, 566, -110, 552, 0, 482)
+    .bezierCurveTo(-240, 566, -110, 552, 0, 480.5)
     .stroke(edge)
   const things = new Graphics()
   for (const spot of HOUSES) drawHouse(things, paints, spot)
