@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
-import { feedsOf, type Factory } from "../sim/factory"
+import { feedsOf, isTaken, type Factory } from "../sim/factory"
 import { BLUE, isClose, YELLOW, type Colour } from "../sim/colour"
 import {
   CELL,
@@ -119,7 +119,10 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
     }
   }
   const green = mixes.findIndex((mix) => mix && isClose(mix, PARTS[1].wants))
-  return green >= 0 && !isFed(1)
+  // Its paint may be on the way to somewhere else already.
+  const out = things[green]
+  const isLoose = out?.kind === "mixer" && !isTaken(things, green, out.to)
+  return isLoose && !isFed(1)
     ? {
         words: "Now drag from the mixer to the leaves",
         lines: [toInlet(1, centreOf(green))],
