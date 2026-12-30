@@ -45,6 +45,8 @@ export const createView = (field: Container): View<State> => {
         between(before.player.y, now.player.y, alpha),
       )
       player.scale.x = now.player.facing
+      player.visible = now.player.health > 0
+      player.alpha = now.player.safe % 8 < 4 ? 1 : 0.35
       boss.position.set(now.boss.x, now.boss.y)
       boss.visible = now.boss.health > 0
       bullets.clear()
@@ -55,6 +57,9 @@ export const createView = (field: Container): View<State> => {
         .clear()
         .rect(340, 24, (600 * now.boss.health) / BOSS.health, 14)
         .fill("#e8a04f")
+      for (let i = 0; i < now.player.health; i += 1) {
+        health.rect(24 + i * 30, 24, 22, 14).fill("#4fd8e8")
+      }
     },
   }
 }
