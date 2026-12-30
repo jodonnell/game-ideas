@@ -3,7 +3,15 @@ import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
 import { attackOf } from "@/src/games/random-encounter/sim/fighter"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
-import { after, attacking, facing, REACTION, until, withAnother } from "./hands"
+import {
+  after,
+  attacking,
+  facing,
+  push,
+  REACTION,
+  until,
+  withAnother,
+} from "./hands"
 
 const crowd = (seed: number): State => {
   const all = withAnother(
@@ -55,6 +63,16 @@ describe("a crowd", () => {
       ({ player }) => player.act !== "down",
     )
     expect(up.enemies.map(({ act }) => act)).not.toContain("lunge")
+  })
+
+  it("doesn't begin on a player high in the air, who can't answer", () => {
+    const enemies = facing(150).enemies.map((each) => ({ ...each, rest: 0 }))
+    const start = { ...facing(150), calm: 0, enemies }
+    // The first push is a jump, whatever they do in that step.
+    const up = { ...step(start, push(0, -1)), enemies }
+    const begun = until(up, ({ enemies: [each] }) => each.act === "lunge")
+    const landsSoon = after(begun, NO_INPUT, REACTION)
+    expect(landsSoon.player.height).toBe(0)
   })
 
   it("isn't hurt by a player who is knocked into it", () => {

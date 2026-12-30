@@ -18,12 +18,12 @@ export const after = (state: State, input: GameInput, steps: number) => {
 export const until = (
   state: State,
   isSo: (state: State) => boolean,
-  input: GameInput = NO_INPUT,
+  input: GameInput | ((state: State) => GameInput) = NO_INPUT,
 ): State => {
   let now = state
   for (let i = 0; i < 1200; i += 1) {
     if (isSo(now)) return now
-    now = step(now, input)
+    now = step(now, typeof input === "function" ? input(now) : input)
   }
   throw new Error(`It never came to be: ${isSo}`)
 }

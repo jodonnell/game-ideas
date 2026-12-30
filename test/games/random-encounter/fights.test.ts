@@ -9,7 +9,7 @@ import {
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { playWell } from "./bot"
-import { after, LIGHT, push, until } from "./hands"
+import { after, facing, LIGHT, push, until } from "./hands"
 
 const LONG = 180 * STEPS_PER_SECOND
 
@@ -36,6 +36,14 @@ describe("the three fights", () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const seen = play(seed, playWell)
       expect(outcome(seen[seen.length - 1])).toMatch(/won.*\d/i)
+    }
+  })
+
+  it("can be won against each kind by itself", () => {
+    for (const kind of ["slime", "knight", "mage"] as const) {
+      const alone = { ...facing(200, kind), calm: 0 }
+      const over = until(alone, ({ decided }) => decided > 0, playWell)
+      expect(over.player.health).toBeGreaterThan(0)
     }
   })
 
@@ -136,9 +144,13 @@ describe("the three fights", () => {
 
   it("come from both sides once there are several", () => {
     const seen = play(2, playWell)
-    const { player, enemies } = seen.find(({ fight }) => fight === 1) ?? seen[0]
-    const sides = enemies.map(({ x }) => Math.sign(x - player.x))
-    expect(new Set(sides).size).toBe(2)
+    for (const several of [1, 2]) {
+      const [{ player, enemies }] = seen.filter(
+        ({ fight }) => fight === several,
+      )
+      const sides = enemies.map(({ x }) => Math.sign(x - player.x))
+      expect(new Set(sides).size).toBe(2)
+    }
   })
 
   it("are lost by doing nothing, and then it says so, with the time", () => {

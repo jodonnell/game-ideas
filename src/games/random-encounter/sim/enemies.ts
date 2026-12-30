@@ -1,6 +1,12 @@
 import { randomBelow } from "@/src/sim/random"
 import type { AttackName } from "./attacks"
-import { beginAct, type Fighter, type Kind, type Side } from "./fighter"
+import {
+  beginAct,
+  staysUp,
+  type Fighter,
+  type Kind,
+  type Side,
+} from "./fighter"
 import type { Shot } from "./shots"
 import { isTheirTurn } from "./turns"
 
@@ -53,6 +59,8 @@ const approach = (enemy: Fighter, player: Fighter): Fighter => {
 
 /** Nobody begins an attack on a player who can't do anything about it. */
 const BUSY: ReadonlySet<Fighter["act"]> = new Set(["flung", "down", "hold"])
+/** Nor on one who is still in the air for so long: they would land in it. */
+const HIGH = 14
 
 /** What the enemies do in this step. At most one of them begins an attack. */
 export const decide = (
@@ -66,7 +74,8 @@ export const decide = (
       ? { ...approach(enemy, player), rest: enemy.rest - 1 }
       : enemy,
   )
-  if (BUSY.has(player.act)) return { enemies: moving, random }
+  if (BUSY.has(player.act) || staysUp(player, HIGH))
+    return { enemies: moving, random }
 
   const next = moving.find((enemy) => {
     const { attack, range } = habitOf(enemy)
