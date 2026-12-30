@@ -1,3 +1,4 @@
+import { LAST_FIGHT } from "../sim/fights"
 import { AFTERWARDS, type State } from "../sim/rules"
 import { createAdvice } from "./advice"
 import { INTO } from "./camera"
@@ -10,7 +11,7 @@ const APPEARS = [
 const SPOILS = [
   "You found a sandwich.",
   "You found his lunch, too.",
-  "You found 3 gold. Worth it!",
+  "You found 3 gold.",
 ]
 /** How long it is to be read who appears */
 const READ = 74
@@ -36,9 +37,13 @@ export const createSaying = () => {
       beatenBy = by?.kind ?? beatenBy
     }
     if (player.health === 0) {
-      return decided > LATER ? `The ${beatenBy} is now level 2!` : null
+      return decided > LATER
+        ? `The ${beatenBy} is now level 2!\nTry again? Press R`
+        : null
     }
-    const isOver = decided >= STARTLED && fight < SPOILS.length - 1
+    const isLast = fight === LAST_FIGHT
+    if (isLast && decided > LATER * 2) return "Victory!\nAgain? Press R"
+    const isOver = decided >= STARTLED && !isLast
     return decided < WAIT || isOver ? null : `Victory!\n${SPOILS[fight]}`
   }
 }

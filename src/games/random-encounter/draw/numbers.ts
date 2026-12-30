@@ -54,7 +54,7 @@ export const createNumbers = (parent: Container) => {
       const known = notes.find((each) => each.who === who && each.age < ROW)
       const sum = (known?.sum ?? 0) + amount
       const size = Math.min(1.5, 0.6 + sum / 40)
-      const place = { who, sum, x: inPicture(x, 235), y, size }
+      const place = { who, sum, x: inPicture(x, 210 + size * 48), y, size }
       show(known ?? newest(), String(sum), color, place)
     },
     /** What is said already isn't said twice, but goes on there. */

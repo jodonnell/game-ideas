@@ -16,7 +16,12 @@ type Bit = {
 }
 
 /** Drawn behind the fighters, so that they are never hidden by a blow. */
-const BEHIND: ReadonlySet<Bit["kind"]> = new Set(["star", "ring", "swoosh"])
+const BEHIND: ReadonlySet<Bit["kind"]> = new Set([
+  "star",
+  "ring",
+  "swoosh",
+  "puff",
+])
 
 /** What flies about for a moment after a blow. Here y grows downwards. */
 export const createEffects = () => {

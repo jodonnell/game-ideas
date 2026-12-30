@@ -3,18 +3,12 @@ import { FIELD } from "@/src/sim/field"
 import { BODIES } from "../sim/fighter"
 import { LAST_FIGHT } from "../sim/fights"
 import type { State } from "../sim/rules"
-import { createText, createWords } from "./words"
 
 const BAR = { x: 32, y: 30, width: 380, height: 22 }
 
 export const createHud = (parent: Container) => {
   const bars = new Graphics()
   parent.addChild(bars)
-  const words = createWords(parent)
-  const again = createText(40, "#ffcf5c")
-  again.position.set(FIELD.width / 2, 298)
-  words.addChild(again)
-
   /** The bar goes down at once, and what was lost follows after. It fills up slowly. */
   let trailing: number = BODIES.player.health
 
@@ -30,7 +24,6 @@ export const createHud = (parent: Container) => {
     draw({ player, fight, decided }: State) {
       const isLost = player.health === 0
       const isWon = decided > 0 && !isLost
-      again.text = isLost ? "Try again? Press R" : "Again? Press R"
       const { x, y, width, height } = BAR
       const full = BODIES.player.health
       const color = player.health > 30 ? "#ff7a3d" : "#ff3b4e"
@@ -60,14 +53,14 @@ export const createHud = (parent: Container) => {
           )
       }
 
+      // Dark behind the words of the page: the controls, and later how it ended
+      bars.rect(0, 670, FIELD.width, 50).fill({ color: "#0b0b10", alpha: 0.62 })
       const isOver = isLost || (isWon && fight === LAST_FIGHT)
-      again.visible = isOver && decided > 60
       if (isOver && decided > 40) {
         bars
-          .rect(0, 204, FIELD.width, 126)
+          .rect(0, 166, FIELD.width, 142)
           .fill({ color: "#0b0b10", alpha: 0.6 })
       }
-      again.scale.set(1 + Math.sin(decided * 0.12) * 0.05)
     },
   }
 }
