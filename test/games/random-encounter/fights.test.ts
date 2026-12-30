@@ -33,6 +33,16 @@ describe("the three fights", () => {
     }
   })
 
+  it("are short when played well", () => {
+    for (const seed of [1, 2, 3]) {
+      const seen = play(seed, playWell)
+      for (const fight of [0, 1, 2]) {
+        const steps = seen.filter((s) => s.fight === fight && s.decided === 0)
+        expect(steps.length / STEPS_PER_SECOND).toBeLessThan(20)
+      }
+    }
+  })
+
   it("are against one, two and three, with health carried over", () => {
     const seen = play(1, playWell)
     const starts = seen.filter(
