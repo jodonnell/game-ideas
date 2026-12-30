@@ -10,6 +10,7 @@ type Crack = Readonly<{
   grown: number
   /** How far it has turned from a crack into the clean edge of a mirror, 0 to 1. */
   healed: number
+  alpha: number
 }>
 
 /** How far a crack strays from straight, piece by piece: always the same way. */
@@ -38,13 +39,13 @@ const trace = (
 
 /** Draws a mirror, which begins as a crack in the glass. */
 export const drawCrack = (graphics: Graphics, mirror: number, crack: Crack) => {
-  if (crack.grown <= 0) return
+  if (crack.grown <= 0 || crack.alpha <= 0) return
   for (const { width, color, alpha } of [
     { width: 9, color: "#07060c", alpha: 0.8 },
     { width: 4, color: "#4f6ea8", alpha: 0.35 + 0.55 * crack.healed },
-    { width: 1.5, color: "#c3d6fa", alpha: 0.9 },
+    { width: 1.5, color: "#93abe0", alpha: 0.9 },
   ]) {
     trace(graphics, mirror, crack)
-    graphics.stroke({ width, color, alpha, join: "round" })
+    graphics.stroke({ width, color, alpha: alpha * crack.alpha, join: "round" })
   }
 }

@@ -17,7 +17,7 @@ const FACETS = Array.from({ length: SHADES }, (_, shade) =>
   }),
 )
 /** How far from the circle a stone still has its full light, and has none more. */
-const LIT = { near: 60, far: 300 }
+const LIT = { near: 25, far: 200 }
 const facetsAt = (radius: number) => {
   const part = (radius - ORBIT - LIT.near) / (LIT.far - LIT.near)
   return FACETS[Math.round(Math.max(0, Math.min(1, part)) * (SHADES - 1))]

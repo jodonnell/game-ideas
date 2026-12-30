@@ -16,7 +16,7 @@ import {
 } from "./selves"
 import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
-import type { State } from "./sim/rules"
+import { AGAIN_AFTER, type State } from "./sim/rules"
 import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
@@ -40,9 +40,6 @@ const WAKE_STEPS = 12
 
 /** How many places a stone may be off to have missed only just. */
 const CLOSE = 2
-
-/** After so many steps, someone who doesn't begin again is told how. */
-const HINT_AFTER = 50
 
 /** How far out the moves are painted, besides on the circle. */
 const RIMS = [330, 690]
@@ -156,7 +153,7 @@ export const createView = (field: Container): View<State> => {
       })
       if (!isClose) continue
       const at = pointAt(angleOf(self), ORBIT + 10)
-      splinters.burst({ at, count: 9, speed: 6, size: 6, color: "#ffffff" })
+      splinters.burst({ at, count: 9, speed: 6, size: 6, color: "#5cc8f0" })
       music?.graze()
     }
   }
@@ -181,13 +178,13 @@ export const createView = (field: Container): View<State> => {
     }
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)
-      splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#c8f6ff" })
+      splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#5cc8f0" })
     }
     // Out of the way of the selves
     for (const mirror of mirrorsAt(stage)) {
       for (const i of [-8, -7, -6, -5, -4, 4, 5, 6, 7, 8]) {
         const at = pointAt(angleOf(mirror), i * 60)
-        splinters.burst({ at, count: 5, speed: 8, size: 12, color: "#a9c4f2" })
+        splinters.burst({ at, count: 5, speed: 8, size: 12, color: "#6f8ad0" })
       }
     }
     punch = 0.7
@@ -243,12 +240,17 @@ export const createView = (field: Container): View<State> => {
       cracks.clear()
       for (const mirror of mirrorsAt(stage)) {
         const healed = Math.min(1, beat / 2)
-        drawCrack(cracks, mirror, { grown: 1, healed })
+        drawCrack(cracks, mirror, {
+          grown: 1,
+          healed,
+          alpha: isLeaving ? 1 - part : 1,
+        })
       }
       for (const mirror of mirrorsAt(stage + 1)) {
         drawCrack(cracks, mirror, {
           grown: given / ANNOUNCED_BEATS,
           healed: 0,
+          alpha: 1,
         })
       }
 
@@ -269,7 +271,7 @@ export const createView = (field: Container): View<State> => {
       if (!end.visible) return
       ended.show(now.lasted, STEPS_PER_SECOND)
       record.visible = isRecord
-      hint.visible = now.over > HINT_AFTER
+      hint.visible = now.over >= AGAIN_AFTER
     },
     onStep(before, now) {
       const { stage, beat } = beatAt(now.lasted)
