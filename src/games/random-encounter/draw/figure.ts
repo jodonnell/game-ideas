@@ -106,7 +106,9 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       g.clear()
       // Nothing stops them now: that is to be seen on all of them.
       const edge = isSteady(now) ? BLOCK_IT : undefined
-      const flash = flashing > 0 ? "#ffffff" : ink
+      // White too while the others are dark, so that the blow is to be seen
+      const isWhite = flashing > 0 || (ink !== null && isStruck)
+      const flash = isWhite ? "#ffffff" : ink
       drawBody(createPen(g, flash, edge), pose, now, clock)
       const isBeaten = now.health === 0 && now.act === "down"
       // Whoever is about to hit is in front of everybody.
@@ -119,7 +121,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
         isBlinking && Math.floor(clock / 4) % 2 === 0 ? "#b9a8ff" : "#ffffff"
       // Whoever is beaten is soon out of the way of the others.
       if (isBeaten && isFading) {
-        turning.alpha = Math.max(0, 1 - Math.max(0, now.since - 40) / 30)
+        turning.alpha = Math.max(0, 1 - Math.max(0, now.since - 26) / 22)
       }
     },
     destroy: () => turning.destroy({ children: true }),

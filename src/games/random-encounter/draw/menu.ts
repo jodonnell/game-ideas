@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js"
+import type { State } from "../sim/rules"
 import { drawBox } from "./message"
 import { SOUNDS } from "./sounds"
 import { createText, createWords } from "./words"
@@ -12,12 +13,12 @@ const LOOKS = [
 ]
 const OPENS = 14
 const MOVES = 7
-/** The hand has come to rest, and the whole menu gets a blow. */
-const BREAKS = OPENS + LOOKS[0].length * MOVES + 3
+/** Nobody waits for longer than this for the first blow. */
+const PATIENCE = 200
 const FALLS = 36
 const LINE = 38
 
-/** The menu that such a game begins a battle with. This one doesn't last. */
+/** The menu that such a game begins a battle with, until the first blow. */
 export const createMenu = (parent: Container) => {
   const menu = new Container()
   menu.visible = false
@@ -43,19 +44,26 @@ export const createMenu = (parent: Container) => {
     return LOOKS[fight][Math.max(0, Math.min(LOOKS[fight].length - 1, i))]
   }
 
+  /** In which step of this fight it was knocked away. */
+  let broken = Infinity
+
   return {
-    step(fight: number, since: number) {
-      const isNext = since > OPENS && since < BREAKS
-      if (isNext && lookAt(fight, since) !== lookAt(fight, since - 1)) {
+    step({ fight, player, decided }: State, since: number) {
+      if (since === 0) broken = Infinity
+      if (broken < Infinity) return
+      if (since > OPENS && lookAt(fight, since) !== lookAt(fight, since - 1)) {
         SOUNDS.choose()
       }
-      if (since === BREAKS) SOUNDS.breakMenu()
+      const isStruck = player.act !== "free" && player.act !== "guard"
+      if (!isStruck && decided === 0 && since < PATIENCE) return
+      broken = since
+      SOUNDS.breakMenu()
     },
     draw(fight: number, since: number) {
-      menu.visible = words.visible && since > 0 && since < BREAKS + FALLS
+      menu.visible = words.visible && since > 0 && since < broken + FALLS
       if (!menu.visible) return
       const open = Math.min(1, since / OPENS)
-      const fall = Math.max(0, since - BREAKS)
+      const fall = Math.max(0, since - broken)
       // Knocked away, over the edge of the screen
       menu.position.set(
         118 - (1 - open) * 260 - fall * 5,

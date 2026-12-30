@@ -23,6 +23,7 @@ import {
   drawShots,
   drawSigns,
 } from "./draw/signs"
+import { drawSpoils } from "./draw/spoils"
 import type { Fighter } from "./sim/fighter"
 import type { State } from "./sim/rules"
 
@@ -46,8 +47,10 @@ export const createView = (field: Container): View<State> => {
   const shade = new Graphics()
   field.addChild(world)
   const room = createRoom(world)
-  world.addChild(under, figures, over)
+  world.addChild(under, figures)
   const numbers = createNumbers(world)
+  // No number hides a mark.
+  world.addChild(over)
   const hud = createHud(field)
   const menu = createMenu(field)
   const message = createMessage(field)
@@ -110,7 +113,7 @@ export const createView = (field: Container): View<State> => {
     })
     camera.step(now, isNew)
     hud.step(now)
-    menu.step(fight, since)
+    menu.step(now, since)
     message.step(sayingFor(now, since))
   }
 
@@ -141,6 +144,7 @@ export const createView = (field: Container): View<State> => {
       drawGuard(over, fighters)
       if (isSigned) drawBars(over, fighters)
       effects.draw(under, over, still)
+      if (!ink) drawSpoils(over, now.player, now.fight, now.decided, clock)
       numbers.draw()
       camera.draw(now, alpha)
       hud.draw(now)

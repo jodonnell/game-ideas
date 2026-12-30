@@ -10,6 +10,8 @@ const NEAR = 1.5
 const NEARER = 1.85
 /** How much is seen around them, both sides together. */
 const AROUND = 420
+/** How far above the floor the middle of the picture is */
+const ABOVE = 240
 /** How long the way into the next battle takes. */
 export const INTO = 36
 const BANDS = 6
@@ -94,22 +96,24 @@ export const createCamera = (
       const last = isMore ? 0 : Math.min(1, Math.max(0, decided - 30) / 90)
       const ending = last * last * (3 - 2 * last)
       const close = between(wasCloser, closer, alpha)
+      const framed = between(
+        between(frame.before.scale, frame.now.scale, alpha),
+        NEAR,
+        ending,
+      )
       const scale =
-        between(
-          between(frame.before.scale, frame.now.scale, alpha),
-          NEAR,
-          ending,
-        ) *
-        (1 + close + rush * 2.4 + settle * 0.7 + ending * 0.08)
+        framed * (1 + close + rush * 2.4 + settle * 0.7 + ending * 0.08)
       const pull = Math.min(1, close * 1.6 + rush + ending * 0.8)
       const isOnPlayer = rush > 0 || ending > 0
       const aim = ending > 0 ? -188 : rush > 0 ? -70 : focus.y
       const center = between(frame.before.x, frame.now.x, alpha)
+      // The floor stays where it is as the camera comes closer.
+      const rest = -ABOVE / framed
       const middle = {
         x: center + ((isOnPlayer ? player.x : focus.x) - center) * pull,
-        y: -160 + (aim + 160) * pull,
+        y: rest + (aim - rest) * pull,
       }
-      const low = { x: FIELD.width / 2, y: floor.y - 160 * NEAR }
+      const low = { x: FIELD.width / 2, y: floor.y - ABOVE }
       world.pivot.set(middle.x, middle.y)
       world.position.set(low.x + offset.x, low.y + offset.y)
       world.scale.set(scale)

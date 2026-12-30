@@ -2,7 +2,7 @@ import { Graphics, type Container } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { BODIES } from "../sim/fighter"
 import { LAST_FIGHT } from "../sim/fights"
-import type { State } from "../sim/rules"
+import { AFTERWARDS, type State } from "../sim/rules"
 
 const BAR = { x: 32, y: 30, width: 380, height: 22 }
 
@@ -54,9 +54,9 @@ export const createHud = (parent: Container) => {
       }
 
       // Dark behind the words of the page: the controls, and later how it ended
-      bars.rect(0, 670, FIELD.width, 50).fill({ color: "#0b0b10", alpha: 0.62 })
+      bars.rect(0, 676, FIELD.width, 44).fill({ color: "#0b0b10", alpha: 0.62 })
       const isOver = isLost || (isWon && fight === LAST_FIGHT)
-      if (isOver && decided > 40) {
+      if (isOver && decided >= AFTERWARDS / 2) {
         bars
           .rect(0, 166, FIELD.width, 142)
           .fill({ color: "#0b0b10", alpha: 0.6 })
