@@ -56,7 +56,7 @@ export const BODIES: Readonly<
   Record<Kind, Readonly<{ health: number; half: number; tall: number }>>
 > = {
   player: { health: 100, half: 24, tall: 100 },
-  slime: { health: 92, half: 38, tall: 56 },
+  slime: { health: 110, half: 38, tall: 56 },
   knight: { health: 64, half: 30, tall: 116 },
   mage: { health: 36, half: 24, tall: 104 },
 }
@@ -134,8 +134,9 @@ const freed = (fighter: Fighter): Fighter => {
   const wasHurt = fighter.act === "stunned" || fighter.act === "down"
   const free = beginAct(fighter, "free")
   if (fighter.kind === "player" && wasHurt) return { ...free, grace: GRACE }
-  // Whoever gets up again wants to get even.
-  return fighter.act === "down" ? { ...free, grace: GET_UP, rest: 0 } : free
+  // Whoever was hurt wants to get even.
+  if (fighter.act === "down") return { ...free, grace: GET_UP, rest: 0 }
+  return wasHurt ? { ...free, rest: 0 } : free
 }
 
 /** Whether an enemy goes through with their attack, whatever light blow lands. */

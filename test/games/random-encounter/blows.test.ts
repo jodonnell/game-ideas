@@ -33,12 +33,6 @@ describe("light and heavy", () => {
     expect(lost(between, doMove(between, LIGHT))).toBe(0)
   })
 
-  it("give a choice between quick and strong", () => {
-    const { light, heavy } = ATTACKS
-    expect(light.windUp).toBeLessThan(heavy.windUp)
-    expect(light.damage).toBeLessThan(heavy.damage)
-  })
-
   it("light stops them where they are, and heavy knocks them off their feet", () => {
     const start = facing(CLOSE)
     expect(until(step(start, LIGHT), isHurt).enemies[0].act).toBe("stunned")

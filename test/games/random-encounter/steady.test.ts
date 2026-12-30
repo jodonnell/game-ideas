@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ATTACKS, STEADY } from "@/src/games/random-encounter/sim/attacks"
+import { BODIES } from "@/src/games/random-encounter/sim/fighter"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
 import { after, attacking, facing, HEAVY, LIGHT, THROW, until } from "./hands"
@@ -32,5 +33,22 @@ describe("the end of a wind-up", () => {
   it("the beginning of it is stopped by a light one", () => {
     const start = leapingIn(STEADY + ATTACKS.light.windUp + 4)
     expect(until(step(start, LIGHT), hasLanded).enemies[0].act).toBe("stunned")
+  })
+})
+
+describe("a slime that took a row of light blows", () => {
+  it("answers whoever only goes on with them", () => {
+    const start = { ...facing(CLOSE), calm: 0 }
+    const hurt = until(start, ({ player }) => player.act === "stunned", LIGHT)
+    expect(hurt.enemies[0].health).toBeGreaterThan(0)
+  })
+
+  it("but not whoever ends the row with a heavy one", () => {
+    let now: State = { ...facing(CLOSE), calm: 0 }
+    for (const input of [LIGHT, LIGHT, LIGHT, HEAVY]) {
+      now = until(step(now, input), hasLanded)
+    }
+    expect(now.enemies[0].act).toBe("flung")
+    expect(now.player.health).toBe(BODIES.player.health)
   })
 })
