@@ -104,14 +104,15 @@ export const createView = (field: Container): View<State> => {
       const fighters = all(now).map((each, i) => between(from[i], each, alpha))
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
-      if (!ink) drawSigns(under, over, fighters, clock)
+      // Nothing but the blow is to be seen then, nor signs once it is decided.
+      const isSigned = !ink && now.decided === 0
+      if (isSigned) drawSigns(under, over, fighters, clock)
       for (const each of fighters) {
         figureOf(each).draw(each, alpha, clock, ink, now.decided === 0)
       }
       drawShots(over, now.shots, before.stop > 0 ? 1 : alpha, clock)
       drawGuard(over, fighters)
-      // Nothing but the blow is to be seen then.
-      if (!ink && now.decided === 0) drawBars(over, fighters)
+      if (isSigned) drawBars(over, fighters)
       effects.draw(under, over, now.stop > 0 ? 0 : alpha)
       numbers.draw()
       camera.draw(now, alpha)

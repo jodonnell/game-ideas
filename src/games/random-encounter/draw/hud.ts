@@ -11,7 +11,7 @@ const BAR = { x: 32, y: 30, width: 380, height: 22 }
 const HINTS = [
   "Slime: once its mark is red, hold away to block, or jump",
   "Knight: his shield stops blows, so throw him",
-  "Mage: he shoots at whoever is in the way",
+  "Mage: keep somebody between you and his shots",
 ]
 const HINT_STEPS = 230
 
@@ -59,7 +59,7 @@ export const createHud = (parent: Container) => {
           ? Math.max(health, trailing - 0.7)
           : Math.min(health, trailing + 0.7)
     },
-    draw({ player, fight }: State) {
+    draw({ player, fight, decided }: State) {
       if (words.visible) {
         title.text = `Fight ${fight + 1}`
         hint.text = HINTS[fight]
@@ -90,7 +90,9 @@ export const createHud = (parent: Container) => {
       title.scale.set(1 + slam * slam * 2.5)
       title.alpha = shown * (1 - slam)
       hint.alpha =
-        since < 16 ? 0 : Math.max(0, Math.min(1, (HINT_STEPS - since) / 20))
+        since < 16 || decided > 0
+          ? 0
+          : Math.max(0, Math.min(1, (HINT_STEPS - since) / 20))
     },
   }
 }
