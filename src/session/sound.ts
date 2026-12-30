@@ -6,6 +6,8 @@ type Sound = Readonly<{
   wave?: OscillatorType
   /** From 0 to 1. */
   volume?: number
+  /** How long it takes to get that loud, in seconds. */
+  swell?: number
 }>
 
 let audio: AudioContext | null = null
@@ -23,6 +25,7 @@ export const playSound = ({
   seconds,
   wave = "triangle",
   volume = 0.2,
+  swell = 0,
 }: Sound): void => {
   const audio = openSound()
   // A browser keeps it silent until the player has pressed something.
@@ -34,7 +37,8 @@ export const playSound = ({
   tone.type = wave
   tone.frequency.setValueAtTime(from, start)
   tone.frequency.exponentialRampToValueAtTime(to, end)
-  loudness.gain.setValueAtTime(volume, start)
+  loudness.gain.setValueAtTime(swell > 0 ? 0 : volume, start)
+  loudness.gain.linearRampToValueAtTime(volume, start + swell)
   loudness.gain.exponentialRampToValueAtTime(0.001, end)
   tone.connect(loudness).connect(audio.destination)
   tone.start(start)
