@@ -26,12 +26,12 @@ export const createNumbers = (parent: Container) => {
   let next = 0
 
   return {
-    show(amount: number, x: number, y: number, color: string) {
+    show(words: string, x: number, y: number, color: string, size: number) {
       const number = pool[next]
       next = (next + 1) % MOST
-      number.text.text = String(amount)
+      number.text.text = words
       number.text.tint = color
-      Object.assign(number, { age: 0, x, y, size: 0.62 + amount / 44 })
+      Object.assign(number, { age: 0, x, y, size })
     },
     step() {
       for (const number of pool) number.age = Math.min(LIFE, number.age + 1)

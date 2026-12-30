@@ -41,8 +41,15 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
     if (since < windUp) {
       return { ...STAND, ...feet, hipX: -2, lean: -0.12, handX: -8, handY: 58 }
     }
-    if (since < windUp + active + 5) return { ...STAND, ...feet, ...pose }
-    return { ...STAND, ...feet, handX: 40, handY: 50, lean: 0.2 }
+    if (since < windUp + active + 7) return { ...STAND, ...feet, ...pose }
+    return {
+      ...STAND,
+      ...feet,
+      handX: 34,
+      handY: 66,
+      handBackX: 24,
+      handBackY: 58,
+    }
   }
   if (act === "heavy") {
     const { windUp, active } = ATTACKS.heavy
@@ -243,10 +250,10 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
       hipY: 42 + breath,
       lean: -0.1,
       nod: -0.2,
-      handX: 16,
-      handY: 116 + breath * 2,
-      handBackX: -16,
-      handBackY: 42,
+      handX: 40,
+      handY: 112 + breath * 2,
+      handBackX: -20,
+      handBackY: 40,
     }
   }
   if (Math.abs(vx) > 0.5) {
@@ -297,7 +304,7 @@ export const drawHero = (
     to: handBack,
     half: 25,
     bend: -1,
-    width: 9,
+    width: 11,
     color: TUNIC_SHADE,
   })
   pen.ball(handBack.x, handBack.y, 11, GLOVE_BACK)
@@ -400,10 +407,18 @@ export const drawHero = (
     to: hand,
     half: 25,
     bend: -1,
-    width: 9,
+    width: 11,
     color: TUNIC,
   })
   const isLit = hero.act === "heavy" || hero.act === "light"
-  pen.ball(hand.x, hand.y, isLit ? 13 : 11, GLOVE)
+  pen.ball(hand.x, hand.y, isLit ? 14 : 12, GLOVE)
+  pen.mark(
+    [
+      [hand.x + 1, hand.y + 5],
+      [hand.x + 7, hand.y - 1],
+    ],
+    4,
+    GLOVE_BACK,
+  )
   if (hero.act === "heavy") pen.ball(handBack.x, handBack.y, 15, GLOVE)
 }

@@ -9,7 +9,13 @@ import { createHud } from "./draw/hud"
 import { createNumbers } from "./draw/numbers"
 import { createReactions } from "./draw/reactions"
 import { createRoom } from "./draw/room"
-import { drawBars, drawShadows, drawShots, drawSigns } from "./draw/signs"
+import {
+  drawBars,
+  drawGuard,
+  drawShadows,
+  drawShots,
+  drawSigns,
+} from "./draw/signs"
 import type { Fighter } from "./sim/fighter"
 import type { State } from "./sim/rules"
 
@@ -96,6 +102,7 @@ export const createView = (field: Container): View<State> => {
         figureOf(each).draw(was, each, alpha, clock, ink, now.decided === 0)
       }
       drawShots(over, from, now, alpha, clock)
+      drawGuard(over, now.player)
       drawBars(over, now)
       effects.draw(under, over, now.stop > 0 ? 0 : alpha)
       numbers.draw()

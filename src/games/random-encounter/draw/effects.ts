@@ -50,7 +50,7 @@ export const createEffects = () => {
           vy: Math.sin(angle) * speed - 2,
           size: 3 + Math.random() * 3,
           color: i % 3 === 0 ? "#ffffff" : color,
-          life: 12 + Math.random() * 12,
+          life: 9 + Math.random() * 9,
         })
       }
     },
@@ -133,7 +133,7 @@ export const createEffects = () => {
         if (kind === "spark") {
           g.moveTo(x, y)
             .lineTo(x - bit.vx * 1.6 * left, y - bit.vy * 1.6 * left)
-            .stroke({ width: size * left + 1, color, cap: "round" })
+            .stroke({ width: size * left + 2, color, cap: "round" })
         } else if (kind === "puff") {
           g.circle(x, y, size * (0.6 + gone)).fill({ color, alpha: left * 0.6 })
         } else if (kind === "ring") {

@@ -23,6 +23,7 @@ export const createReactions = (
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
       SOUNDS.block()
+      numbers.show("Blocked", x, y - 74, "#9fe8ff", 0.8)
       return
     }
     if (how === "body") {
@@ -107,7 +108,7 @@ export const createReactions = (
     if (lost > 0) {
       const y = -now.height - BODIES[now.kind].tall - 8
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
-      numbers.show(lost, now.x, y, color)
+      numbers.show(String(lost), now.x, y, color, 0.62 + lost / 44)
     }
     if (was.height > 0 && now.height === 0) {
       const isFall = now.act === "down"

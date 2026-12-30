@@ -56,6 +56,28 @@ export const drawSigns = (
   }
 }
 
+/** A block is seen as an edge of light on the side that it covers. */
+export const drawGuard = (g: Graphics, { act, x, facing, since }: Fighter) => {
+  if (act !== "guard") return
+  const middle = facing > 0 ? 0 : Math.PI
+  const grown = Math.min(1, since / 3)
+  for (const [width, color] of [
+    [13, "#15121f"],
+    [7, "#9fe8ff"],
+  ] as const) {
+    const wide = 0.95 * grown
+    g.moveTo(
+      x + Math.cos(middle - wide) * 58,
+      -54 + Math.sin(middle - wide) * 66,
+    )
+    for (let i = -4; i <= 5; i += 1) {
+      const angle = middle + (i / 5) * wide
+      g.lineTo(x + Math.cos(angle) * 58, -54 + Math.sin(angle) * 66)
+    }
+    g.stroke({ width, color, cap: "round" })
+  }
+}
+
 /** Stars around whoever is dazed: now is the time to hit them. */
 const drawDaze = (g: Graphics, { x, height, kind, since }: Fighter) => {
   for (let i = 0; i < 3; i += 1) {
@@ -72,12 +94,12 @@ export const drawBars = (g: Graphics, { enemies }: State) => {
   for (const { x, height, kind, health, act } of enemies) {
     if (health <= 0 || act === "held") continue
     const { tall, health: full } = BODIES[kind]
-    const y = -height - tall - (kind === "mage" ? 34 : 24)
-    g.roundRect(x - 29, y - 3, 58, 12, 5)
+    const y = -height - tall - (kind === "mage" ? 38 : 28)
+    g.roundRect(x - 31, y - 4, 62, 16, 6)
       .fill("#15121f")
-      .rect(x - 26, y, 52, 6)
+      .rect(x - 27, y, 54, 8)
       .fill("#3b3350")
-      .rect(x - 26, y, (52 * health) / full, 6)
+      .rect(x - 27, y, (54 * health) / full, 8)
       .fill("#8df06a")
   }
 }

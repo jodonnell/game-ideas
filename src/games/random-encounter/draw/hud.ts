@@ -3,12 +3,12 @@ import { FIELD } from "@/src/sim/field"
 import { BODIES } from "../sim/fighter"
 import type { State } from "../sim/rules"
 
-const FONT = "Open Sans, sans-serif"
+const FONT = "Open Sans"
 const BAR = { x: 32, y: 30, width: 380, height: 22 }
 
 /** What each fight's newcomer asks for, in a few words */
 const HINTS = [
-  "Slime: hold away to block its leap, or jump",
+  "Slime: once its mark is red, hold away to block, or jump",
   "Knight: his shield stops blows, so throw him",
   "Mage: he shoots at whoever is in the way",
 ]
@@ -30,12 +30,19 @@ const text = (size: number, color: string) => {
 }
 
 export const createHud = (parent: Container) => {
+  // Text that is drawn before its font is there would keep another one.
+  const words = new Container()
+  words.visible = false
+  void document.fonts.load(`bold 20px "${FONT}"`).then(() => {
+    words.visible = true
+  })
   const bars = new Graphics()
   const title = text(64, "#fff3d6")
   title.position.set(FIELD.width / 2, 170)
   const hint = text(24, "#ffe08a")
   hint.position.set(FIELD.width / 2, 226)
-  parent.addChild(bars, title, hint)
+  words.addChild(title, hint)
+  parent.addChild(bars, words)
 
   /** The bar goes down at once, and what was lost follows after. */
   let trailing: number = BODIES.player.health
@@ -51,6 +58,10 @@ export const createHud = (parent: Container) => {
           : player.health
     },
     draw({ player, fight }: State) {
+      if (words.visible) {
+        title.text = `Fight ${fight + 1}`
+        hint.text = HINTS[fight]
+      }
       const { x, y, width, height } = BAR
       const full = BODIES.player.health
       const color = player.health > 30 ? "#ff7a3d" : "#ff3b4e"
@@ -74,10 +85,8 @@ export const createHud = (parent: Container) => {
 
       const shown = since < 70 ? 1 : Math.max(0, 1 - (since - 70) / 14)
       const slam = Math.max(0, 1 - since / 9)
-      title.text = `Fight ${fight + 1}`
       title.scale.set(1 + slam * slam * 2.5)
       title.alpha = shown * (1 - slam)
-      hint.text = HINTS[fight]
       hint.alpha =
         since < 16 ? 0 : Math.max(0, Math.min(1, (HINT_STEPS - since) / 20))
     },

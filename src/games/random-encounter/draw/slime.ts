@@ -87,7 +87,21 @@ export const drawSlime = (pen: Pen, pose: Pose, slime: Fighter): void => {
   const isLeaping = act === "lunge" && !isWinding
   for (const eye of [0.12, 0.56]) {
     const [x, y] = at(eye, isWinding ? 0.5 : 0.56)
-    if (isHurt) {
+    if (isHurt && !isLying) {
+      // Squeezed shut, at each other
+      const inwards = eye < 0.3 ? 1 : -1
+      pen.mark(
+        [
+          [x - 6 * inwards, y + 6],
+          [x + 5 * inwards, y],
+          [x - 6 * inwards, y - 6],
+        ],
+        4,
+        "#15121f",
+      )
+      continue
+    }
+    if (isLying) {
       pen.mark(
         [
           [x - 5, y - 5],

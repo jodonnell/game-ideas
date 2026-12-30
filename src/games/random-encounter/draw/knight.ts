@@ -140,11 +140,26 @@ export const knightPose = (knight: Fighter, mood: Mood): Pose => {
       ...stride(walked * 0.06 * (vx * facing < 0 ? -1 : 1), 20),
       lean: 0.12,
       handY: 56 + Math.sin(walked * 0.12) * 2,
+      ...(knight.hasShield
+        ? {}
+        : { handX: 26, handY: 50, handBackX: 30, handBackY: 60, tool: 1.15 }),
     }
   }
   return knight.hasShield
     ? { ...READY, hipY: 39 + breath }
-    : { ...READY, hipY: 36 + breath, lean: 0.24, handX: 20, handY: 60 }
+    : {
+        // With both hands, and in no mood for waiting
+        ...READY,
+        hipY: 34 + breath,
+        lean: 0.2,
+        handX: 26,
+        handY: 50 + breath,
+        handBackX: 30,
+        handBackY: 60 + breath,
+        footX: 26,
+        footBackX: -26,
+        tool: 1.15,
+      }
 }
 
 const drawSword = (pen: Pen, x: number, y: number, tool: number) => {

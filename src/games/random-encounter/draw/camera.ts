@@ -8,7 +8,9 @@ import { LAST_FIGHT } from "../sim/fights"
 const NEAR = 1.5
 /** How long the way into the next battle takes. */
 const INTO = 36
-const BANDS = 9
+const BANDS = 6
+/** How far a slash leans */
+const SLANT = 110
 const OPENING = 22
 
 /** Shakes, jumps closer as something lands, and rushes into the next battle. */
@@ -53,11 +55,16 @@ export const createCamera = (
       const rush = into * into * into
       const opened = Math.min(1, (since + alpha) / OPENING)
       const settle = (1 - opened) * (1 - opened)
-      const scale = NEAR * (1 + closer + rush * 2.4 + settle * 0.7)
-      const pull = Math.min(1, closer * 1.6 + rush)
+      // In the end, it goes slowly up to whoever is left.
+      const last = isMore ? 0 : Math.min(1, Math.max(0, decided - 30) / 90)
+      const ending = last * last * (3 - 2 * last)
+      const scale =
+        NEAR * (1 + closer + rush * 2.4 + settle * 0.7 + ending * 0.22)
+      const pull = Math.min(1, closer * 1.6 + rush + ending * 0.8)
+      const isOnPlayer = rush > 0 || ending > 0
       const middle = {
-        x: FIELD.width / 2 + ((rush > 0 ? player.x : focus.x) - 640) * pull,
-        y: -160 + ((rush > 0 ? -70 : focus.y) + 160) * pull,
+        x: FIELD.width / 2 + ((isOnPlayer ? player.x : focus.x) - 640) * pull,
+        y: -160 + ((isOnPlayer ? -70 : focus.y) + 160) * pull,
       }
       const low = { x: FIELD.width / 2, y: floor.y - 160 * NEAR }
       world.pivot.set(middle.x, middle.y)
@@ -77,10 +84,21 @@ export const createCamera = (
       const shut = into > 0.55 ? (into - 0.55) / 0.45 : 1 - opened
       if (shut <= 0) return
       const high = FIELD.height / BANDS
+      // Slashes from both sides, each a little later than the one before
       for (let i = 0; i < BANDS; i += 1) {
-        const width = FIELD.width * Math.min(1, shut * 1.25)
-        const x = i % 2 === 0 ? 0 : FIELD.width - width
-        shade.rect(x, i * high, width, high + 1).fill("#0b0b10")
+        const share = Math.max(0, Math.min(1, shut * 1.7 - (i / BANDS) * 0.7))
+        if (share === 0) continue
+        const way = i % 2 === 0 ? 1 : -1
+        const edge = way > 0 ? 0 : FIELD.width
+        const far = edge + way * share * (FIELD.width + SLANT)
+        const top = i * high - 1
+        const low = top + high + 2
+        const slash = (tip: number, color: string) =>
+          shade
+            .poly([edge, top, tip, top, tip - way * SLANT, low, edge, low])
+            .fill(color)
+        slash(far + way * 26, i % 3 === 0 ? "#ff4f5e" : "#ff7a3d")
+        slash(far, "#0b0b10")
       }
     },
   }

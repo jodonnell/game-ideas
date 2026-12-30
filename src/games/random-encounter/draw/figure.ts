@@ -7,8 +7,8 @@ import { createPen, type Pen } from "./pen"
 import { mix, STAND, type Mood, type Pose } from "./pose"
 import { drawSlime, slimePose } from "./slime"
 
-/** How long somebody is drawn white after a blow. */
-const FLASH_STEPS = 5
+/** How long somebody is drawn white after a blow. Then their pose is to be seen. */
+const FLASH_STEPS = 3
 
 /** One fighter on the screen, who goes smoothly from pose to pose. */
 export type Figure = Readonly<{
@@ -59,6 +59,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
   const depth = first.kind === "player" ? 1000 : 500 - BODIES[first.kind].tall
   const middle = BODIES[first.kind].tall / 2
 
+  let goal: Pose = STAND
   let poses: Readonly<{ before: Pose; now: Pose }> = {
     before: STAND,
     now: STAND,
@@ -66,17 +67,20 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
   let walked = 0
   let flashing = 0
   let tremble = 0
+  let isStruck = false
 
   return {
     step(now, mood, isStopped) {
-      tremble = isStopped && flashing > 0 ? -Math.sign(tremble || 1) * 4 : 0
+      // They tremble for as long as all is stopped.
+      tremble = isStopped && isStruck ? -Math.sign(tremble || 1) * 4 : 0
+      if (!isStopped) isStruck = false
+      flashing = Math.max(0, flashing - 1)
       if (isStopped) {
         poses = { before: poses.now, now: poses.now }
         return
       }
-      flashing = Math.max(0, flashing - 1)
       if (now.act === "free") walked += Math.abs(now.vx)
-      const goal = POSES[now.kind](now, { ...mood, walked })
+      goal = POSES[now.kind](now, { ...mood, walked })
       poses = {
         before: poses.now,
         now: mix(poses.now, goal, quicknessOf(now)),
@@ -84,6 +88,8 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
     },
     flash() {
       flashing = FLASH_STEPS
+      isStruck = true
+      poses = { before: poses.now, now: goal }
     },
     draw(before, now, alpha, clock, ink, isFading) {
       const pose = mix(poses.before, poses.now, alpha)
@@ -99,10 +105,11 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       else turning.y += middle * (1 - pose.stretch) * (1 - lying)
       g.y = middle
       g.clear()
-      const isWhite = flashing > FLASH_STEPS - 3
-      drawBody(createPen(g, isWhite ? "#ffffff" : ink), pose, now, clock)
+      drawBody(createPen(g, flashing > 0 ? "#ffffff" : ink), pose, now, clock)
       const isBeaten = now.health === 0 && now.act === "down"
-      turning.zIndex = isBeaten ? 0 : depth
+      // Whoever is about to hit is in front of everybody.
+      const isAttacking = now.kind !== "player" && attackOf(now) !== null
+      turning.zIndex = isBeaten ? 0 : isAttacking ? 2000 : depth
       const isBlinking = now.kind === "player" && now.grace > 0
       turning.alpha = isBlinking && Math.floor(clock / 4) % 2 === 0 ? 0.45 : 1
       // Whoever is beaten is soon out of the way of the others.
