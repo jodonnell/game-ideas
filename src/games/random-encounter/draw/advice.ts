@@ -41,11 +41,12 @@ export const createAdvice = () => {
     reading -= 1
     const far = ({ x }: Fighter) => (x - player.x) * player.facing
     // Neither a blow stops them, nor does a throw get hold of them.
-    const isShrugging = (each: Fighter) =>
-      isSteady(each) &&
-      (landed.some(({ by, on }) => by === 0 && on === each.id) ||
-        (player.act === "throw" && Math.abs(far(each)) < NEAR))
-    if (enemies.some(isShrugging)) shrugged = SOON
+    const isGrabbed = (each: Fighter) =>
+      player.act === "throw" && isSteady(each) && Math.abs(far(each)) < NEAR
+    const isUseless = landed.some(
+      ({ by, isShrugged }) => by === 0 && isShrugged,
+    )
+    if (isUseless || enemies.some(isGrabbed)) shrugged = SOON
     for (const { how, isBlocked } of landed.filter(({ on }) => on === 0)) {
       if (isBlocked) blocked += 1
       hasStoppedShot ||= isBlocked && how === "cast"
@@ -66,14 +67,20 @@ export const createAdvice = () => {
       const blue = `Block blue: hold ${attacker.facing < 0 ? "left" : "right"}!`
       return attacker.hasShield ? blue : `Hit yellow! ${blue}`
     }
+    if (attacker) return null
     const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
     // A shot is there too soon to read it only then.
-    const mage = enemies.find((each) => each.act === "cast" && isSteady(each))
+    const mage = enemies.find(
+      (each) =>
+        each.act === "cast" &&
+        isSteady(each) &&
+        (player.x - each.x) * each.facing > 0,
+    )
     const way = shot?.way ?? mage?.facing
     if (way && !hasStoppedShot) {
       return `Block the shot: hold ${way < 0 ? "left" : "right"}!`
     }
-    if (attacker || player.act === "hold") return null
+    if (player.act === "hold") return null
     // There is time to read it while the first one is away.
     const isAway = enemies.every((each) => Math.abs(far(each)) > NEAR)
     if (fight === 0 && hasHit && !hasKicked && isAway) {
