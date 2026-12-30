@@ -405,6 +405,13 @@ export const createBossLook = () => {
       const aside = grinds ? Math.sin(time * (angry ? 0.45 : 0.25)) * 5 : 0
       drawMouth(face, open, angry ? COLORS.danger : COLORS.mouth, aside)
 
+      if (now.act === "sign" && now.health > 0) {
+        // In the player's own colour: it can be shot there now.
+        const lights = 0.65 + 0.35 * Math.sin(time * 0.35)
+        face
+          .circle(0, EYE.y, EYE.reach + 12)
+          .fill({ color: COLORS.player, alpha: lights })
+      }
       face
         .circle(0, EYE.y, EYE.reach + 6)
         .fill(COLORS.outline)
