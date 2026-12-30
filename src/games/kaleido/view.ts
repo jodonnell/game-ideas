@@ -13,6 +13,7 @@ import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
 import { pointsAt, type Shape } from "./sim/shapes"
 import { beatAt, STAGE_BEATS } from "./sim/stages"
+import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
 
 /** The longest run since the page was opened, in steps. */
@@ -73,6 +74,10 @@ export const createView = (field: Container): View<State> => {
   field.addChild(sprite, middle, time.element, bestWord, bestTime.element)
 
   glass.change(0, 0)
+  /** The music may only be allowed once the run has begun. */
+  let music: ReturnType<typeof theMusic> = null
+  middle.on("destroyed", () => music?.stop())
+
   /** What the last run left behind. It goes back to where it came from. */
   let leaving: { shapes: readonly Shape[]; time: number } = {
     shapes: [],
@@ -177,20 +182,35 @@ export const createView = (field: Container): View<State> => {
     },
     onStep(before, now) {
       const { stage, beat } = beatAt(now.lasted)
+      if (!music) {
+        music = theMusic()
+        music?.begin()
+      }
       if (now.hit && !before.hit) {
         onHit(now)
+        music?.end()
         best = Math.max(best, now.lasted)
       }
       if (before.hit && !now.hit) {
         leaving = { shapes: before.shapes, time: before.lasted }
         sinceLeft = 0
         glass.change(0, 0)
-      } else if (stage !== beatAt(before.lasted).stage) onCrack(now, stage)
+        music?.begin()
+      } else if (stage !== beatAt(before.lasted).stage) {
+        onCrack(now, stage)
+        music?.crack()
+      }
       sinceLeft += 1
       punch = Math.max(0, punch - 0.06)
       splinters.step()
 
-      if (now.hit === null) paint(now, stage)
+      if (now.hit === null) {
+        paint(now, stage)
+        const ways = selvesAt(now.place, stage).map((self) =>
+          Math.sin(angleOf(self)),
+        )
+        music?.goOn(now.lasted, now.shapes, ways)
+      }
       const pace = isCalm.matches ? 0.3 : 0.55 + 2 * Math.exp(-5 * (beat % 1))
       if (renderer) {
         glass.step(renderer, now.hit ? 0.15 : pace, now.hit ? 0.5 : 1)

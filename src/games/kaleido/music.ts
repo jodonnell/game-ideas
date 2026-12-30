@@ -1,0 +1,146 @@
+import { createInstruments, type Instruments } from "./instruments"
+import {
+  PER_BEAT,
+  PER_STAGE,
+  playArrival,
+  playMoment,
+  type Desk,
+} from "./score"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import type { Shape } from "./sim/shapes"
+import { beatAt, stageAt, stageStart } from "./sim/stages"
+
+/** How far ahead notes are handed to the audio clock, which plays them exactly. */
+const AHEAD_SECONDS = 0.12
+const SELVES = 3
+
+/** All that one run is heard through, so that its end can shut it at once. */
+const createRunSound = (
+  audio: BaseAudioContext,
+  out: AudioNode,
+  hall: AudioNode,
+) => {
+  const muffle = audio.createBiquadFilter()
+  muffle.type = "lowpass"
+  muffle.frequency.value = 20000
+  const all = audio.createGain()
+  all.connect(muffle).connect(out)
+  const pumped = audio.createGain()
+  pumped.connect(all)
+  pumped.connect(hall)
+  const pans = Array.from({ length: SELVES }, () => {
+    const pan = audio.createStereoPanner()
+    pan.connect(all)
+    pan.connect(hall)
+    return pan
+  })
+  const desk: Desk = {
+    drums: all,
+    pumped,
+    duck(at) {
+      pumped.gain.setValueAtTime(0.25, at)
+      pumped.gain.linearRampToValueAtTime(1, at + 0.22)
+    },
+    voices: pans,
+  }
+  return { desk, pans, all, muffle }
+}
+
+export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
+  const play: Instruments = createInstruments(audio)
+  const out = audio.createDynamicsCompressor()
+  out.threshold.value = -12
+  out.knee.value = 6
+  out.ratio.value = 12
+  out.attack.value = 0.002
+  out.release.value = 0.12
+  // It makes all louder than it was, so there is room to be left.
+  const level = audio.createGain()
+  level.gain.value = 0.9
+  out.connect(level).connect(to)
+  const hall = audio.createConvolver()
+  hall.buffer = play.hall(1.6)
+  const wet = audio.createGain()
+  wet.gain.value = 0.22
+  hall.connect(wet).connect(out)
+
+  let sound = createRunSound(audio, out, hall)
+  let run = -1
+  /** The audio time at which the run began. */
+  let began = 0
+  let next = { stage: 0, sixteenth: 0 }
+  let arrivedUpTo = 0
+
+  const stepOf = ({ stage, sixteenth }: typeof next) =>
+    stageStart(stage) + (sixteenth / PER_BEAT) * stageAt(stage).beatSteps
+
+  return {
+    begin() {
+      run += 1
+      sound = createRunSound(audio, out, hall)
+      began = audio.currentTime + 0.02
+      next = { stage: 0, sixteenth: 0 }
+      arrivedUpTo = 0
+    },
+    /** Plays on to a step. `ways` are how far right each self is, from -1 to 1. */
+    goOn(lasted: number, shapes: readonly Shape[], ways: readonly number[]) {
+      const now = audio.currentTime
+      // Steps come in frames, a little early or late. The beat is as even as time.
+      const seems = now - lasted / STEPS_PER_SECOND
+      const off = seems - began
+      began += Math.abs(off) > 0.08 ? off : off * 0.03
+      ways.forEach((way, i) => {
+        sound.pans[i].pan.setTargetAtTime(way * 0.7, now, 0.03)
+      })
+
+      const timeOf = (step: number) => began + step / STEPS_PER_SECOND
+      const until = now + AHEAD_SECONDS
+      while (timeOf(stepOf(next)) < until) {
+        const at = timeOf(stepOf(next))
+        const length =
+          stageAt(next.stage).beatSteps / PER_BEAT / STEPS_PER_SECOND
+        // What is long gone, after a stall, is left out.
+        if (at > now - 0.05) {
+          const moment = { ...next, at: Math.max(at, now), length, run }
+          playMoment(play, sound.desk, moment)
+        }
+        next =
+          next.sixteenth + 1 < PER_STAGE
+            ? { ...next, sixteenth: next.sixteenth + 1 }
+            : { stage: next.stage + 1, sixteenth: 0 }
+      }
+
+      const upTo = (until - began) * STEPS_PER_SECOND
+      const rows = new Map<number, number>()
+      for (const { arrives, stones } of shapes) {
+        if (arrives <= arrivedUpTo || arrives > upTo) continue
+        rows.set(arrives, (rows.get(arrives) ?? 0) + stones)
+      }
+      for (const [arrives, stones] of rows) {
+        const { stage, beat } = beatAt(arrives)
+        const at = Math.max(now, timeOf(arrives))
+        const sixteenth = Math.round(beat * PER_BEAT)
+        const moment = { stage, sixteenth, at, length: 0, run }
+        playArrival(play, sound.desk.voices[0], moment, stones)
+      }
+      arrivedUpTo = Math.max(arrivedUpTo, upTo)
+    },
+    crack() {
+      play.shatter(sound.all, audio.currentTime, 0.3)
+    },
+    /** The run is over: the music sinks away under what broke. */
+    end() {
+      const now = audio.currentTime
+      const { muffle, all } = sound
+      muffle.frequency.cancelScheduledValues(now)
+      muffle.frequency.setValueAtTime(6000, now)
+      muffle.frequency.exponentialRampToValueAtTime(120, now + 0.35)
+      all.gain.setTargetAtTime(0, now + 0.05, 0.12)
+      play.boom(out, now, 0.7)
+      play.shatter(out, now, 0.28)
+    },
+    stop() {
+      sound.all.gain.setTargetAtTime(0, audio.currentTime, 0.02)
+    },
+  }
+}
