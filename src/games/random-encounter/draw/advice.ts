@@ -59,7 +59,7 @@ export const createAdvice = () => {
       .filter((each) => isComing(each, player))
       .toSorted((one, other) => comesIn(one) - comesIn(other))
     if (attacker && isAdvised) {
-      const blue = `Blue: hold ${attacker.facing < 0 ? "A" : "D"} to block!`
+      const blue = `Blue: hold ${attacker.facing < 0 ? "left" : "right"} to block!`
       return attacker.hasShield ? blue : `Yellow: hit! ${blue}`
     }
     const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
@@ -67,7 +67,7 @@ export const createAdvice = () => {
     const mage = enemies.find((each) => each.act === "cast" && isSteady(each))
     const way = shot?.way ?? mage?.facing
     if (way && !hasStoppedShot) {
-      return `Hold ${way < 0 ? "A" : "D"} until it hits!`
+      return `Hold ${way < 0 ? "left" : "right"} until it hits!`
     }
     if (attacker || hasThrown || player.act === "hold") return null
     // A throw takes the nearest one of those who can be thrown just now.
