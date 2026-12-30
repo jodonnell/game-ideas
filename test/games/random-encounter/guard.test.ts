@@ -14,6 +14,7 @@ import {
 } from "./hands"
 
 const NEAR = 150
+const CLOSE = 70
 const AWAY = push(-1)
 const isOver = ({ enemies }: State) => enemies[0].act !== "lunge"
 const lost = (before: State, now: State) =>
@@ -52,6 +53,15 @@ describe("holding away", () => {
     expect(lost(both, after(both, AWAY, RUSH))).toBe(ATTACKS.lunge.damage)
   })
 
+  it("gives way to a blow at whoever is on the side that is pushed", () => {
+    const crowd = withAnother(facing(CLOSE), -NEAR)
+    const start = attacking(crowd, 1)
+    const now = until(start, ({ player }) => player.act === "guard", push(1))
+    expect(now.player.facing).toBe(-1)
+    const input = { ...HEAVY, move: push(1).move }
+    expect(step(now, input).player).toMatchObject({ act: "heavy", facing: 1 })
+  })
+
   it("ends as soon as they let go", () => {
     const start = attacking(facing(NEAR))
     const now = until(start, ({ player }) => player.act === "guard", AWAY)
@@ -59,7 +69,7 @@ describe("holding away", () => {
   })
 
   it("breaks off a light blow that has landed on somebody who goes on", () => {
-    const start = after(attacking(facing(70)), NO_INPUT, 18)
+    const start = after(attacking(facing(CLOSE)), NO_INPUT, 18)
     const hit = until(step(start, LIGHT), ({ landed }) => landed.length > 0)
     expect(hit.enemies[0].act).toBe("lunge")
     const now = until(hit, ({ player }) => player.act !== "light", AWAY)

@@ -93,8 +93,7 @@ export const control = (
 ): Readonly<{ player: Fighter; hands: Hands }> => {
   const waiting = { player, hands: forgetInTime(hands) }
   const way = pushedSide(input)
-  const isGuarding = way !== 0 && isThreatened(player, way, enemies, shots)
-  const facing = isGuarding ? (-way as Side) : turned(player, way, enemies)
+  const facing = turned(player, way, enemies)
   // Whoever is held is thrown the way that is pushed.
   if (player.act === "hold" && way !== 0) {
     return { ...waiting, player: { ...player, facing: way } }
@@ -115,10 +114,10 @@ export const control = (
   if (player.height > 0) return waiting
   const isJumping = isFree(player) && hands.wish?.what === "jump"
   // A light one that has landed can be broken off to block.
-  const canGuard = isFree(player) || canLeadOn(player)
-  if (isGuarding && canGuard && !isJumping) {
+  const canGuard = !isJumping && (isFree(player) || canLeadOn(player))
+  if (canGuard && way !== 0 && isThreatened(player, way, enemies, shots)) {
     const guard = player.act === "guard" ? player : beginAct(player, "guard")
-    return { ...waiting, player: { ...guard, facing, vx: 0 } }
+    return { ...waiting, player: { ...guard, facing: -way as Side, vx: 0 } }
   }
   if (!isFree(player)) return waiting
   return {
