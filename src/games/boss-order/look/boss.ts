@@ -153,11 +153,21 @@ const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
       tremble: isGoing ? 0 : 4,
     }
   }
-  return isAngry(boss) ? { ...CALM, lid: 0.15, frown: 0.45 } : CALM
+  // It breathes, and faster once it is angry.
+  const breath = Math.sin(time * (isAngry(boss) ? 0.2 : 0.11)) * 0.035
+  return isAngry(boss)
+    ? { ...CALM, lid: 0.15, frown: 0.45, squash: breath }
+    : { ...CALM, squash: breath }
 }
 
 /** A crooked line while it is shut, and a mouth full of teeth as it opens. */
-const drawMouth = (face: Graphics, open: number, inside: string) => {
+const drawMouth = (
+  face: Graphics,
+  open: number,
+  inside: string,
+  /** How far the lower teeth are to the side: it grinds them. */
+  aside: number,
+) => {
   const half = MOUTH.width / 2
   const line = (side: 1 | -1) =>
     Array.from({ length: 2 * TEETH + 1 }, (_, i) => {
@@ -167,7 +177,10 @@ const drawMouth = (face: Graphics, open: number, inside: string) => {
       return { x: across * half * (1 - 0.15 * open), y: MOUTH.y + bow + zigzag }
     })
   const top = line(-1)
-  const bottom = line(1)
+  const bottom = line(1).map(({ x, y }) => ({
+    x: x + aside,
+    y: y + Math.abs(aside),
+  }))
   face
     .poly([...top, ...bottom.toReversed()])
     .fill(inside)
@@ -388,7 +401,9 @@ export const createBossLook = () => {
 
       const open = gape.at(alpha)
       face.clear()
-      drawMouth(face, open, angry ? COLORS.danger : COLORS.mouth)
+      const grinds = now.act === "rest" && now.health > 0 && open < 0.2
+      const aside = grinds ? Math.sin(time * (angry ? 0.45 : 0.25)) * 5 : 0
+      drawMouth(face, open, angry ? COLORS.danger : COLORS.mouth, aside)
 
       face
         .circle(0, EYE.y, EYE.reach + 6)
