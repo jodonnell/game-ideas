@@ -11,6 +11,7 @@ import {
   createMark,
   createStars,
   drawBirths,
+  drawHidden,
   drawShades,
   drawWakes,
   onCircle,
@@ -270,6 +271,7 @@ export const createView = (field: Container): View<State> => {
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
       wakes.clear()
       drawShades(wakes, real)
+      drawHidden(wakes, real)
       if (!now.hit && stage > 0) drawBirths(wakes, here.slice(1), beat / 2)
       if (!now.hit) {
         const way = [...trail.slice(0, -1), place]

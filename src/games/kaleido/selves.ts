@@ -6,6 +6,8 @@ import { distance, ORBIT } from "./sim/circle"
 const STAR = [0, -26, 9, -9, 34, 0, 9, 9, 0, 24, -9, 9, -34, 0, -9, -9]
 const RIGHT_HALF = [0, -26, 9, -9, 34, 0, 9, 9, 0, 24]
 const DARK = "#07060c"
+/** How far away a reflection is still hidden a little by the player. */
+const HIDES = 45
 
 /** What a self looks like: a star of light, or only its outline if not yet real. */
 const newStar = (isReal: boolean) =>
@@ -114,6 +116,26 @@ export const createMark = () =>
     .stroke({ width: 7, color: DARK, alpha: 0.7 })
     .circle(0, 0, 41)
     .stroke({ width: 3, color: "#c8f6ff" })
+
+/**
+ * A second ring closes around the player for a reflection that is as good as hidden by
+ * them, so that one doesn't forget that there are two in one place.
+ */
+export const drawHidden = (
+  graphics: Graphics,
+  [player, ...others]: readonly Star[],
+) => {
+  for (const { point } of others) {
+    const { x, y } = player.point
+    const near = 1 - Math.hypot(point.x - x, point.y - y) / HIDES
+    if (near <= 0) continue
+    graphics
+      .circle(x, y, 51 + 14 * (1 - near))
+      .stroke({ width: 7, color: DARK, alpha: 0.7 * near })
+      .circle(x, y, 51 + 14 * (1 - near))
+      .stroke({ width: 3, color: "#c8f6ff", alpha: near })
+  }
+}
 
 /** The way that each self has just come, thinner the longer ago. */
 export const drawWakes = (
