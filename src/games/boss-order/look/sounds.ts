@@ -94,7 +94,7 @@ const SOUNDS = {
     { from: 63, to: 940, seconds: 1.05, volume: 0.2 },
   ],
   broken: [
-    { from: 200, to: 20, seconds: 1.4, volume: 0.8 },
+    { from: 200, to: 20, seconds: 1.4, volume: 0.62 },
     { from: 900, to: 30, seconds: 0.5, wave: "square", volume: 0.12 },
     { from: 90, to: 20, seconds: 1.2, wave: "sawtooth", volume: 0.25 },
   ],

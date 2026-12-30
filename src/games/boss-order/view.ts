@@ -114,6 +114,8 @@ export const createView = (field: Container): View<State> => {
       color: COLORS.stone,
     })
 
+  /** Which way the player ran in the last step, or 0. */
+  let ranTo = 0
   const showShots = (before: State, now: State) => {
     if (now.player.untilShot === FIRE_STEPS && before.stopped === 0) {
       sounds.play("shoot")
@@ -153,7 +155,8 @@ export const createView = (field: Container): View<State> => {
         chips(x, y, 10, 10)
         sounds.play("chip")
         if (size === "large") {
-          sounds.play("crash")
+          // As it gets angry or breaks, that is loud enough.
+          if (before.stopped === now.stopped) sounds.play("crash")
           shakeBy(0.6)
           chips(x, y, 24, 16)
         }
@@ -201,6 +204,12 @@ export const createView = (field: Container): View<State> => {
         color: COLORS.player,
       })
     }
+    const way = Math.sign(x - before.player.x)
+    if (now.player.isStanding && way !== 0 && way !== ranTo) {
+      // They push off as they set out or turn round.
+      dust(x - way * 14, y, 4, way > 0 ? Math.PI + 0.4 : -0.4, 5)
+    }
+    ranTo = way
     if (hasJumped(before.player, now.player)) {
       sounds.play("jump")
       dust(x, y, 5, UP, 3)

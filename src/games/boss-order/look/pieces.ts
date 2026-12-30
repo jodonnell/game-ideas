@@ -83,7 +83,7 @@ export const createPieces = () => {
   ) => {
     view.addChild(shape)
     const at = { x: from.x, y: from.y, turn: 0 }
-    const left = reach === BIT_REACH ? BIT_STEPS : null
+    const left = age === null ? BIT_STEPS : null
     pieces.push({ shape, reach, ...at, ...flight, left, before: at })
   }
 
