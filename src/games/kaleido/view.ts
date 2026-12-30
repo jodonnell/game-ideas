@@ -300,10 +300,11 @@ export const createView = (field: Container): View<State> => {
       }
 
       danger.clear()
-      if (!now.hit) drawTargets(danger, now.shapes, at)
       const next = Math.min(
         ...now.shapes.map(({ arrives }) => arrives).filter((each) => each > at),
       )
+      const row = now.shapes.filter(({ arrives }) => arrives === next)
+      if (!now.hit) drawTargets(danger, row, at)
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
         // At the end only what ended it is left.
