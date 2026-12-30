@@ -107,7 +107,8 @@ export const arrange = (note: Note): readonly Sound[] => {
         ...(isLow
           ? [on("bow", top + 12, { volume: 0.5, length: seconds })]
           : []),
-        ...(isFull ? [on("pluck", main, { volume: 0.5 })] : []),
+        // A bow needs a moment to begin, and a finger doesn't.
+        on("pluck", main, { volume: isFull ? 0.5 : 0.3 }),
         ...flute,
       ]
     case "strike": {

@@ -56,6 +56,8 @@ const make = (asked: Asked, rate: number): AudioBuffer => {
 
 /** Many play these together, and never quite at the same time. */
 const SECTIONS: ReadonlySet<Instrument> = new Set(["bow", "shiver", "horn"])
+/** What the player does is heard at once, whoever plays it. */
+const OWN: ReadonlySet<Note["voice"]> = new Set(["jump", "slide", "strike"])
 /** By how much a note differs from the same one before: people play it. */
 const APART = { cents: 5, loudness: 0.12, seconds: 0.012 }
 
@@ -122,9 +124,9 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
     }),
   )
 
-  const playSound = (sound: Sound, force: number, from: number) => {
+  const playSound = (sound: Sound, { force, voice }: Note, from: number) => {
     const { volume, length, fall = 0, late = 0 } = sound
-    const isSection = SECTIONS.has(sound.instrument)
+    const isSection = SECTIONS.has(sound.instrument) && !OWN.has(voice)
     const time = from + late + (isSection ? APART.seconds * Math.random() : 0)
     const source = context.createBufferSource()
     source.buffer = make(sound, rate)
@@ -160,7 +162,7 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
   let prepared = 0
   return {
     play(note, time) {
-      for (const sound of arrange(note)) playSound(sound, note.force, time)
+      for (const sound of arrange(note)) playSound(sound, note, time)
     },
     prepare() {
       while (prepared < SCORE.length) {
