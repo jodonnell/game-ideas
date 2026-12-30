@@ -1,7 +1,8 @@
+import { randomBelow } from "@/src/sim/random"
 import { placeAt, SECTOR, TURN } from "./circle"
 import { mirrorsAt } from "./mirrors"
 import type { Shape } from "./shapes"
-import { stageAt } from "./stages"
+import { STAGE_BEATS, stageAt, stageStart } from "./stages"
 
 /** Each pattern fills a bar, and leaves its last beat free. */
 export const BAR_BEATS = 4
@@ -197,4 +198,34 @@ export const shapesOf = (
       lasts: beats * beatSteps,
     })),
   )
+}
+
+const BARS = STAGE_BEATS / BAR_BEATS
+
+/**
+ * All that comes in one stage, drawn at random. Its first bar is left empty, to get
+ * used to the mirrors, and no pattern comes twice in a row.
+ */
+export const drawStage = (
+  stage: number,
+  drawn: number,
+): Readonly<{ shapes: readonly Shape[]; random: number }> => {
+  let random = drawn
+  const draw = <T>(from: readonly T[]): T => {
+    const next = randomBelow(random, from.length)
+    random = next.random
+    return from[next.value]
+  }
+  const shapes: Shape[] = []
+  let last: Pattern | null = null
+  for (let bar = 1; bar < BARS; bar += 1) {
+    const pattern = draw(patternsIn(stage).filter((each) => each !== last))
+    const starts =
+      stageStart(stage) + bar * BAR_BEATS * stageAt(stage).beatSteps
+    const turned = draw(turnsIn(stage))
+    const isFlipped = draw([false, true])
+    shapes.push(...shapesOf(pattern, { stage, starts, turned, isFlipped }))
+    last = pattern
+  }
+  return { shapes, random }
 }

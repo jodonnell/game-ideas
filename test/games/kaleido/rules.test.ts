@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest"
-import { begin, step, type State } from "@/src/games/kaleido/sim/rules"
 import { TURN } from "@/src/games/kaleido/sim/circle"
+import {
+  AGAIN_AFTER,
+  begin,
+  step,
+  type State,
+} from "@/src/games/kaleido/sim/rules"
+import { isPast } from "@/src/games/kaleido/sim/shapes"
+import { stageStart } from "@/src/games/kaleido/sim/stages"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { dangerIn, placesWithAWay } from "./wayThrough"
 
 const right: GameInput = { ...NO_INPUT, move: { x: 1, y: 0 } }
 const left: GameInput = { ...NO_INPUT, move: { x: -1, y: 0 } }
+
+const again: GameInput = {
+  ...NO_INPUT,
+  primary: { isDown: true, isPressed: true, isReleased: false },
+}
 
 const after = (state: State, input: GameInput, steps: number) => {
   let now = state
@@ -36,5 +50,80 @@ describe("the player", () => {
     const start = begin(1)
     const little = { ...NO_INPUT, move: { x: 0.4, y: 0.5 } }
     expect(step(start, little).place).toBe(step(start, right).place)
+  })
+})
+
+/** The step in which a player who never moves is hit. */
+const untilHit = (start: State) => {
+  let now = start
+  while (now.hit === null) now = step(now, NO_INPUT)
+  return now
+}
+
+describe("a run", () => {
+  it("counts the steps that the player lasts", () => {
+    const start = begin(1)
+    expect(start.lasted).toBe(0)
+    expect(after(start, NO_INPUT, 30).lasted).toBe(30)
+  })
+
+  it("ends as a shape hits, and says which one and which self", () => {
+    const { hit, shapes, lasted } = untilHit(begin(1))
+    expect(shapes[hit?.shape ?? -1]).toBeDefined()
+    expect(hit?.self).toBe(0)
+    const later = after(untilHit(begin(1)), right, 60)
+    expect(later).toMatchObject({ hit, lasted, place: begin(1).place })
+  })
+
+  it("begins again with the main button", () => {
+    const over = after(untilHit(begin(1)), NO_INPUT, AGAIN_AFTER)
+    const next = step(over, again)
+    expect(next.hit).toBeNull()
+    expect(next.lasted).toBe(0)
+    expect(next.place).toBe(over.place)
+    expect(next.shapes).not.toEqual(over.shapes)
+  })
+
+  it("begins again in under half a second, even if the button came too early", () => {
+    const early = step(untilHit(begin(1)), again)
+    expect(early.hit).not.toBeNull()
+    const next = after(early, NO_INPUT, AGAIN_AFTER)
+    expect(next.hit).toBeNull()
+    expect(AGAIN_AFTER).toBeLessThan(STEPS_PER_SECOND / 2)
+  })
+
+  it("is not begun again by the main button while it goes on", () => {
+    expect(after(begin(1), again, 30).lasted).toBe(30)
+  })
+
+  it("is the same with the same seed, and another with another", () => {
+    expect(begin(1)).toEqual(begin(1))
+    expect(begin(1).shapes).not.toEqual(begin(2).shapes)
+  })
+
+  it("has a way through for all selves, for a minute and more", () => {
+    for (const seed of [1, 2, 3]) {
+      let now: State = { ...begin(seed), hit: null }
+      for (let stage = 0; stage < 8; stage += 1) {
+        const [from, to] = [stageStart(stage), stageStart(stage + 1)]
+        const danger = dangerIn(now.shapes, stage, { from, to })
+        expect(placesWithAWay(danger)).toHaveLength(TURN)
+        while (now.lasted < to) now = { ...step(now, NO_INPUT), hit: null }
+      }
+    }
+  })
+})
+
+describe("a crack", () => {
+  const { shapes } = begin(1)
+
+  it("gives a moment without danger to find the new self", () => {
+    for (const shape of shapes) {
+      const stage = shape.arrives < stageStart(1) ? 0 : 1
+      expect(shape.arrives).toBeGreaterThan(
+        stageStart(stage) + 1.5 * STEPS_PER_SECOND,
+      )
+      expect(isPast(shape, stageStart(stage + 1))).toBe(true)
+    }
   })
 })
