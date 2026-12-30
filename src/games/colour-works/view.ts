@@ -6,6 +6,7 @@ import { createGround } from "./look/ground"
 import { createInlets } from "./look/inlets"
 import { createMachines } from "./look/machines"
 import { createPicture } from "./look/picture"
+import { createSounds } from "./look/sounds"
 import { clicked } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
@@ -50,6 +51,7 @@ export const createView = (field: Container): View<State> => {
   const picture = createPicture()
   const inlets = createInlets()
   const cursor = createCursor()
+  const playSounds = createSounds()
   field.addChild(
     ground.ground,
     belts.belts,
@@ -72,8 +74,9 @@ export const createView = (field: Container): View<State> => {
       inlets.draw(now.factory)
       cursor.draw(now, time)
     },
-    onStep() {
+    onStep(before, now) {
       steps += 1
+      playSounds(before, now)
     },
   }
 }
