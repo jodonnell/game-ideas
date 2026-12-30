@@ -14,7 +14,7 @@ const DARK = 0x33343a
 const SPACE = 7
 
 /** How long a player is left to see for themselves what is missing. */
-const THINK_SECONDS = 5
+const THINK_SECONDS = 2
 /** How long a bubble stays when no more of the wrong colour comes. */
 const STAY_SECONDS = 4
 /** Colours that are off by less are hard to tell apart by eye. */
