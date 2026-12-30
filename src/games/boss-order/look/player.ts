@@ -5,6 +5,7 @@ import {
   hasJumped,
   hasLanded,
   isKnocked,
+  SAFE_STEPS,
   type Player,
 } from "../sim/player"
 import { COLORS } from "./colors"
@@ -140,7 +141,8 @@ export const createPlayerLook = () => {
       if (now.health === 0) drawCap(x, y, fallen + alpha)
       const isSafe = now.safe > 0 && now.health > 0 && !isHurt
       view.alpha = isSafe && time % 10 < 5 ? 0.65 : 1
-      const own = (color: string) => (isHurt ? COLORS.white : color)
+      const isStruck = now.safe > SAFE_STEPS - 3
+      const own = (color: string) => (isStruck ? COLORS.white : color)
 
       tail.clear()
       const points = links.map((link, i) => ({

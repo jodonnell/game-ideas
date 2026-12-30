@@ -57,7 +57,7 @@ const CLOSER = 0.45
 const BACK_STEPS = 14
 
 /** How dark the room is once the boss is about to break. */
-const DUSK = 0.3
+const DUSK = 0.22
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -83,6 +83,13 @@ export const createView = (field: Container): View<State> => {
     .rect(0, 0, FIELD.width, FIELD.height)
     .fill(COLORS.white)
   show(flash, 0)
+  /** Where the player was just hit. */
+  const blow = new Graphics()
+    .star(0, 0, 9, 92, 46)
+    .fill(COLORS.danger)
+    .star(0, 0, 9, 64, 32)
+    .fill(COLORS.dangerLight)
+  blow.scale.set(0)
   /** Where a shot just hit. */
   const splash = new Graphics()
     .star(0, 0, 6, 26, 10)
@@ -102,6 +109,7 @@ export const createView = (field: Container): View<State> => {
     sparks.view,
     boss.view,
     splash,
+    blow,
     signs.view,
     player.view,
   )
@@ -237,6 +245,9 @@ export const createView = (field: Container): View<State> => {
         })
       }
       sounds.play("hurt")
+      blow.position.set(x, y - PLAYER_MIDDLE)
+      blow.rotation = steps
+      blow.scale.set(1)
       sounds.play("laugh")
       boss.gloat()
       shakeBy(0.75)
@@ -538,6 +549,7 @@ export const createView = (field: Container): View<State> => {
       hud.onStep(now)
       if (before.stopped > 0) return
       splash.scale.set(Math.max(0, splash.scale.x - 0.2))
+      blow.scale.set(Math.max(0, blow.scale.x - 0.12))
       showShots(before, now)
       showPlayer(before, now)
       showDodge(before, now)
