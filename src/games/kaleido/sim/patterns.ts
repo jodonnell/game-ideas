@@ -60,15 +60,6 @@ const GENTLE_BARS = 3
 
 const FOR_TWO: readonly Pattern[] = [
   {
-    // Onto the mirror, off it, and onto it again
-    name: "fold",
-    rows: [
-      { beat: 0, blocked: arc(1, 5) },
-      { beat: 1, blocked: [0, 6] },
-      { beat: 2, blocked: arc(7, 11) },
-    ],
-  },
-  {
     name: "wings",
     rows: [
       { beat: 0, blocked: allBut([1, 2, 10, 11]) },
@@ -84,21 +75,21 @@ const FOR_TWO: readonly Pattern[] = [
     ],
   },
   {
-    // Two at once, for who stands still in between, and then a long one
-    name: "skip",
-    rows: [
-      { beat: 0, blocked: [0, 6] },
-      { beat: 0.5, blocked: [3, 9] },
-      { beat: 2, blocked: arc(1, 5) },
-    ],
-  },
-  {
     // Apart, close together, and apart again
     name: "clap",
     rows: [
       { beat: 0, blocked: allBut([2, 3, 4, 8, 9, 10]) },
       { beat: 1, blocked: allBut([0, 1, 5, 6, 7, 11]) },
       { beat: 2, blocked: allBut([2, 3, 4, 8, 9, 10]) },
+    ],
+  },
+  {
+    // Two at once, for who stands still in between, and then a long one
+    name: "skip",
+    rows: [
+      { beat: 0, blocked: [0, 6] },
+      { beat: 0.5, blocked: [3, 9] },
+      { beat: 2, blocked: arc(1, 5) },
     ],
   },
 ]
