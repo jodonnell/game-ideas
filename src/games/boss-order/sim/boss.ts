@@ -10,7 +10,9 @@ const ANGRY_REST_STEPS = 34
 const SIGN_STEPS = 46
 /** The second sign of the same attack is shorter: one knows what comes. */
 const SIGN_AGAIN_STEPS = 32
-const ROLL_SPEED = 640 / STEPS_PER_SECOND
+const ROLL_SPEED = 740 / STEPS_PER_SECOND
+/** Added to its speed in each step of a roll: it is heavy. */
+const ROLL_GAIN = ROLL_SPEED / 32
 
 const LEAP_STEPS = 52
 const LEAP_HEIGHT = 380
@@ -37,6 +39,8 @@ export type Boss = Readonly<{
   /** How long it still rests, gives its sign, or goes on with its attack. */
   stepsLeft: number
   facing: 1 | -1
+  /** How fast it rolls. */
+  speed: number
   /** Where its leap comes down. */
   target: number
   /** Whether stones fall in the odd columns, or in the even ones. */
@@ -54,6 +58,7 @@ export const newBoss = (x: number, seed: number): Boss => ({
   toCome: [],
   stepsLeft: REST_STEPS,
   facing: -1,
+  speed: 0,
   target: x,
   marksOdd: false,
   random: seedRandom(seed),
@@ -68,11 +73,6 @@ export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 /** How long its sign is to be seen. */
 export const signSteps = ({ isAgain }: Pick<Boss, "isAgain">) =>
   isAgain ? SIGN_AGAIN_STEPS : SIGN_STEPS
-
-const goTo = (boss: Boss, x: number): Boss => ({
-  ...boss,
-  x: betweenWalls(x, BOSS.reach),
-})
 
 /** The other way than the first time, or into the columns that were free. */
 const beginAgain = (boss: Boss): Boss => ({
@@ -131,7 +131,12 @@ const beginSign = (boss: Boss, playerX: number): Boss => {
 }
 
 const roll = (boss: Boss): Boss => {
-  const rolled = goTo(boss, boss.x + boss.facing * ROLL_SPEED)
+  const speed = Math.min(ROLL_SPEED, boss.speed + ROLL_GAIN)
+  const rolled = {
+    ...boss,
+    speed,
+    x: betweenWalls(boss.x + boss.facing * speed, BOSS.reach),
+  }
   return rolled.x === boss.x ? endAttack(boss) : rolled
 }
 
@@ -160,6 +165,7 @@ const attack = (boss: Boss): Boss => {
 const beginAttack = (boss: Boss): Boss => ({
   ...boss,
   act: "attack",
+  speed: 0,
   stepsLeft: boss.attack === "leap" ? LEAP_STEPS : STONES_STEPS,
 })
 

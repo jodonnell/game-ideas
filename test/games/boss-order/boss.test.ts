@@ -69,6 +69,18 @@ describe("rolling", () => {
     expect(step(now, NO_INPUT).boss.x).toBeLessThan(start.boss.x)
   })
 
+  it("begins slowly, so that one has time to see it", () => {
+    let boss = about("roll").boss
+    while (boss.act === "sign") boss = stepBoss(boss, 0)
+    const way = [boss.x]
+    while (boss.act === "attack") {
+      boss = stepBoss(boss, 0)
+      way.push(boss.x)
+    }
+    const middle = Math.floor(way.length / 2)
+    expect(way[0] - way[1]).toBeLessThan(way[middle] - way[middle + 1])
+  })
+
   it("goes on to the wall", () => {
     let boss = about("roll").boss
     while (boss.act !== "rest") boss = stepBoss(boss, FIELD.width / 4)
