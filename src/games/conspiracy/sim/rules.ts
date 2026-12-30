@@ -350,6 +350,12 @@ const playHit = ({ kind, until }: Cue, now: number): Note => ({
   isWritten: false,
 })
 
+/** All that could go wrong, for whoever has to be ready for it. */
+export const ACCIDENTS: readonly Note[] = CUES.flatMap((cue) => [
+  playHit(cue, cue.closes + 1),
+  ...playFarce(cue.closes + 1),
+]).sort((a, b) => a.at - b.at)
+
 /** Taken by the hat, carried back on tiptoe, and set down. */
 const playFetch = (now: number): Note[] => {
   const [low, middle, high] = harmonyAt(beatAt(now))

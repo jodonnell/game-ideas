@@ -1,4 +1,4 @@
-import { SCORE, type Note } from "../sim/rules"
+import { ACCIDENTS, SCORE, type Note } from "../sim/rules"
 import {
   arrange,
   isOwn,
@@ -31,6 +31,9 @@ const SEATS: Readonly<Record<Instrument, number>> = {
   tine: 0,
   flutter: 0,
 }
+
+/** All that may be heard, as early as it may be */
+const EXPECTED = [...SCORE, ...ACCIDENTS].sort((a, b) => a.at - b.at)
 
 /** Every sound that was made so far, as making one takes some milliseconds. */
 const made = new Map<string, AudioBuffer>()
@@ -91,7 +94,7 @@ const createCeiling = () => {
 export type Orchestra = Readonly<{
   /** Plays a note at a time of the context's clock. */
   play: (note: Note, time: number) => void
-  /** Makes the next sound that the score needs, until there are none left. */
+  /** Makes the next sound that may be needed, until there are none left. */
   prepare: () => void
   stop: () => void
 }>
@@ -191,8 +194,8 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
       for (const sound of arrange(note)) playSound(sound, note, time)
     },
     prepare() {
-      while (prepared < SCORE.length) {
-        const missing = arrange(SCORE[prepared]).find(
+      while (prepared < EXPECTED.length) {
+        const missing = arrange(EXPECTED[prepared]).find(
           (sound) => !made.has(keyOf(sound, rate)),
         )
         if (missing) {
