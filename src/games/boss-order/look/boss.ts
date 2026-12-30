@@ -1,4 +1,5 @@
-import { Container, Graphics } from "pixi.js"
+import { Color, Container, FillGradient, Graphics } from "pixi.js"
+import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import {
   BOSS,
@@ -25,6 +26,8 @@ const TURN = Math.PI * 2
 /** How long it bursts at the seams, once beaten, before it breaks. */
 export const BREAK_STEPS = 62
 const GLOAT_STEPS = 90
+const RAYS = 9
+const RAY = { length: 1300, width: 130 } as const
 const TEETH = 4
 /** As far out as nothing ever breaks off. */
 const SHADED = BOSS.reach - 21
@@ -188,6 +191,24 @@ const drawMouth = (face: Graphics, open: number, inside: string) => {
   }
 }
 
+/** A ray of light, fainter and fainter further out. */
+const drawRay = () =>
+  new Graphics()
+    .poly([
+      { x: 0, y: 0 },
+      { x: RAY.length, y: -RAY.width },
+      { x: RAY.length, y: RAY.width },
+    ])
+    .fill(
+      new FillGradient({
+        end: { x: 1, y: 0 },
+        colorStops: [
+          { offset: 0, color: COLORS.eye },
+          { offset: 1, color: new Color(COLORS.dangerLight).setAlpha(0) },
+        ],
+      }),
+    )
+
 /** The boss: a face on a wheel, that turns with it. */
 export const createBossLook = () => {
   const view = new Container()
@@ -202,7 +223,8 @@ export const createBossLook = () => {
     .arc(0, 0, SHADED, 0.2, Math.PI - 0.2)
     .quadraticCurveTo(0, SHADED * 0.95, Math.cos(0.2) * SHADED, 14)
     .fill({ color: COLORS.outline, alpha: 0.28 })
-  const rays = new Graphics()
+  const rays = new Container()
+  rays.addChild(...Array.from({ length: RAYS }, drawRay))
   cracks.scale.set(0.9)
   wheel.addChild(stone.view, cracks)
   stone.flash.alpha = 0
@@ -327,6 +349,10 @@ export const createBossLook = () => {
       )
       const squashed = squash.at(alpha)
       shape.scale.set(1 + squashed * 0.8, 1 - squashed)
+      // Squashed against a wall, it still shows all of itself.
+      const wide = BOSS.reach * (1 + squashed * 0.8)
+      shape.position.x =
+        Math.max(wide, Math.min(FIELD.width - wide, view.x)) - view.x
       shape.position.y = -BOSS.reach * (1 - squashed)
       const turned = turn.at(alpha)
       wheel.rotation = turned
@@ -345,26 +371,14 @@ export const createBossLook = () => {
         drawCracks(cracks, Math.floor(hurt * 6), COLORS.stoneDark)
       }
 
-      rays.clear()
       rays.position.y = -BOSS.reach
       // Light breaks out of it, in more and more places.
-      const count = breaking > 0 ? Math.ceil(breaking * 9) : 0
-      for (let i = 0; i < count; i += 1) {
-        const angle = i * 2.4 + time * 0.012
-        const wide = 0.03 + 0.07 * breaking
-        const at = (side: number, out: number) => ({
-          x: Math.cos(angle + side * wide) * out,
-          y: Math.sin(angle + side * wide) * out,
-        })
-        // Fainter and fainter further out.
-        for (let part = 1; part <= 24; part += 1) {
-          const far = part * (15 + 48 * breaking)
-          rays.poly([{ x: 0, y: 0 }, at(-1, far), at(1, far)]).fill({
-            color: COLORS.dangerLight,
-            alpha: 0.018 + 0.032 * breaking,
-          })
-        }
-      }
+      rays.children.forEach((ray, i) => {
+        ray.visible = i < breaking * RAYS
+        ray.rotation = i * 2.4 + time * 0.012
+        ray.scale.set(0.3 + 0.9 * breaking, 0.3 + 0.9 * breaking)
+        ray.alpha = 0.5 + 0.5 * breaking
+      })
       if (breaking > 0) stone.flash.alpha = breaking ** 3 * 0.9
 
       const open = gape.at(alpha)

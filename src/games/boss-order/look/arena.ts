@@ -22,7 +22,7 @@ const WINDOW = { x: FIELD.width * 0.76, y: 215, reach: 92 } as const
 const NIGHT = { wall: "#1b2440", brick: "#161d35", gear: "#273358" } as const
 const RAGE = { wall: "#37132a", brick: "#2b0e21", gear: "#64203a" } as const
 const DAWN = { wall: "#4a3947", brick: "#40303f", gear: "#6e5157" } as const
-const FLAMES = ["#481630", "#5f1b36"] as const
+const GLOW = "#b02a45"
 const FLOOR_TINT = {
   night: "#ffffff",
   rage: "#e58d9f",
@@ -171,26 +171,17 @@ const drawFloor = () => {
   return floor
 }
 
-/** The mill burns behind the boss once it is angry. It is dim: no danger. */
-const drawFlames = (flames: Graphics, heat: number, time: number) => {
-  flames.clear()
-  FLAMES.forEach((color, row) => {
-    const width = 130 - row * 30
-    const count = Math.ceil(WIDE / width) + 1
-    flames.moveTo(-MARGIN, FLOOR)
-    for (let i = 0; i < count; i += 1) {
-      const x = -MARGIN + i * width
-      const flicker =
-        Math.sin(time * 0.07 + i * 2.3) + Math.sin(time * 0.11 + i * 4.1)
-      const height = (112 - row * 50 + flicker * 20) * heat
-      const tip = x + width / 2 + Math.sin(time * 0.05 + i * 1.7) * 26
-      flames
-        .quadraticCurveTo(x + width * 0.35, FLOOR - 20, tip, FLOOR - height)
-        .quadraticCurveTo(x + width * 0.75, FLOOR - 40, x + width, FLOOR)
-    }
-    flames.fill(color)
-  })
-}
+/** The light of a fire below the floor, that comes through once it is angry. */
+const drawGlow = () =>
+  new Graphics().rect(-MARGIN, FLOOR - 420, WIDE, 420).fill(
+    new FillGradient({
+      end: { x: 0, y: 1 },
+      colorStops: [
+        { offset: 0, color: new Color(GLOW).setAlpha(0) },
+        { offset: 1, color: new Color(GLOW).setAlpha(0.6) },
+      ],
+    }),
+  )
 
 /** Flour that sinks through the air, and embers that rise in it. */
 const createMotes = () => {
@@ -229,7 +220,7 @@ export const createArena = () => {
   large.position.set(FIELD.width * 0.27, 330)
   const small = drawGear(112, 10)
   small.position.set(large.x + 330, 230)
-  const flames = new Graphics()
+  const glow = drawGlow()
   const night = drawBeam(COLORS.moon, 0.17)
   const rage = drawSun("#7c1a35", "#f3b9ab", { x: 0, y: 0 }, 58)
   const dawn = new Container()
@@ -253,7 +244,7 @@ export const createArena = () => {
     rage,
     large,
     small,
-    flames,
+    glow,
     night,
     dawn,
     motes.view,
@@ -339,8 +330,7 @@ export const createArena = () => {
       small.rotation = -turned * 0.0027
       paint()
       const burning = heat * Math.max(0, 1 - 2 * light)
-      flames.visible = burning > 0.02
-      if (flames.visible) drawFlames(flames, burning, time)
+      show(glow, burning * (0.85 + 0.15 * Math.sin(time * 0.13)))
       motes.draw(time, burning, sunk)
       for (const { shape, sunk } of platforms) shape.y = sunk.at(alpha)
     },

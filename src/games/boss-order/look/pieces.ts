@@ -201,6 +201,13 @@ export const createPieces = () => {
           .fill(COLORS.stoneLight)
           .stroke({ color: COLORS.outline, width: 4, join: "round" })
       }
+      if (shut === 1) {
+        // Closed for good, with a line where the lids meet.
+        pupil
+          .moveTo(-19, 6)
+          .quadraticCurveTo(0, 18, 19, 6)
+          .stroke({ color: COLORS.outline, width: 5, cap: "round" })
+      }
     },
   }
 }

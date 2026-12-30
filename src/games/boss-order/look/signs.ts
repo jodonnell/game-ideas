@@ -50,62 +50,52 @@ const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
 
 /** The bounds that it will make, until it has made them. */
 const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
-  const { x, facing } = boss
   const marks = boundMarks(boss)
   const length = marks[1] - marks[0]
-  const top = FLOOR - BOSS.reach - BOUND_HEIGHT
-  const isPast = (place: number) => (x - place) * facing > -1
-  for (const mark of marks) {
-    if (boss.act === "attack" && isPast(mark)) continue
-    signs
-      .moveTo(mark - length, FLOOR - BOSS.reach)
-      .quadraticCurveTo(
-        mark - length / 2,
-        top - BOUND_HEIGHT,
-        mark,
-        FLOOR - BOSS.reach,
-      )
-      .stroke({ ...danger(0.55 * shown), width: 5, cap: "round" })
-    drawMark(signs, mark, shown)
+  const isPast = (place: number) => (boss.x - place) * boss.facing > -1
+  const left = boss.act === "attack" ? marks.filter((x) => !isPast(x)) : marks
+  if (left.length === 0) return
+  // One band as wide as the boss: what is under it is free.
+  signs.moveTo(left[0] - length, FLOOR - BOSS.reach)
+  for (const mark of left) {
+    for (let i = 1; i <= 16; i += 1) {
+      const progress = i / 16
+      const up = BOUND_HEIGHT * 4 * progress * (1 - progress)
+      signs.lineTo(mark - length * (1 - progress), FLOOR - BOSS.reach - up)
+    }
   }
-  // The side platforms are in its way, too.
-  for (const platform of PLATFORMS) {
-    const end = platform.x + (facing > 0 ? platform.width : 0)
-    if (platform.y < top - BOSS.reach || isPast(end)) continue
-    signs.rect(platform.x, platform.y, platform.width, 6).fill(danger(shown))
+  signs.stroke({
+    ...danger(0.2 * shown),
+    width: 2 * BOSS.reach,
+    cap: "round",
+    join: "round",
+  })
+  for (const mark of left) {
+    signs.rect(mark - BOSS.reach, FLOOR, 2 * BOSS.reach, 10).fill(danger(shown))
   }
 }
 
-const drawMark = (signs: Graphics, x: number, shown: number) =>
-  signs
-    .rect(x - BOSS.reach, FLOOR, 2 * BOSS.reach, 10)
-    .fill(danger(shown))
-    .rect(
-      x - BOSS.reach,
-      FLOOR - 2 * BOSS.reach,
-      2 * BOSS.reach,
-      2 * BOSS.reach,
-    )
-    .fill(danger(0.22 * shown))
-
-/** Where it will come down. */
+/** Where it will come down. It is faint while that still follows the player. */
 const drawTarget = (
   signs: Graphics,
   x: number,
   time: number,
   shown: number,
+  isFixed: boolean,
 ) => {
   const reach = BOSS.reach
+  const top = isFixed ? reach : reach * 0.72
   signs
     .poly([
       { x: x - reach, y: FLOOR },
       { x: x + reach, y: FLOOR },
-      { x: x + reach * 0.72, y: 0 },
-      { x: x - reach * 0.72, y: 0 },
+      { x: x + top, y: 0 },
+      { x: x - top, y: 0 },
     ])
-    .fill(danger(0.22 * shown))
+    .fill(danger((isFixed ? 0.42 : 0.15) * shown))
     .rect(x - reach, FLOOR, 2 * reach, 10)
-    .fill(danger(shown))
+    .fill(danger((isFixed ? 1 : 0.6) * shown))
+  if (isFixed) return
   const down = (time * 1.6) % 26
   for (const step of [0, 1]) {
     const y = FLOOR - 190 + step * 26 + down
@@ -226,39 +216,44 @@ const drawWave = (
 
 /** All that hurts or is about to, but for the boss itself. */
 export const createSigns = () => {
+  /** What is about to come. It is seen behind the boss. */
+  const warnings = new Graphics()
   const view = new Graphics()
   return {
+    warnings,
     view,
     draw(before: State, now: State, alpha: number, time: number) {
       const { boss } = now
       view.clear()
+      warnings.clear()
       if (boss.health > 0 && now.player.health > 0) {
         const isSign = boss.act === "sign"
         const progress = 1 - boss.stepsLeft / signSteps(boss)
         const shown = smooth(progress * 5)
         if (isBounding(boss)) {
-          drawBounds(view, boss, isSign ? shown : 1)
+          drawBounds(warnings, boss, isSign ? shown : 1)
         } else if (isSign && boss.attack === "roll") {
-          drawLane(view, boss, time, shown)
+          drawLane(warnings, boss, time, shown)
         }
         if (isSign && boss.attack === "stones") {
-          drawColumns(view, boss, time, progress)
+          drawColumns(warnings, boss, time, progress)
         }
         if (boss.attack === "leap" && boss.act !== "rest") {
           const from =
             before.boss.act === "sign" ? before.boss.target : boss.target
           drawTarget(
-            view,
+            warnings,
             between(from, boss.target, alpha),
             time,
             isSign ? shown : 1,
+            !isSign,
           )
         }
       }
       if (boss.act === "enter" && boss.stepsLeft > LANDED_STEPS) {
         // Its shadow, which grows until it is there.
         const reach = BOSS.reach * (1 - (boss.stepsLeft - LANDED_STEPS) / 60)
-        view
+        warnings
           .ellipse(boss.x, FLOOR + 5, reach * 1.2, 7)
           .fill({ color: COLORS.outline, alpha: 0.7 })
       }
@@ -267,10 +262,10 @@ export const createSigns = () => {
         const last = before.stones.find((each) => each.x === x && each.y < y)
         const from = isStill ? y : (last?.y ?? y)
         const at = between(from, y, alpha)
-        view
+        warnings
           .rect(x - STONE.reach, FLOOR, 2 * STONE.reach, 10)
           .fill(COLORS.danger)
-        markPlatforms(view, x, y, 1)
+        markPlatforms(warnings, x, y, 1)
         const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }

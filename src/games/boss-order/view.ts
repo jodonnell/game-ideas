@@ -72,6 +72,7 @@ export const createView = (field: Container): View<State> => {
   world.addChild(
     arena.view,
     dark,
+    signs.warnings,
     pieces.view,
     boss.view,
     signs.view,
