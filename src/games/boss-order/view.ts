@@ -7,6 +7,7 @@ import { BREAK_STEPS, createBossLook } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
 import { createMusic } from "./look/music"
+import { show } from "./look/show"
 import { createPieces } from "./look/pieces"
 import { createPlayerLook } from "./look/player"
 import { createSigns } from "./look/signs"
@@ -58,7 +59,7 @@ export const createView = (field: Container): View<State> => {
   const flash = new Graphics()
     .rect(0, 0, FIELD.width, FIELD.height)
     .fill(COLORS.white)
-  flash.alpha = 0
+  show(flash, 0)
   /** All goes dark behind the boss as it breaks. */
   const dark = new Graphics()
     .rect(-60, -60, FIELD.width + 120, FIELD.height + 120)
@@ -223,7 +224,7 @@ export const createView = (field: Container): View<State> => {
     const { x, y, facing } = next
     if (last.health > 0 && next.health === 0) {
       sounds.play("slam")
-      flash.alpha = 0.6
+      show(flash, 0.6)
       shakeBy(1)
       return
     }
@@ -238,7 +239,7 @@ export const createView = (field: Container): View<State> => {
       if (stepsOver === BREAK_STEPS) {
         sounds.play("broken")
         sounds.play("won")
-        flash.alpha = 0.75
+        show(flash, 0.75)
         shakeBy(1)
         pieces.breakUp(next)
         chips(x, y, 90, 24)
@@ -396,7 +397,7 @@ export const createView = (field: Container): View<State> => {
       const isStill = before.stopped > 0
       steps += 1
       shake = Math.max(0, shake - 0.035)
-      flash.alpha *= 0.86
+      show(flash, flash.alpha * 0.86)
       sounds.step()
       music.step(now)
       showShots(before, now)
@@ -427,7 +428,7 @@ export const createView = (field: Container): View<State> => {
           ? Math.min(1, (now.stepsOver + part) / BREAK_STEPS)
           : 0
       arena.draw(part, at)
-      dark.alpha = breaking < 1 ? 0.8 * Math.min(1, breaking * 3) : 0
+      show(dark, breaking < 1 ? 0.8 * Math.min(1, breaking * 3) : 0)
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)

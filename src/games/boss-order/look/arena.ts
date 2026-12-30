@@ -1,20 +1,45 @@
-import { Container, Graphics, Sprite, Texture } from "pixi.js"
+import {
+  Color,
+  Container,
+  FillGradient,
+  Graphics,
+  Sprite,
+  Texture,
+} from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { FLOOR, PLATFORMS } from "../sim/arena"
 import { COLORS } from "./colors"
 import { between, createSpring } from "./motion"
+import { show } from "./show"
 
 /** It is drawn wider than the field, so that no edge shows as it shakes. */
 const MARGIN = 60
 const WIDE = FIELD.width + 2 * MARGIN
 const WINDOW = { x: FIELD.width * 0.76, y: 215, reach: 92 } as const
 
+/** The colors of the room: by night, once the boss is angry, and at dawn. */
+const NIGHT = { wall: "#1b2440", brick: "#161d35", gear: "#273358" } as const
+const RAGE = { wall: "#37132a", brick: "#2b0e21", gear: "#64203a" } as const
+const DAWN = { wall: "#4a3947", brick: "#40303f", gear: "#6e5157" } as const
+const FLAMES = ["#4f1730", "#7a2139"] as const
+const FLOOR_TINT = {
+  night: "#ffffff",
+  rage: "#e58d9f",
+  dawn: "#ffdcb4",
+} as const
+
+const mix = (from: string, to: string, part: number) => {
+  const a = new Color(from).toArray()
+  const b = new Color(to).toArray()
+  return new Color(a.map((each, i) => between(each, b[i], part))).toNumber()
+}
+
 const drawGear = (reach: number, teeth: number) => {
   // A ring with spokes: the wall is seen in between.
   const gear = new Graphics()
     .circle(0, 0, reach)
-    .fill(COLORS.wallLight)
+    .fill(COLORS.white)
     .circle(0, 0, reach * 0.74)
     .cut()
   for (let i = 0; i < teeth; i += 1) {
@@ -31,7 +56,7 @@ const drawGear = (reach: number, teeth: number) => {
         corner(reach + 24, width * 0.7),
         corner(reach - 6, width),
       ])
-      .fill(COLORS.wallLight)
+      .fill(COLORS.white)
   }
   for (let i = 0; i < 3; i += 1) {
     const angle = (i / 3) * Math.PI
@@ -40,9 +65,9 @@ const drawGear = (reach: number, teeth: number) => {
     gear
       .moveTo(-x, -y)
       .lineTo(x, y)
-      .stroke({ color: COLORS.wallLight, width: reach * 0.13 })
+      .stroke({ color: COLORS.white, width: reach * 0.13 })
   }
-  return gear.circle(0, 0, reach * 0.2).fill(COLORS.wallLight)
+  return gear.circle(0, 0, reach * 0.2).fill(COLORS.white)
 }
 
 const drawBricks = () => {
@@ -50,7 +75,7 @@ const drawBricks = () => {
   for (let i = 0; i < 46; i += 1) {
     const row = (i * 7) % 15
     const x = ((i * 397) % 1300) - 20 + (row % 2) * 38
-    bricks.roundRect(x, 30 + row * 40, 70, 32, 4).fill(COLORS.wallDark)
+    bricks.roundRect(x, 30 + row * 40, 70, 32, 4).fill(COLORS.white)
   }
   return bricks
 }
@@ -74,42 +99,36 @@ const drawWindow = () => {
     .stroke({ color: COLORS.wallDark, width: 9 })
 }
 
-/** Brighter towards its middle, so that it has no edges. */
+/** Light from the window to the floor, brighter towards its middle. */
 const drawBeam = (color: string, alpha: number) => {
-  const { x, y, reach } = WINDOW
+  const to = { x: -510, y: FLOOR - WINDOW.y }
+  const half = 130
+  const clear = new Color(color).setAlpha(0)
   const beam = new Graphics()
-  const parts = 12
-  for (let i = 1; i <= parts; i += 1) {
-    const top = (reach * 0.8 * i) / parts
-    const bottom = (230 * i) / parts
-    beam
-      .poly([
-        { x: x - top, y: y - top },
-        { x: x + top, y: y + top },
-        { x: x - 510 + bottom, y: FLOOR },
-        { x: x - 510 - bottom, y: FLOOR },
-      ])
-      .fill({ color, alpha })
-  }
+    .rect(0, -half, Math.hypot(to.x, to.y) + 100, 2 * half)
+    .fill(
+      new FillGradient({
+        end: { x: 0, y: 1 },
+        colorStops: [
+          { offset: 0.05, color: clear },
+          { offset: 0.5, color: new Color(color).setAlpha(alpha) },
+          { offset: 0.95, color: clear },
+        ],
+      }),
+    )
+  beam.position.set(WINDOW.x, WINDOW.y)
+  beam.rotation = Math.atan2(to.y, to.x)
   return beam
 }
 
-/** The same window in the morning, which comes once the boss is broken. */
-const drawMorning = () => {
+/** The same window with another light behind it. */
+const drawSun = (sky: string, sun: string, at: Vector, size: number) => {
   const { x, y, reach } = WINDOW
-  const morning = new Graphics()
-    .rect(-MARGIN, -MARGIN, WIDE, FLOOR + MARGIN)
-    .fill({ color: COLORS.danger, alpha: 0.13 })
-  for (let i = 1; i <= 16; i += 1) {
-    morning
-      .circle(x, y, reach + (17 - i) * 16)
-      .fill({ color: COLORS.dangerLight, alpha: 0.016 })
-  }
-  return morning
+  return new Graphics()
     .circle(x, y, reach)
-    .fill(COLORS.dangerLight)
-    .circle(x, y + 30, 46)
-    .fill(COLORS.eye)
+    .fill(sky)
+    .circle(x + at.x, y + at.y, size)
+    .fill(sun)
     .moveTo(x, y - reach)
     .lineTo(x, y + reach)
     .moveTo(x - reach, y)
@@ -152,20 +171,28 @@ const drawFloor = () => {
   return floor
 }
 
-/** From a fire below, which is lit once the boss is angry. */
-const drawGlow = () => {
-  const glow = new Graphics()
-  const parts = 40
-  for (let i = 0; i < parts; i += 1) {
-    const height = 640 * (1 - i / parts)
-    glow
-      .rect(-MARGIN, FLOOR - height, WIDE, height)
-      .fill({ color: COLORS.danger, alpha: 0.0075 })
-  }
-  return glow
+/** The mill burns behind the boss once it is angry. It is dim: no danger. */
+const drawFlames = (flames: Graphics, heat: number, time: number) => {
+  flames.clear()
+  FLAMES.forEach((color, row) => {
+    const width = 130 - row * 30
+    const count = Math.ceil(WIDE / width) + 1
+    flames.moveTo(-MARGIN, FLOOR)
+    for (let i = 0; i < count; i += 1) {
+      const x = -MARGIN + i * width
+      const flicker =
+        Math.sin(time * 0.07 + i * 2.3) + Math.sin(time * 0.11 + i * 4.1)
+      const height = (170 - row * 80 + flicker * 32) * heat
+      const tip = x + width / 2 + Math.sin(time * 0.05 + i * 1.7) * 26
+      flames
+        .quadraticCurveTo(x + width * 0.35, FLOOR - 20, tip, FLOOR - height)
+        .quadraticCurveTo(x + width * 0.75, FLOOR - 40, x + width, FLOOR)
+    }
+    flames.fill(color)
+  })
 }
 
-/** Flour, that hangs in the air. */
+/** Flour that sinks through the air, and embers that rise in it. */
 const createMotes = () => {
   const view = new Container()
   const motes = Array.from({ length: 46 }, (_, i) => {
@@ -178,13 +205,14 @@ const createMotes = () => {
   })
   return {
     view,
-    draw(time: number) {
+    draw(time: number, heat: number, sunk: number) {
       motes.forEach(({ mote, x, y }, i) => {
         const across = x + Math.sin(time * 0.006 + i) * 40 + time * 0.12
         mote.position.set(
           across % FIELD.width,
-          (y + time * (0.1 + (i % 5) * 0.03)) % FLOOR,
+          (((y + sunk * (0.1 + (i % 5) * 0.03)) % FLOOR) + FLOOR) % FLOOR,
         )
+        mote.tint = heat > 0.5 ? COLORS.dangerLight : COLORS.moon
       })
     },
   }
@@ -195,16 +223,22 @@ export const createArena = () => {
   const view = new Container()
   const wall = new Graphics()
     .rect(-MARGIN, -MARGIN, WIDE, FLOOR + 2 * MARGIN)
-    .fill(COLORS.wall)
+    .fill(COLORS.white)
+  const bricks = drawBricks()
   const large = drawGear(210, 18)
   large.position.set(FIELD.width * 0.27, 330)
   const small = drawGear(112, 10)
   small.position.set(large.x + 330, 230)
-  const glow = drawGlow()
-  glow.alpha = 0
+  const flames = new Graphics()
+  const night = drawBeam(COLORS.moon, 0.17)
+  const rage = drawSun("#7c1a35", "#f3b9ab", { x: 0, y: 0 }, 58)
+  const dawn = new Container()
+  dawn.addChild(
+    drawSun(COLORS.dangerLight, COLORS.eye, { x: 0, y: 30 }, 46),
+    drawBeam(COLORS.dangerLight, 0.55),
+  )
   const motes = createMotes()
-  const morning = new Container()
-  morning.addChild(drawMorning(), drawBeam(COLORS.dangerLight, 0.03))
+  const floor = drawFloor()
   const platforms = PLATFORMS.map((place) => {
     const shape = drawPlatform(place.width, place.y)
     shape.x = place.x
@@ -212,21 +246,37 @@ export const createArena = () => {
   })
   view.addChild(
     wall,
-    drawBricks(),
+    bricks,
     drawWindow(),
+    rage,
     large,
     small,
-    drawBeam(COLORS.moon, 0.01),
-    morning,
+    flames,
+    night,
+    dawn,
     motes.view,
-    glow,
     ...platforms.map(({ shape }) => shape),
-    drawFloor(),
+    floor,
   )
   let turn = 0
   let speed = 0
+  let sunk = 0
+  /** How far it burns, and how far the sun is up, from 0 to 1. */
   let heat = 0
-  let dawn = 0
+  let light = 0
+
+  const colorOf = (night: string, rage: string, dawn: string) =>
+    light > 0 ? mix(rage, dawn, light) : mix(night, rage, heat)
+  const paint = () => {
+    wall.tint = colorOf(NIGHT.wall, RAGE.wall, DAWN.wall)
+    bricks.tint = colorOf(NIGHT.brick, RAGE.brick, DAWN.brick)
+    large.tint = colorOf(NIGHT.gear, RAGE.gear, DAWN.gear)
+    small.tint = large.tint
+    floor.tint = colorOf(FLOOR_TINT.night, FLOOR_TINT.rage, FLOOR_TINT.dawn)
+    show(night, 1 - heat)
+    show(rage, heat)
+    show(dawn, light)
+  }
 
   return {
     view,
@@ -247,24 +297,27 @@ export const createArena = () => {
      * and the morning comes in as the boss breaks.
      */
     onStep(isAngry: boolean, isBeaten: boolean, isBroken: boolean) {
-      speed = isBeaten ? speed * -0.86 : between(speed, isAngry ? 5 : 1, 0.03)
-      if (isBroken) dawn = between(dawn, 1, 0.025)
+      speed = isBeaten ? speed * -0.86 : between(speed, isAngry ? 6 : 1, 0.03)
       turn += speed
+      sunk += isAngry && !isBeaten ? -9 : 1
+      if (isAngry) heat = between(heat, 1, 0.05)
+      if (isBroken) light = between(light, 1, 0.025)
       for (const platform of platforms) {
         const down = platform.sunk.at(1)
         platform.speed = (platform.speed - down * 0.16) * 0.88
         platform.sunk.goTo(down + platform.speed, 1)
       }
-      heat += ((isAngry && !isBeaten ? 1 : 0) - heat) * 0.04
     },
     draw(alpha: number, time: number) {
       const turned = turn - speed * (1 - alpha)
       large.rotation = turned * 0.0015
       small.rotation = -turned * 0.0027
-      motes.draw(time)
-      morning.alpha = dawn
+      paint()
+      const burning = heat * (1 - light)
+      flames.visible = burning > 0.02
+      if (flames.visible) drawFlames(flames, burning, time)
+      motes.draw(time, burning, sunk)
       for (const { shape, sunk } of platforms) shape.y = sunk.at(alpha)
-      glow.alpha = heat * (0.85 + 0.15 * Math.sin(time * 0.13))
     },
   }
 }

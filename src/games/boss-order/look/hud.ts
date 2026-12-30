@@ -4,6 +4,7 @@ import { BOSS } from "../sim/boss"
 import { PLAYER } from "../sim/player"
 import { outcome, type State } from "../sim/rules"
 import { COLORS } from "./colors"
+import { show } from "./show"
 
 const BAR = {
   x: FIELD.width / 2 - 300,
@@ -28,7 +29,7 @@ export const createHud = () => {
   })
   // The page writes the outcome over this.
   const band = new Graphics().rect(0, 198, FIELD.width, 96).fill(COLORS.outline)
-  band.alpha = 0
+  show(band, 0)
   const status = new Container()
   status.addChild(bars, name)
   name.anchor.set(0, 0.5)
@@ -42,9 +43,8 @@ export const createHud = () => {
     view,
     onStep(state: State) {
       const { boss, stepsOver } = state
-      if (outcome(state) !== null)
-        band.alpha = Math.min(0.85, band.alpha + 0.08)
-      if (boss.health === 0) status.alpha = Math.max(0, 1 - stepsOver / 60)
+      if (outcome(state) !== null) show(band, Math.min(0.85, band.alpha + 0.08))
+      if (boss.health === 0) show(status, Math.max(0, 1 - stepsOver / 60))
       lost = Math.max(boss.health, lost - 0.35)
       if (boss.act !== "enter" || boss.stepsLeft < 40) {
         shownHealth = Math.min(1, shownHealth + 0.03)
