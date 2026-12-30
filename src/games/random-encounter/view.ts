@@ -74,6 +74,7 @@ export const createView = (field: Container): View<State> => {
     const isNew = now.fight !== fight
     if (isNew) {
       fight = now.fight
+      room.enter(fight)
       shown.forEach((figure) => figure.destroy())
       shown.clear()
     }
