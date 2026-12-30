@@ -38,6 +38,8 @@ export type Mood = Readonly<{
   hasWon: boolean
   /** The next battle is there, and they aren't ready. */
   isStartled: boolean
+  /** They will jump as soon as they can. */
+  isAboutToJump: boolean
 }>
 
 export const STAND: Pose = {

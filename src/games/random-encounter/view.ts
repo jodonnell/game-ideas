@@ -90,6 +90,7 @@ export const createView = (field: Container): View<State> => {
         lights: now.hands.lights,
         hasWon: now.decided > 0 && each.health > 0,
         isStartled: now.decided >= STARTLED && now.fight < LAST_FIGHT,
+        isAboutToJump: now.hands.wish?.what === "jump",
       }
       figureOf(each).step(each, mood, isStopped)
     }
