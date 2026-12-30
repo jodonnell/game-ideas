@@ -25,7 +25,7 @@ import {
   drawSigns,
 } from "./draw/signs"
 import { drawSpoils } from "./draw/spoils"
-import type { Fighter } from "./sim/fighter"
+import { isSteady, type Fighter } from "./sim/fighter"
 import type { State } from "./sim/rules"
 
 /** Where somebody is in between two steps. */
@@ -94,7 +94,11 @@ export const createView = (field: Container): View<State> => {
       figureOf(each).step(each, mood, isStopped)
     }
     now.landed.forEach(({ on, isBlocked }) => {
-      if (!isBlocked) shown.get(on)?.flash()
+      // White would hide that they are blue, and look as if it had stopped them.
+      const isShrugged = now.enemies.some(
+        (each) => each.id === on && isSteady(each),
+      )
+      if (!isBlocked && !isShrugged) shown.get(on)?.flash()
     })
     if (!isStopped) effects.step()
     backdrop.step()
