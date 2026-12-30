@@ -20,10 +20,9 @@ export const fallingAside = (
     return beaten
   }
   const side = Math.sign(away) || winner.facing
-  const farthest = FIELD.width / 2 - EDGE - LYING
-  const middle = FIELD.width / 2
+  const edge = EDGE + LYING
   const beside = winner.x + side * APART
-  const goal = Math.max(middle - farthest, Math.min(middle + farthest, beside))
+  const goal = Math.max(edge, Math.min(FIELD.width - edge, beside))
   const share = Math.min(1, decided / FALLS)
   return { ...beaten, x: beaten.x + (goal - beaten.x) * share }
 }

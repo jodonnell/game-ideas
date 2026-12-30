@@ -8,14 +8,9 @@ const GAP = 20
 /** From when to when something can hit the player, in steps from now. */
 type Danger = Readonly<{ first: number; last: number }>
 
-const dangerOf = (
-  name: AttackName,
-  since: number,
-  from: Fighter,
-  player: Fighter,
-): Danger => {
-  const { windUp, active } = ATTACKS[name]
-  const flight = name === "cast" ? Math.abs(player.x - from.x) / SHOT.speed : 0
+const dangerOf = ({ act, since, x }: Fighter, player: Fighter): Danger => {
+  const { windUp, active } = ATTACKS[act as AttackName]
+  const flight = act === "cast" ? Math.abs(player.x - x) / SHOT.speed : 0
   return {
     first: windUp - since + flight,
     last: windUp + active - since + flight,
@@ -29,7 +24,7 @@ const dangers = (
 ): Danger[] => [
   ...enemies
     .filter((each) => attackOf(each))
-    .map((each) => dangerOf(each.act as AttackName, each.since, each, player)),
+    .map((each) => dangerOf(each, player)),
   ...shots.map(({ x, way }) => {
     const arrival = ((player.x - x) * way) / SHOT.speed
     return { first: arrival, last: arrival }
@@ -38,13 +33,12 @@ const dangers = (
 
 /** Whether an attack that begins now leaves the player time for all others. */
 export const isTheirTurn = (
-  name: AttackName,
-  from: Fighter,
+  attacker: Fighter,
   enemies: readonly Fighter[],
   shots: readonly Shot[],
   player: Fighter,
 ): boolean => {
-  const own = dangerOf(name, 0, from, player)
+  const own = dangerOf(attacker, player)
   return dangers(enemies, shots, player).every(
     ({ first, last }) => own.first - last > GAP || first - own.last > GAP,
   )

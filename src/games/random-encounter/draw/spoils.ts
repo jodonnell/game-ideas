@@ -59,7 +59,7 @@ export const drawSpoils = (
   decided: number,
   clock: number,
 ) => {
-  if (hero.health === 0 || hero.act !== "free" || decided < FOUND) return
+  if (hero.act !== "free" || decided < FOUND) return
   const pump = Math.abs(Math.sin(clock * 0.13))
   // It is dropped as the next battle breaks in.
   const fall = fight < LAST_FIGHT ? Math.max(0, decided - STARTLED) : 0

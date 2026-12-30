@@ -1,6 +1,5 @@
 import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
-import { FIELD } from "@/src/sim/field"
 import { fallingAside } from "./draw/aside"
 import { createBackdrop } from "./draw/backdrop"
 import { createCamera } from "./draw/camera"
@@ -27,9 +26,6 @@ import {
 import { drawSpoils } from "./draw/spoils"
 import type { Fighter } from "./sim/fighter"
 import type { State } from "./sim/rules"
-
-/** Where the feet are, down from the top. */
-const FLOOR = 590
 
 /** Where somebody is in between two steps. */
 const between = (before: Fighter, now: Fighter, alpha: number): Fighter => ({
@@ -59,10 +55,7 @@ export const createView = (field: Container): View<State> => {
   field.addChild(shade)
 
   const effects = createEffects()
-  const camera = createCamera(world, shade, {
-    x: FIELD.width / 2,
-    y: FLOOR,
-  })
+  const camera = createCamera(world, shade)
   const backdrop = createBackdrop()
   const react = createReactions(effects, camera, backdrop, numbers)
   const shown = new Map<number, Figure>()
@@ -151,7 +144,7 @@ export const createView = (field: Container): View<State> => {
       const hero = fighters[fighters.length - 1]
       if (!ink) drawSpoils(over, hero, now.fight, now.decided, clock)
       numbers.draw()
-      camera.draw(now, alpha)
+      camera.draw(now, alpha, since)
       hud.draw(now)
       menu.draw(now.fight, since + alpha)
       message.draw(alpha)

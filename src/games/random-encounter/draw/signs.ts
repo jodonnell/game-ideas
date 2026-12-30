@@ -9,11 +9,6 @@ import type { Shot } from "../sim/shots"
  */
 export const BLOCK_IT = "#38c6ff"
 
-const isEnemyWinding = (fighter: Fighter): boolean => {
-  const attack = attackOf(fighter)
-  return !!attack && fighter.since < attack.windUp
-}
-
 export const drawShadows = (g: Graphics, fighters: readonly Fighter[]) => {
   for (const { x, height, kind, health, act } of fighters) {
     if (health === 0 && act === "down") continue
@@ -39,9 +34,10 @@ export const drawSigns = (
     if (enemy.kind === "player") continue
     if (enemy.act === "stunned" && enemy.stun === DAZED) drawDaze(over, enemy)
     const attack = attackOf(enemy)
-    if (!attack || !isEnemyWinding(enemy)) continue
-    const { x, facing, since, height, kind } = enemy
-    const { slow } = enemy
+    if (!attack || enemy.since >= attack.windUp) continue
+    const { x, facing, since, slow, height, kind } = enemy
+    const isLate = isSteady(enemy)
+    const color = isLate ? BLOCK_IT : "#ffcf5c"
     const share = Math.min(1, (since + alpha + slow) / (attack.windUp + slow))
     // As far as somebody can stand and still be hit
     const { half } = BODIES.player
@@ -64,18 +60,14 @@ export const drawSigns = (
       ])
     arrow(far).fill({ color: "#15121f", alpha: 0.45 })
     arrow(Math.max(14, far * share)).fill({
-      color: isSteady(enemy) ? BLOCK_IT : "#ffcf5c",
+      color,
       alpha: 0.85,
     })
-    const jumped = isSteady(enemy)
-      ? since - (attack.windUp - STEADY)
-      : since + slow
+    // With another jump from when no blow stops it any more
+    const jumped = isLate ? since - (attack.windUp - STEADY) : since + slow
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
     const above = kind === "mage" ? 96 : 62
     const y = -height - BODIES[kind].tall - above + Math.sin(clock * 0.5) * 2
-    // With another jump from when no blow stops it any more
-    const isLate = isSteady(enemy)
-    const color = isLate ? BLOCK_IT : "#ffcf5c"
     over
       .roundRect(x - 8 * pop, y - 18 * pop, 16 * pop, 42 * pop, 7)
       .fill("#15121f")

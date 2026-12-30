@@ -36,7 +36,7 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
 
   if (act === "light") {
     const { windUp, active } = ATTACKS.light
-    const pose = LIGHTS[Math.min(LIGHTS.length, Math.max(1, lights)) - 1]
+    const pose = LIGHTS[Math.max(1, lights) - 1]
     const feet = { footX: 30, footBackX: -24, hipX: 8, hipY: 36 }
     if (since < windUp) {
       return { ...STAND, ...feet, hipX: -2, lean: -0.12, handX: -8, handY: 58 }

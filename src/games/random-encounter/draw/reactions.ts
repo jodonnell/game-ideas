@@ -57,7 +57,7 @@ export const createReactions = (
       heard.add(SOUNDS.crash)
       return
     }
-    if (struck && struck.kind !== "player" && isSteady(struck)) {
+    if (struck && isSteady(struck)) {
       // It did nothing to stop them, and must not look as if it had.
       effects.sparks(x, y, -way, 5, "#8d80ac")
       heard.add(SOUNDS.block)
@@ -125,7 +125,7 @@ export const createReactions = (
     if (lost > 0 && now.health > 0) {
       const y = -now.height - BODIES[now.kind].tall
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
-      const isShrugged = now.kind !== "player" && isSteady(now)
+      const isShrugged = isSteady(now)
       // Aside, on the way the blow went, so that no mark is hidden by it
       const way = isShrugged ? -now.facing : Math.sign(now.vx) || -now.facing
       const x = now.x + way * 62

@@ -15,7 +15,7 @@ const arrived = ({ since }: Fighter, time: number): number =>
 export const isBouncing = (slime: Fighter, decided: number): boolean => {
   const time = decided - WAITS
   const isThere = slime.act === "free" && arrived(slime, time) === 1
-  return isThere && slime.health > 0 && time % HOP === 0
+  return isThere && time % HOP === 0
 }
 
 /** A winner after a fight that the player has lost. The rules care no more. */
@@ -25,9 +25,7 @@ export const gloating = (
   decided: number,
 ): Fighter => {
   const time = decided - WAITS
-  if (time <= 0 || winner.kind === "player" || winner.health === 0)
-    return winner
-  if (winner.act !== "free") return winner
+  if (time <= 0 || winner.act !== "free") return winner
   if (winner.kind === "slime") {
     // It has found something to jump on.
     const share = arrived(winner, time)

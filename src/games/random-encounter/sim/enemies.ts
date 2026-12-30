@@ -74,7 +74,7 @@ export const decide = (
       enemy.act === "free" &&
       enemy.rest < 0 &&
       Math.abs(player.x - enemy.x) <= range &&
-      isTheirTurn(attack, enemy, moving, shots, player)
+      isTheirTurn(beginAct(enemy, attack), moving, shots, player)
     )
   })
   if (!next) return { enemies: moving, random }

@@ -18,7 +18,7 @@ const sound =
   }
 
 /** Many short tones of any pitch are nearly a noise: something breaks. */
-const crunch = (count: number, seconds: number, volume: number) => {
+const crunch = (count: number, seconds: number) => {
   for (let i = 0; i < count; i += 1) {
     const from = 180 * 14 ** Math.random()
     const length = seconds * (0.3 + Math.random())
@@ -26,7 +26,7 @@ const crunch = (count: number, seconds: number, volume: number) => {
       from,
       to: from * 0.4,
       seconds: length,
-      volume,
+      volume: 0.03,
       wave: "sawtooth",
     })
   }
@@ -71,16 +71,16 @@ export const SOUNDS = {
     [190, 65, 0.09, 0.17, "sine"],
   ),
   heavy() {
-    crunch(5, 0.09, 0.03)
+    crunch(5, 0.09)
     thud()
   },
   /** Somebody flies into another. */
   crash() {
-    crunch(9, 0.22, 0.03)
+    crunch(9, 0.22)
     boom()
   },
   lastBlow() {
-    crunch(12, 0.4, 0.03)
+    crunch(12, 0.4)
     thunder()
   },
   block: sound(
@@ -114,7 +114,7 @@ export const SOUNDS = {
   /** The hand in the menu goes on. */
   choose: sound([1050, 1050, 0.04, 0.05, "square"]),
   breakMenu() {
-    crunch(6, 0.14, 0.03)
+    crunch(6, 0.14)
     sound([260, 70, 0.2, 0.2, "sine"])()
   },
   startled: sound([880, 1760, 0.12, 0.12, "square"]),

@@ -12,6 +12,8 @@ const NEARER = 1.85
 const AROUND = 420
 /** How far above the floor the middle of the picture is */
 const ABOVE = 240
+/** Where the feet are, down from the top. */
+const FLOOR = 590
 /** How long the way into the next battle takes. */
 export const INTO = 36
 const BANDS = 6
@@ -41,19 +43,13 @@ const framing = ({ player, enemies }: State): Frame => {
 }
 
 /** Shakes, jumps closer as something lands, and rushes into the next battle. */
-export const createCamera = (
-  world: Container,
-  shade: Graphics,
-  /** Where the middle of the floor is in the field. */
-  floor: Vector,
-) => {
+export const createCamera = (world: Container, shade: Graphics) => {
   let shake = 0
   let offset: Vector = { x: 0, y: 0 }
   let closer = 0
   let wasCloser = 0
-  let focus: Vector = { x: floor.x, y: -90 }
-  let since = 0
-  const wide: Frame = { x: floor.x, scale: NEAR }
+  let focus: Vector = { x: 0, y: 0 }
+  const wide: Frame = { x: FIELD.width / 2, scale: NEAR }
   let frame = { before: wide, now: wide }
 
   return {
@@ -69,7 +65,6 @@ export const createCamera = (
     },
     step(state: State, isNew: boolean) {
       const { stop } = state
-      since = isNew ? 0 : since + 1
       const was = isNew ? wide : frame.now
       const goal = framing(state)
       const now = {
@@ -86,7 +81,7 @@ export const createCamera = (
         y: offset.y * 0.5 + (Math.random() - 0.5) * size,
       }
     },
-    draw({ decided, fight, player }: State, alpha: number) {
+    draw({ decided, fight, player }: State, alpha: number, since: number) {
       const isMore = player.health > 0 && fight < LAST_FIGHT
       const into = isMore
         ? Math.max(0, (decided + alpha - AFTERWARDS + INTO) / INTO)
@@ -115,7 +110,7 @@ export const createCamera = (
         x: center + ((isOnPlayer ? player.x : focus.x) - center) * pull,
         y: rest + (aim - rest) * pull,
       }
-      const low = { x: FIELD.width / 2, y: floor.y - ABOVE }
+      const low = { x: FIELD.width / 2, y: FLOOR - ABOVE }
       world.pivot.set(middle.x, middle.y)
       world.position.set(low.x + offset.x, low.y + offset.y)
       world.scale.set(scale)
@@ -123,12 +118,11 @@ export const createCamera = (
 
       shade.clear()
       // Two soft flashes, as a battle begins from nowhere
-      const wink = into > 0 && into < 0.62 ? Math.sin(into * 20) : 0
-      const white = wink * 0.55
+      const white = into < 0.62 ? Math.sin(into * 20) * 0.55 : 0
       if (white > 0.02) {
         shade
           .rect(0, 0, FIELD.width, FIELD.height)
-          .fill({ color: "#fff3d6", alpha: Math.min(0.85, white) })
+          .fill({ color: "#fff3d6", alpha: white })
       }
       const shut = into > 0.55 ? (into - 0.55) / 0.45 : 1 - opened
       if (shut <= 0) return

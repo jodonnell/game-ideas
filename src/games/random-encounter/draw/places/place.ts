@@ -48,7 +48,7 @@ export const paintGlow = (
   y: number,
   size: number,
   color: string,
-  alpha = 0.014,
+  alpha: number,
 ) => {
   for (let i = 0; i < 14; i += 1) {
     g.circle(x, y, size * (1 - i / 14)).fill({ color, alpha })
