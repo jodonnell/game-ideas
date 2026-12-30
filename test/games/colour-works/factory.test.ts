@@ -487,6 +487,24 @@ describe("a mixer", () => {
     expect(flow(brown).things[MIDDLE]).toEqual(brown.things[MIDDLE])
   })
 
+  it("mixes what comes from two belts that split right before it", () => {
+    const [up, left] = [along(MIDDLE, "up"), along(MIDDLE, "left")]
+    const now = run(
+      build(
+        [along(up, "up"), pump(BLUE, "down")],
+        [up, forked(belt("down"), "right")],
+        [along(up, "right"), belt("right")],
+        [along(left, "left"), pump(YELLOW, "right")],
+        [left, forked(belt("right"), "down")],
+        [along(left, "down"), belt("down")],
+        [MIDDLE, mixer("right")],
+        [out, belt("right")],
+      ),
+      LONG,
+    )
+    expect(coloursAt(now, out)).toContainEqual(blend([BLUE, YELLOW]))
+  })
+
   it("feeds another mixer", () => {
     const factory = build(
       [along(MIDDLE, "up"), pump(BLUE, "down")],

@@ -266,6 +266,23 @@ export const readyAt = (thing: Thing | null, side: Side): Colour | null => {
   return thing && hasExit(thing, side) && thing.wait === 0 ? thing.colour : null
 }
 
+/** Whether a blob waits in a belt that splits, and may go either way. */
+const isUndecided = ({ to, at, isMoving }: Blob) =>
+  !to && (at === SPLIT_AT || !isMoving)
+
+/**
+ * Whether paint is ready to leave a thing by a side, or could be soon. Of two belts
+ * that split before the same mixer, each would wait for ever for the other to be ready.
+ */
+const canCome = (thing: Thing | null, side: Side): boolean =>
+  readyAt(thing, side) !== null ||
+  (thing?.kind === "belt" &&
+    thing.lanes.some(
+      (lane) =>
+        hasWay(lane, side) &&
+        lane.blobs.some((blob) => blob.to === side || isUndecided(blob)),
+    ))
+
 const withoutReady = (thing: Thing, side: Side): Thing => {
   if (thing.kind === "belt") {
     const gone = lastAt(thing, side)
@@ -315,7 +332,7 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
         !thing.colour &&
         others.length > 0 &&
         others.every((input) =>
-          readyAt(next(things, ahead, input), opposite(input)),
+          canCome(next(things, ahead, input), opposite(input)),
         )
       )
     }
@@ -335,9 +352,7 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
   /** Lets a blob choose in the middle of a split, or where it can't go on. */
   const split = (cell: number, lane: Lane): Lane => {
     const { fork, blobs } = lane
-    const i = blobs.findIndex(
-      ({ to, at, isMoving }) => !to && (at === SPLIT_AT || !isMoving),
-    )
+    const i = blobs.findIndex(isUndecided)
     if (!fork || i < 0) return lane
     const to = wayOut(cell, lane, (side) =>
       blobs.every((blob) => blob.to !== side),
