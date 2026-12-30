@@ -17,7 +17,8 @@ const SITS = 40
 const SITTING = 34 + 80
 const HANGING = 114 + 80
 /** How far up they are lifted. */
-const LIFT = HANGING - SITTING + 62
+const HANGS_AT = 26
+const LIFT = HANGING - SITTING + HANGS_AT
 
 /** How far they are swung to and fro by now, from -1 to 1. */
 const shakeAt = (time: number) => {
@@ -61,7 +62,7 @@ export const createFarce = () => {
       const isBack = time >= shows
       if (isBack) {
         hand.position.set(
-          RUNNER_X - 118,
+          RUNNER_X - 172,
           mix(-260, GROUND - 92, returns - goes),
         )
         const pulls = ramp(time, flicks - 16, flicks - 4)
@@ -109,7 +110,7 @@ export const createFarce = () => {
         runner.act(
           "hangs",
           seconds * 1.8,
-          { height: mix(62, 0, falls), isHurt: false },
+          { height: mix(HANGS_AT, 0, falls), isHurt: false },
           { holds: "nothing" },
         )
       } else if (time < shows - 6) {
