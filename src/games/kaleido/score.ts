@@ -147,6 +147,19 @@ export const playMoment = (
   }
 }
 
+/** Each near miss of a run is a step higher than the last, over two octaves. */
+export const playGraze = (
+  play: Instruments,
+  to: AudioNode,
+  { stage, sixteenth, at, run }: Moment,
+  before: number,
+) => {
+  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
+  const chord = [0, 2, 4, 7, 9, 11, 14]
+  const degree = root + chord[Math.min(before, chord.length - 1)]
+  play.ting(to, at, keyOf({ stage, run }) + inScale(degree) + 24, 0.07)
+}
+
 /** The sound of a row that arrives: the more stones it has, the fuller. */
 export const playArrival = (
   play: Instruments,

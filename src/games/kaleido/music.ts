@@ -1,5 +1,12 @@
 import { createInstruments, type Instruments } from "./instruments"
-import { PER_BEAT, perStage, playArrival, playMoment, type Desk } from "./score"
+import {
+  PER_BEAT,
+  perStage,
+  playArrival,
+  playGraze,
+  playMoment,
+  type Desk,
+} from "./score"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Shape } from "./sim/shapes"
 import { beatAt, stageAt, stageStart } from "./sim/stages"
@@ -81,6 +88,8 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
   let began = 0
   let next = { stage: 0, sixteenth: 0 }
   let arrivedUpTo = 0
+  /** How many near misses there were in this run. */
+  let grazes = 0
 
   const stepOf = ({ stage, sixteenth }: typeof next) =>
     stageStart(stage) + (sixteenth / PER_BEAT) * stageAt(stage).beatSteps
@@ -92,6 +101,7 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
       began = audio.currentTime + 0.02
       next = { stage: 0, sixteenth: 0 }
       arrivedUpTo = 0
+      grazes = 0
     },
     /** Plays on to a step. `ways` are how far right each self is, from -1 to 1. */
     goOn(lasted: number, shapes: readonly Shape[], ways: readonly number[]) {
@@ -139,7 +149,9 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
     },
     /** A stone has only just missed. */
     graze() {
-      play.ting(sound.all, audio.currentTime, 0.06)
+      const moment = { ...next, at: audio.currentTime, length: 0, run }
+      playGraze(play, sound.all, moment, grazes)
+      grazes += 1
     },
     crack() {
       play.shatter(sound.all, audio.currentTime, 0.3)

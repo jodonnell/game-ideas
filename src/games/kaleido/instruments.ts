@@ -168,9 +168,10 @@ export const createInstruments = (audio: BaseAudioContext) => {
           .connect(to)
       }
     },
-    ting(to: AudioNode, at: number, volume: number) {
-      for (const frequency of [3520, 5290]) {
-        tone("sine", frequency, at, 0.25)
+    /** The rim of a glass, struck lightly. */
+    ting(to: AudioNode, at: number, note: number, volume: number) {
+      for (const above of [0, 12]) {
+        tone("sine", pitch(note + above), at, 0.25)
           .connect(fading(at, volume, 0.22))
           .connect(to)
       }
