@@ -17,7 +17,7 @@ import {
 } from "./selves"
 import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
-import { AGAIN_AFTER, type State } from "./sim/rules"
+import type { State } from "./sim/rules"
 import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
@@ -84,7 +84,7 @@ export const createView = (field: Container): View<State> => {
   ended.element.y = -36
   const record = createWords("new best", 14, 0.5)
   record.y = -66
-  const hint = createWords("space", 14, 0.5)
+  const hint = createWords("space", 18, 0.5)
   hint.y = 46
   const end = new Container({
     children: [
@@ -284,7 +284,6 @@ export const createView = (field: Container): View<State> => {
       if (!end.visible) return
       ended.show(now.lasted, STEPS_PER_SECOND)
       record.visible = isRecord
-      hint.visible = now.over >= AGAIN_AFTER
     },
     onStep(before, now) {
       const { stage, beat } = beatAt(now.lasted)
