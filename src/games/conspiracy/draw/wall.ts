@@ -176,22 +176,29 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
           x + right * s * wide,
           down * s,
         ]
-        hole
-          .moveTo(...at(0, -70))
-          .lineTo(...at(-2, -40))
-          .stroke({ width: 34 * s * wide, color: DARK, cap: "round" })
-          .moveTo(...at(-4, -36))
-          .lineTo(...at(-18, -6))
-          .moveTo(...at(4, -36))
-          .lineTo(...at(20, -10))
-          .moveTo(...at(0, -66))
-          .lineTo(...at(-28, -84))
-          .moveTo(...at(0, -66))
-          .lineTo(...at(30, -78))
-          .stroke({ width: 13 * s * wide, color: DARK, cap: "round" })
-          .circle(...at(4, -96), 17 * s * wide)
-          .poly([...at(-16, -102), ...at(-14, -142), ...at(20, -106)])
-          .fill(DARK)
+        // A dark edge, and the hall behind it
+        for (const [edge, color] of [
+          [5, DARK],
+          [0, mixColors(palette.far, palette.low, 0.35)],
+        ]) {
+          hole
+            .moveTo(...at(0, -70))
+            .lineTo(...at(-2, -40))
+            .stroke({ width: 34 * s * wide + 2 * edge, color, cap: "round" })
+            .moveTo(...at(-4, -36))
+            .lineTo(...at(-18, -6))
+            .moveTo(...at(4, -36))
+            .lineTo(...at(20, -10))
+            .moveTo(...at(0, -66))
+            .lineTo(...at(-28, -84))
+            .moveTo(...at(0, -66))
+            .lineTo(...at(30, -78))
+            .stroke({ width: 13 * s * wide + 2 * edge, color, cap: "round" })
+            .circle(...at(4, -96), 17 * s * wide + edge)
+            .poly([...at(-16, -102), ...at(-14, -142), ...at(20, -106)])
+            .fill(color)
+            .stroke({ width: 2 * edge, color, join: "round" })
+        }
       }
     },
   }
