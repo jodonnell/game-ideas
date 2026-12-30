@@ -41,7 +41,7 @@ export const drawSigns = (
     }
     const jumped = isSteady(enemy) ? since - (attack.windUp - STEADY) : since
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
-    const above = kind === "mage" ? 80 : 62
+    const above = kind === "mage" ? 96 : 62
     const y = -height - BODIES[kind].tall - above + Math.sin(clock * 0.5) * 2
     // Red from when light blows don't stop it any more, with another jump
     const isLate = isSteady(enemy)
@@ -94,7 +94,7 @@ export const drawBars = (g: Graphics, { enemies }: State) => {
   for (const { x, height, kind, health, act } of enemies) {
     if (health <= 0 || act === "held") continue
     const { tall, health: full } = BODIES[kind]
-    const y = -height - tall - (kind === "mage" ? 38 : 28)
+    const y = -height - tall - (kind === "mage" ? 60 : 28)
     g.roundRect(x - 31, y - 4, 62, 16, 6)
       .fill("#15121f")
       .rect(x - 27, y, 54, 8)

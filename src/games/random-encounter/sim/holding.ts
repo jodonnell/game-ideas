@@ -4,7 +4,7 @@ import { strike } from "./hits"
 
 /** For how long somebody is held, which is the time to choose where they go. */
 const HOLD_STEPS = 18
-const LIFTED = 95
+const LIFTED = 106
 
 /** Keeps the one who is held over the player's head, and throws them in time. */
 export const holdOrThrow = (fighters: readonly Fighter[]): Fighter[] => {
