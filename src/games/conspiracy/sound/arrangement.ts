@@ -1,5 +1,7 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Note } from "../sim/rules"
+import { BEATS_PER_BAR } from "../sim/score"
+import { beatAt } from "../sim/tempo"
 
 type Pitched =
   | "pluck"
@@ -65,6 +67,39 @@ const forBassoon = (pitch: number) =>
 /** In the loud part, where the cymbal plays, only the accents are above this. */
 const isAccented = (force: number) => force > 0.85
 
+const barOf = (step: number) => beatAt(step) / BEATS_PER_BAR + 1
+
+/**
+ * How far each bar is turned up. What is soft would hardly be heard on a small
+ * speaker, and the chase needs room above it to grow in until the end.
+ */
+const LEVELS = [
+  { bar: 1, is: 1.4 },
+  { bar: 26, is: 1.3 },
+  { bar: 42, is: 0.85 },
+  { bar: 49.99, is: 0.54 },
+  { bar: 50, is: 0.6 },
+  { bar: 66, is: 0.72 },
+  { bar: 74, is: 0.92 },
+  { bar: 84, is: 1 },
+  { bar: 88, is: 1 },
+] as const
+
+export const levelAt = (step: number): number => {
+  const bar = barOf(step)
+  const i = Math.max(
+    0,
+    LEVELS.findLastIndex((each) => each.bar <= bar),
+  )
+  const from = LEVELS[i]
+  const to = LEVELS[i + 1] ?? from
+  if (to === from) return from.is
+  return from.is + ((to.is - from.is) * (bar - from.bar)) / (to.bar - from.bar)
+}
+
+/** From the last return of the tune on, the brass plays it with the player. */
+const BRASS_FROM = 66
+
 const RIP_SECONDS = 0.018
 
 /** After how much of its time a mouth spits out what it has taken in. */
@@ -85,6 +120,11 @@ export const arrange = (note: Note): readonly Sound[] => {
     ? [on("piccolo", top, { volume: 0.2, length: 0.8 * seconds })]
     : []
 
+  const brass =
+    isWild && barOf(note.at) >= BRASS_FROM
+      ? [on("call", main - 12, { volume: 0.5, length: 0.85 * seconds })]
+      : []
+
   switch (voice) {
     case "step":
       return [
@@ -100,6 +140,7 @@ export const arrange = (note: Note): readonly Sound[] => {
           ? [on("bow", main, { volume: 0.6, length: 0.7 * seconds })]
           : []),
         ...flute,
+        ...brass,
       ]
     case "slide":
       return [
@@ -110,6 +151,7 @@ export const arrange = (note: Note): readonly Sound[] => {
         // A bow needs a moment to begin, and a finger doesn't.
         on("pluck", main, { volume: isFull ? 0.5 : 0.3 }),
         ...flute,
+        ...brass,
       ]
     case "strike": {
       // Grieg has a chord ripped from below: three quick notes lead up to it.
@@ -124,6 +166,7 @@ export const arrange = (note: Note): readonly Sound[] => {
           ? [on("bow", main, { volume: 0.55, length: 0.7 * seconds })]
           : []),
         ...flute,
+        ...brass,
       ]
     }
     case "clash":
