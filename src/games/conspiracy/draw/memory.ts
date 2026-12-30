@@ -58,7 +58,7 @@ const SKIES = [
 ]
 
 const skyAt = (share: number) => {
-  const place = share * (SKIES.length - 1)
+  const place = clamp(share) * (SKIES.length - 1)
   const i = Math.min(SKIES.length - 2, Math.floor(place))
   return {
     high: mixColors(SKIES[i].high, SKIES[i + 1].high, place - i),

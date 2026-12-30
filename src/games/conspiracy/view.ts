@@ -281,7 +281,8 @@ export const createView = (field: Container): View<State> => {
         dark.visible = false
       }
       if (now.isOver) overAt ??= now.steps
-      const heard = Math.min(now.end.at, now.steps - 1 + alpha - now.replay)
+      // The first of its frames is still before its first step.
+      const heard = clamp(now.steps - 1 + alpha - now.replay, 0, now.end.at)
       const time = now.steps + alpha
       memory.draw(heard, time, overAt === null ? 0 : time - overAt)
     },
