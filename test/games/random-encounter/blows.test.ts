@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ATTACKS, MOST_LIGHTS } from "@/src/games/random-encounter/sim/attacks"
+import { BODIES } from "@/src/games/random-encounter/sim/fighter"
 import { begin, step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
 import { after, doMove, facing, HEAVY, LIGHT, push, until } from "./hands"
@@ -66,6 +67,22 @@ describe("light and heavy", () => {
       ({ enemies }) => enemies[0].act !== "stunned",
     )
     expect(both.enemies[0].act).toBe("flung")
+  })
+
+  it("the whole row and a heavy one land, if the first one did", () => {
+    const { half } = BODIES.slime
+    for (const distance of [half + 20, CLOSE, ATTACKS.light.reach + half - 4]) {
+      const start = facing(distance)
+      let now = until(step(start, LIGHT), isHurt)
+      for (let i = 1; i < MOST_LIGHTS; i += 1) {
+        now = until(step(now, LIGHT), ({ landed }) => landed.length > 0)
+      }
+      now = until(
+        step(now, HEAVY),
+        ({ enemies }) => enemies[0].act !== "stunned",
+      )
+      expect(now.enemies[0].act).toBe("flung")
+    }
   })
 
   it("light leads into nothing if it misses", () => {

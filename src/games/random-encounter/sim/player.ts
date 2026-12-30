@@ -1,5 +1,5 @@
 import type { GameInput } from "@/src/sim/input"
-import { MOST_LIGHTS, type AttackName } from "./attacks"
+import { ATTACKS, MOST_LIGHTS, type AttackName } from "./attacks"
 import { beginAct, type Fighter, type Side } from "./fighter"
 import type { Shot } from "./shots"
 import { isThreatened } from "./threat"
@@ -100,7 +100,11 @@ export const control = (
   if (attack) {
     const isNext = attack === "light" && player.act === "light"
     return {
-      player: { ...beginAct(player, attack), facing },
+      player: {
+        ...beginAct(player, attack),
+        facing,
+        vx: player.height > 0 ? player.vx : facing * ATTACKS[attack].into,
+      },
       hands: { ...hands, wish: null, lights: isNext ? hands.lights + 1 : 1 },
     }
   }

@@ -7,16 +7,16 @@ import type { State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { HEAVY, LIGHT, push, THROW } from "./hands"
 
-/** How long before a blow lands this player answers it. */
+/** How long before a blow lands this player answers it, if nothing else is said */
 const REACTS = 14
 const WIDE = 330
 
-const isComing = (from: Fighter, { player }: State) => {
+const isComing = (from: Fighter, { player }: State, reacts: number) => {
   const attack = attackOf(from)
   if (!attack || from.act === "cast") return false
   const ahead = (player.x - from.x) * from.facing
   return (
-    from.since > attack.windUp - REACTS &&
+    from.since > attack.windUp - reacts &&
     from.since < attack.windUp + attack.active &&
     ahead > 0 &&
     ahead < (attack.dash > 0 ? WIDE : attack.reach + 60)
@@ -29,12 +29,12 @@ const toward = (x: number, input: GameInput = NO_INPUT): GameInput => ({
 })
 
 /** Plays the way somebody would who has understood it. Only by input. */
-export const playWell = (state: State): GameInput => {
+export const playWell = (state: State, reacts = REACTS): GameInput => {
   const { player, enemies, shots, stop } = state
   const standing = enemies.filter(({ health }) => health > 0)
   if (stop > 0 || standing.length === 0) return NO_INPUT
 
-  const attacker = enemies.find((each) => isComing(each, state))
+  const attacker = enemies.find((each) => isComing(each, state, reacts))
   if (attacker) return push(attacker.facing)
   const shot = shots.find(
     ({ x, way }) => (player.x - x) * way > 0 && Math.abs(player.x - x) < 130,

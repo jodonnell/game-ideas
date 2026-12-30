@@ -22,6 +22,8 @@ type Attack = Blow &
     /** Between which heights it hits, from their feet. */
     low: number
     high: number
+    /** How fast they step into it as it begins. */
+    into: number
     /** How far they go in a step while it hits. */
     dash: number
     /** How fast they leave the floor for it. With 0, they stay on it. */
@@ -29,7 +31,7 @@ type Attack = Blow &
   }>
 
 /** Most are done standing. */
-const STANDING = { dash: 0, leap: 0 }
+const STANDING = { into: 0, dash: 0, leap: 0 }
 
 export type AttackName =
   "light" | "heavy" | "kick" | "throw" | "lunge" | "swing" | "cast"
@@ -37,6 +39,7 @@ export type AttackName =
 export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   light: {
     ...STANDING,
+    into: 4.5,
     windUp: 4,
     active: 3,
     recover: 16,
@@ -51,6 +54,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   },
   heavy: {
     ...STANDING,
+    into: 6,
     windUp: 16,
     active: 4,
     recover: 20,
@@ -81,6 +85,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   // It grabs whom it reaches. The blow is for when they are let go.
   throw: {
     ...STANDING,
+    into: 4,
     windUp: 7,
     active: 4,
     recover: 22,
@@ -106,6 +111,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     push: 8,
     lift: 0,
     stop: 7,
+    into: 0,
     dash: 14,
     leap: 9,
   },
