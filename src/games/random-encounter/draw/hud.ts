@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { BODIES } from "../sim/fighter"
+import { LAST_FIGHT } from "../sim/fights"
 import type { State } from "../sim/rules"
 
 const FONT = "Open Sans"
@@ -75,13 +76,13 @@ export const createHud = (parent: Container) => {
         .fill("#fff3d6")
         .rect(x, y, (width * player.health) / full, height)
         .fill(color)
-      HINTS.forEach((_, i) => {
-        const at = FIELD.width - 40 - (HINTS.length - 1 - i) * 34
+      for (let i = 0; i <= LAST_FIGHT; i += 1) {
+        const at = FIELD.width - 40 - (LAST_FIGHT - i) * 34
         bars.circle(at, y + height / 2, 13).fill("#15121f")
         bars
           .circle(at, y + height / 2, 8)
           .fill(i < fight ? "#ffcf5c" : i === fight ? "#ff7a3d" : "#3b3350")
-      })
+      }
 
       const shown = since < 70 ? 1 : Math.max(0, 1 - (since - 70) / 14)
       const slam = Math.max(0, 1 - since / 9)

@@ -7,7 +7,7 @@ import { LAST_FIGHT } from "../sim/fights"
 /** The fighters are shown this much larger than the rules count. */
 const NEAR = 1.5
 /** How long the way into the next battle takes. */
-const INTO = 36
+export const INTO = 36
 const BANDS = 6
 /** How far a slash leans */
 const SLANT = 110

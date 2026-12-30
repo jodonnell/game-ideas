@@ -13,13 +13,6 @@ export type Pen = Readonly<{
   /** A round bar through the points, such as an arm. */
   bar: (points: readonly Point[], width: number, color: string) => void
   ball: (x: number, y: number, radius: number, color: string) => void
-  oval: (
-    x: number,
-    y: number,
-    across: number,
-    up: number,
-    color: string,
-  ) => void
   shape: (points: readonly Point[], color: string) => void
   /** Without a line around it, for eyes and shine. */
   dot: (x: number, y: number, radius: number, color: string) => void
@@ -44,10 +37,6 @@ export const createPen = (g: Graphics, flash: string | null): Pen => {
     ball(x, y, radius, color) {
       g.circle(x, -y, radius + LINE).fill(ink)
       g.circle(x, -y, radius).fill(paint(color))
-    },
-    oval(x, y, across, up, color) {
-      g.ellipse(x, -y, across + LINE, up + LINE).fill(ink)
-      g.ellipse(x, -y, across, up).fill(paint(color))
     },
     shape(points, color) {
       trace(points)

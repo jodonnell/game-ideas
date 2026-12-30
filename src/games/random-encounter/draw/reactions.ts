@@ -1,10 +1,10 @@
-import { ATTACKS, BODY } from "../sim/attacks"
+import { ATTACKS, BODY, MOST_LIGHTS } from "../sim/attacks"
 import { attackOf, BODIES, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
 import { LAST_FIGHT } from "../sim/fights"
-import { LAST_STOP, type State } from "../sim/rules"
+import { AFTERWARDS, LAST_STOP, type State } from "../sim/rules"
 import type { Backdrop } from "./backdrop"
-import type { Camera } from "./camera"
+import { INTO, type Camera } from "./camera"
 import type { Effects } from "./effects"
 import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
@@ -73,7 +73,7 @@ export const createReactions = (
     const y = -height
     if (act === "light") {
       SOUNDS.whoosh()
-      if (lights === 3) {
+      if (lights === MOST_LIGHTS) {
         effects.swoosh(
           x + facing * 14,
           y - 70,
@@ -88,17 +88,17 @@ export const createReactions = (
     if (act === "heavy") {
       SOUNDS.bigWhoosh()
       effects.swoosh(x, y - 60, facing, 116, 2.6, -0.25, "#ffb27a")
-      effects.dust(x - facing * 20, 0, 5)
+      effects.dust(x - facing * 20, 5)
     }
     if (act === "swing") {
       SOUNDS.bigWhoosh()
       effects.swoosh(x + facing * 10, y - 62, facing, 124, 2.1, -0.5, "#eef4ff")
-      effects.dust(x + facing * 96, 0, 10)
+      effects.dust(x + facing * 96, 10)
       camera.jolt(0.5, 0)
     }
     if (act === "lunge") {
       SOUNDS.jump()
-      effects.dust(x - facing * 20, 0, 8)
+      effects.dust(x - facing * 20, 8)
     }
     if (act === "cast") SOUNDS.shoot()
   }
@@ -112,7 +112,7 @@ export const createReactions = (
     }
     if (was.height > 0 && now.height === 0) {
       const isFall = now.act === "down"
-      effects.dust(now.x, 0, isFall ? 14 : 5)
+      effects.dust(now.x, isFall ? 14 : 5)
       if (isFall) {
         SOUNDS.land()
         camera.jolt(0.45, 0)
@@ -164,7 +164,11 @@ export const createReactions = (
       if (now.player.health <= 0) SOUNDS.beaten()
       else if (now.fight === LAST_FIGHT) SOUNDS.won()
     }
-    if (now.decided === 74 && now.player.health > 0 && now.fight < LAST_FIGHT) {
+    if (
+      now.decided === AFTERWARDS - INTO &&
+      now.player.health > 0 &&
+      now.fight < LAST_FIGHT
+    ) {
       SOUNDS.intoBattle()
     }
   }

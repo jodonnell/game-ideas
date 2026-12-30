@@ -60,16 +60,16 @@ export const createEffects = () => {
     ring(x: number, y: number, size: number, color: string) {
       add({ kind: "ring", x, y, size, color, life: 15 })
     },
-    dust(x: number, y: number, count: number, color = "#8d80ac") {
+    dust(x: number, count: number) {
       for (let i = 0; i < count; i += 1) {
         add({
           kind: "puff",
           x: x + spread(16),
-          y: y - Math.random() * 6,
+          y: -Math.random() * 6,
           vx: spread(3.4),
           vy: -Math.random() * 1.6,
           size: 6 + Math.random() * 9,
-          color,
+          color: "#8d80ac",
           life: 18 + Math.random() * 14,
         })
       }
