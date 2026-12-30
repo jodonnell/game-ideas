@@ -486,7 +486,8 @@ export const createSinger = (kind: Kind, salt: number) => {
             )
             .fill(own)
             .stroke(line)
-          eye(-28, -98, 16)
+          graphics.ellipse(-28, -97, 27, 22).fill(paint(0x7a3aa0))
+          eye(-28, -98, 13)
           eye(28, -98, 16)
           const up = 12 * sings
           graphics
@@ -499,6 +500,17 @@ export const createSinger = (kind: Kind, salt: number) => {
             .fill(shade)
             .stroke(thin)
           mouth(0, -36, 28)
+          // They made it up, but one can see that there was something.
+          for (const turn of [-0.6, 0.9]) {
+            const [x, y] = [30 * Math.cos(turn), 30 * Math.sin(turn)]
+            graphics.moveTo(38 - x, -52 - y).lineTo(38 + x, -52 + y)
+          }
+          graphics.stroke({ width: 15, color: DARK })
+          for (const turn of [-0.6, 0.9]) {
+            const [x, y] = [27 * Math.cos(turn), 27 * Math.sin(turn)]
+            graphics.moveTo(38 - x, -52 - y).lineTo(38 + x, -52 + y)
+          }
+          graphics.stroke({ width: 9, color: paint(0xffe3c4) })
           break
         }
       }

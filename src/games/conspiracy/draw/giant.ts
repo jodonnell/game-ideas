@@ -6,8 +6,8 @@ import { DANGER } from "./place"
 
 /** The colours of whoever is large enough to have such a hand. */
 export const giantSkin = (palette: ReturnType<typeof paletteAt>) => ({
-  skin: mixColors(palette.middle, palette.rim, 0.42),
-  shade: mixColors(palette.middle, palette.rim, 0.26),
+  skin: mixColors(palette.middle, palette.foe, 0.52),
+  shade: mixColors(palette.middle, palette.foe, 0.36),
 })
 
 /** A hand as large as a house, that takes things with two fingers. */

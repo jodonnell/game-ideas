@@ -681,7 +681,7 @@ export const createMemory = (
       ramp(sinceOver, 190, 230)
     cast.forEach(({ singer, x, laughs }, i) => {
       const bow = bowAt(i)
-      singer.container.position.set(x, mix(930, 676, comeAt(i)) + 8 * bow)
+      singer.container.position.set(x, mix(930, 652, comeAt(i)) + 8 * bow)
       singer.container.scale.set(0.7 * (1 + 0.1 * bow), 0.7 * (1 - 0.24 * bow))
       singer.draw({
         awake: 1,
@@ -700,8 +700,8 @@ export const createMemory = (
         : [FIELD.width / 2, FIELD.width]
       const apart = Math.min(196, room / joined.length)
       const x = middle + (i - (joined.length - 1) / 2) * apart
-      graphics.position.set(x, mix(980, 726, comeAt(i * 2 + 3)))
-      graphics.scale.set(0.94, 0.94 * (1 - 0.2 * bow))
+      graphics.position.set(x, mix(980, 716, comeAt(i * 2 + 3)))
+      graphics.scale.set(0.74, 0.74 * (1 - 0.2 * bow))
       draw({
         stride: 0.12,
         energy: 0,

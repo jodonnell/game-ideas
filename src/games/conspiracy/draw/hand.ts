@@ -53,8 +53,8 @@ export const createHand = (cue: Cue, index: number): Obstacle => {
       const high = holds ? 90 * smooth(ramp(beat, met, met + 0.4)) : 0
       const up = (comes - leaves) * 96 + high
       container.y = GROUND + 6
-      const skin = mixColors(palette.near, palette.rim, 0.56)
-      const shade = mixColors(palette.near, palette.rim, 0.4)
+      const skin = mixColors(palette.near, palette.foe, 0.66)
+      const shade = mixColors(palette.near, palette.foe, 0.5)
 
       graphics.clear()
       if (up < 1) return

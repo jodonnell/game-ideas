@@ -73,7 +73,7 @@ export const createRoller = (cue: Cue, index: number): Obstacle => {
       const hop = 11 * Math.abs(Math.sin(beat * Math.PI))
       stone.position.set(0, GROUND - RADIUS + 2 - hop)
       stone.rotation = -turned / RADIUS / 1.6
-      rock.tint = mixColors(palette.middle, palette.rim, 0.5)
+      rock.tint = mixColors(palette.middle, palette.foe, 0.6)
       trail.clear()
       for (let i = 0; i < 6; i += 1) {
         const age = (beat * 2 + i / 6) % 1

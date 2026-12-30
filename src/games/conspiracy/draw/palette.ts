@@ -11,6 +11,8 @@ type Palette = Readonly<{
   ground: number
   /** The edge that light falls on. */
   rim: number
+  /** Whatever comes at the runner: never the colour of what is behind it */
+  foe: number
   /** Eyes, fires and whatever else glows. */
   glow: number
 }>
@@ -26,6 +28,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x173038,
     ground: 0x0c1b22,
     rim: 0x7fd0b8,
+    foe: 0xff8a70,
     glow: 0xffd977,
   },
   {
@@ -37,6 +40,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x182c56,
     ground: 0x0d1833,
     rim: 0x8fc4f4,
+    foe: 0xffae5c,
     glow: 0xffd977,
   },
   {
@@ -48,6 +52,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x133b44,
     ground: 0x0a2029,
     rim: 0x98f0c8,
+    foe: 0xff86b4,
     glow: 0xffe07a,
   },
   {
@@ -59,6 +64,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x2c1a49,
     ground: 0x190e2e,
     rim: 0xe0a3d8,
+    foe: 0x62e6d0,
     glow: 0xffc65c,
   },
   {
@@ -70,6 +76,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x3e1532,
     ground: 0x230b1f,
     rim: 0xffb08a,
+    foe: 0x72d4e6,
     glow: 0xffd35c,
   },
   {
@@ -81,6 +88,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x4d1022,
     ground: 0x260913,
     rim: 0xffdc8a,
+    foe: 0x86c8ff,
     glow: 0xfff2b0,
   },
   {
@@ -92,6 +100,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x3f0f45,
     ground: 0x1f0826,
     rim: 0xffb3dc,
+    foe: 0x8ff0b4,
     glow: 0xfff2b0,
   },
   {
@@ -103,6 +112,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x541616,
     ground: 0x290c0c,
     rim: 0xffe59a,
+    foe: 0x8fd0ff,
     glow: 0xfff2b0,
   },
   {
@@ -114,6 +124,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x2f0813,
     ground: 0x15040a,
     rim: 0xff8f5e,
+    foe: 0x84dcd0,
     glow: 0xfff2b0,
   },
   // The day comes in through the cracks.
@@ -126,6 +137,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x5a2418,
     ground: 0x2c100c,
     rim: 0xfff0b8,
+    foe: 0x9fd8ff,
     glow: 0xfffbe0,
   },
   {
@@ -137,6 +149,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     near: 0x5a5a80,
     ground: 0x2f3557,
     rim: 0xfff4d6,
+    foe: 0xfff4d6,
     glow: 0xffd35c,
   },
 ]
@@ -169,6 +182,7 @@ const blendAt = (bar: number): Palette => {
     near: mixColors(from.near, to.near, share),
     ground: mixColors(from.ground, to.ground, share),
     rim: mixColors(from.rim, to.rim, share),
+    foe: mixColors(from.foe, to.foe, share),
     glow: mixColors(from.glow, to.glow, share),
   }
 }
@@ -201,6 +215,7 @@ export const paletteAt = (bar: number, fullness: number): Palette => {
     near: fade(all.near, fullness),
     ground: fade(all.ground, fullness),
     // What glows is what one has to look out for.
+    foe: all.foe,
     rim: fade(all.rim, 0.5 + 0.5 * fullness),
     glow: all.glow,
   }

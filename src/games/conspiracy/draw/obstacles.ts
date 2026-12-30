@@ -101,7 +101,7 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
       const half = mix(widest * 0.94, widest * (0.9 + 0.1 * yawn), 1 - shut)
       const deep = 16 + 84 * open
       const lip = GROUND + 1
-      const skin = mixColors(palette.ground, palette.rim, 0.32)
+      const skin = mixColors(palette.ground, palette.foe, 0.42)
 
       graphics.clear()
       // The lips bulge out of the ground.
@@ -299,7 +299,7 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         26 * press -
         420 * leave -
         5 * pulse(beat)
-      const skin = mixColors(palette.near, palette.rim, 0.34)
+      const skin = mixColors(palette.near, palette.foe, 0.44)
       rock.tint = skin
 
       const isAngry = beat < cue.until
@@ -555,7 +555,7 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
       troll.look({
         at: { x: camera + RUNNER_X - home.x, y: 200 },
         open: isBonked ? 0.1 : 1,
-        color: mixColors(palette.near, palette.rim, 0.42),
+        color: mixColors(palette.near, palette.foe, 0.52),
         glow: palette.glow,
       })
       const throws = ramp(beat, thrown - 0.1, thrown + 0.2)

@@ -92,6 +92,8 @@ export const mouthAt = (beat: number) => onFace(beat, { x: 0, y: 190 })
 export const hitAt = (beat: number, stone: number) => onFace(beat, HITS[stone])
 
 const WHITE = 0xffffff
+/** What shines in through him. It isn't the colour of what is to be struck. */
+const DAY = 0xfff6dc
 const SHADE = 0xcfcfda
 const DARK = 0x0c0710
 
@@ -281,7 +283,7 @@ export const createKing = () => {
     for (const arm of arms) scar.poly(taper(arm, 19))
     scar.fill(DARK)
     for (const arm of arms) scar.poly(taper(arm, 9))
-    scar.fill(WEAK)
+    scar.fill(DAY)
     scar.position.set(x, y)
     return scar
   })
@@ -346,6 +348,8 @@ export const createKing = () => {
   weak.fill(DARK)
   for (const crack of small) weak.poly(taper(crack, 13))
   weak.fill(WEAK)
+  weak.pivot.set(0, 30)
+  weak.position.set(0, 30)
   const lump = new Graphics()
     .ellipse(0, 0, 84, 58)
     .fill(WHITE)
@@ -424,6 +428,8 @@ export const createKing = () => {
         const grown = at === null ? 0 : ramp(beat, at, at + 0.2)
         scar.visible = grown > 0 && !isBroken
         scar.scale.set(grown * (1 + 0.12 * beating))
+        // In the end only his nose matters.
+        scar.alpha = 1 - 0.75 * comes
       })
       const isOutAt = (i: number) => {
         const at = blows[i] ?? null
@@ -461,7 +467,14 @@ export const createKing = () => {
         graphics.tint = mixColors(color, palette.low, 0.4 * scatter(salt, 6))
       }
       weak.visible = comes > 0 && struck === null
-      nose.tint = mixColors(color, palette.low, 0.12)
+      weak.scale.set(1.25 + 0.3 * pulse(beat, 2))
+      // It swells, and gets red.
+      nose.tint = mixColors(
+        mixColors(color, palette.low, 0.12),
+        0xf0506a,
+        0.8 * comes,
+      )
+      nose.scale.set(1 + 0.12 * comes)
       for (const brow of brows) brow.tint = mixColors(color, palette.high, 0.25)
       const isBlinking = Math.floor(beat) % 14 === 0 && rage < 1
       eyes.forEach(({ eye, ball, pupil }, i) => {

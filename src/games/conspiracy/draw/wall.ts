@@ -111,7 +111,7 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
       container.mask = isRising ? above : null
       cracks.visible = isWhole && missed === null
       cracks.position.set(0, CHEST - GROUND + 3 * pulse(beat))
-      const stone = mixColors(palette.middle, palette.rim, 0.42)
+      const stone = mixColors(palette.middle, palette.foe, 0.52)
       for (const { block, x, y, row, shade } of blocks) {
         block.tint = mixColors(stone, palette.near, shade)
         const age = struck === null ? -1 : beat - fallsAt(row, struck)
