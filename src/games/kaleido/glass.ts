@@ -147,6 +147,7 @@ const createGlass = () => {
   let changeSteps = 1
   /** Whether the old picture is still to be kept, for its pieces. */
   let isToKeep = false
+  let isWarm = false
   let light = 1
   let flowedBefore = { inward: 0, along: 0 }
   let flowed = flowedBefore
@@ -244,6 +245,22 @@ const createGlass = () => {
         SHARPEST,
         Math.max(1, (renderer.height * renderer.resolution) / FIELD.height),
       )
+      if (!isWarm) {
+        isWarm = true
+        // The graphics card gets ready for each way of drawing as it is first used,
+        // which takes a while. So all of them are used before a run gets going, and
+        // not in the middle of the first crack.
+        renderer.render({ container: brushes, target: fresh })
+        renderer.render({ container: trailMesh, target: nextTrails })
+        renderer.render({ container: glassMesh, target: glass })
+        renderer.render({ container: kept, target: old })
+        pieces.show(0)
+        renderer.render({
+          container: pieces.element,
+          target: glass,
+          clear: false,
+        })
+      }
       const isJoining = change === "joins" && changed < 1
       if (isToKeep) renderer.render({ container: kept, target: old })
       isToKeep = false
