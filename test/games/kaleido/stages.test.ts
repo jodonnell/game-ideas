@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
+  BAR_BEATS,
   beatAt,
-  STAGE_BEATS,
   stageAt,
   stageStart,
 } from "@/src/games/kaleido/sim/stages"
@@ -14,13 +14,14 @@ describe("the stages", () => {
     expect(stageStart(0)).toBe(0)
     for (const stage of STAGES) {
       expect(stageStart(stage + 1) - stageStart(stage)).toBe(
-        STAGE_BEATS * stageAt(stage).beatSteps,
+        stageAt(stage).bars * BAR_BEATS * stageAt(stage).beatSteps,
       )
     }
   })
 
-  it("each last about ten seconds", () => {
-    for (const stage of STAGES) {
+  it("each last about ten seconds, but for a shorter first one", () => {
+    expect(stageStart(1)).toBeLessThan(stageStart(2) - stageStart(1))
+    for (const stage of STAGES.slice(1)) {
       const steps = stageStart(stage + 1) - stageStart(stage)
       expect(Math.round(steps / STEPS_PER_SECOND)).toBeGreaterThanOrEqual(8)
       expect(Math.round(steps / STEPS_PER_SECOND)).toBeLessThanOrEqual(12)

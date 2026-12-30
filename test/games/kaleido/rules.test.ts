@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
-import { BAR_BEATS } from "@/src/games/kaleido/sim/patterns"
 import {
   AGAIN_AFTER,
   begin,
@@ -8,7 +7,7 @@ import {
   type State,
 } from "@/src/games/kaleido/sim/rules"
 import { isPast } from "@/src/games/kaleido/sim/shapes"
-import { stageAt, stageStart } from "@/src/games/kaleido/sim/stages"
+import { BAR_BEATS, stageAt, stageStart } from "@/src/games/kaleido/sim/stages"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { dangerIn, placesWithAWay } from "./wayThrough"

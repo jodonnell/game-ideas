@@ -1,11 +1,5 @@
 import { createInstruments, type Instruments } from "./instruments"
-import {
-  PER_BEAT,
-  PER_STAGE,
-  playArrival,
-  playMoment,
-  type Desk,
-} from "./score"
+import { PER_BEAT, perStage, playArrival, playMoment, type Desk } from "./score"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Shape } from "./sim/shapes"
 import { beatAt, stageAt, stageStart } from "./sim/stages"
@@ -105,7 +99,7 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
           playMoment(play, sound.desk, moment)
         }
         next =
-          next.sixteenth + 1 < PER_STAGE
+          next.sixteenth + 1 < perStage(next.stage)
             ? { ...next, sixteenth: next.sixteenth + 1 }
             : { stage: next.stage + 1, sixteenth: 0 }
       }

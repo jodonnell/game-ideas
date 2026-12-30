@@ -3,43 +3,49 @@
  * happens is counted in beats, of a whole number of steps each.
  */
 
-export const STAGE_BEATS = 24
+export const BAR_BEATS = 4
 
 type Stage = Readonly<{
+  bars: number
   /** How many steps a beat takes. */
   beatSteps: number
   /** How far shapes come in a step, in units of the field. */
   speed: number
 }>
 
+// The first is short, as the game is about what comes after it.
 const STAGES: readonly Stage[] = [
-  { beatSteps: 28, speed: 3 },
-  { beatSteps: 27, speed: 3 },
-  { beatSteps: 26, speed: 3.1 },
-  { beatSteps: 25, speed: 3.4 },
-  { beatSteps: 24, speed: 3.8 },
-  { beatSteps: 23, speed: 4.2 },
-  { beatSteps: 22, speed: 4.6 },
+  { bars: 4, beatSteps: 28, speed: 3 },
+  { bars: 6, beatSteps: 27, speed: 3 },
+  { bars: 6, beatSteps: 26, speed: 3.1 },
+  { bars: 6, beatSteps: 25, speed: 3.4 },
+  { bars: 6, beatSteps: 24, speed: 3.8 },
+  { bars: 6, beatSteps: 23, speed: 4.2 },
+  { bars: 6, beatSteps: 22, speed: 4.6 },
 ]
 
 /** The last one goes on and on. */
 export const stageAt = (stage: number): Stage =>
   STAGES[Math.min(stage, STAGES.length - 1)]
 
+/** How many steps a stage lasts. */
+const lengthOf = (stage: number) => {
+  const { bars, beatSteps } = stageAt(stage)
+  return bars * BAR_BEATS * beatSteps
+}
+
 /** The step of a run in which a stage begins. */
 export const stageStart = (stage: number): number =>
-  stage === 0
-    ? 0
-    : stageStart(stage - 1) + STAGE_BEATS * stageAt(stage - 1).beatSteps
+  stage === 0 ? 0 : stageStart(stage - 1) + lengthOf(stage - 1)
 
 /** In which stage a step is, and how many beats into it. */
 export const beatAt = (step: number): { stage: number; beat: number } => {
   let stage = 0
   let left = step
   for (;;) {
-    const { beatSteps } = stageAt(stage)
-    if (left < STAGE_BEATS * beatSteps) return { stage, beat: left / beatSteps }
-    left -= STAGE_BEATS * beatSteps
+    const length = lengthOf(stage)
+    if (left < length) return { stage, beat: left / stageAt(stage).beatSteps }
+    left -= length
     stage += 1
   }
 }

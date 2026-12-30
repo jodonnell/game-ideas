@@ -12,7 +12,7 @@ import { ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
 import { pointsAt, type Shape } from "./sim/shapes"
-import { beatAt, STAGE_BEATS, stageAt } from "./sim/stages"
+import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
 
@@ -153,7 +153,8 @@ export const createView = (field: Container): View<State> => {
       const place = between(before.place, now.place, alpha)
       const announced = Math.max(
         0,
-        (beat - STAGE_BEATS + ANNOUNCED_BEATS) / ANNOUNCED_BEATS,
+        (beat - stageAt(stage).bars * BAR_BEATS + ANNOUNCED_BEATS) /
+          ANNOUNCED_BEATS,
       )
 
       // The glass gives a little more on each beat, and snaps back as it cracks.

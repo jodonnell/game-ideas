@@ -1,19 +1,19 @@
 import type { Instruments } from "./instruments"
-import { BAR_BEATS } from "./sim/patterns"
-import { STAGE_BEATS } from "./sim/stages"
+import { BAR_BEATS, stageAt } from "./sim/stages"
 
 /** The beat is written in sixteenths. */
 export const PER_BEAT = 4
-export const PER_STAGE = STAGE_BEATS * PER_BEAT
 const PER_BAR = BAR_BEATS * PER_BEAT
+export const perStage = (stage: number) => stageAt(stage).bars * PER_BAR
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10]
 /** A step of the scale, in semitones. The scale goes on above and below. */
 const inScale = (degree: number) =>
   MINOR[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7)
 
-/** The step of the scale that each bar of a stage is built on. */
-const ROOTS = [0, 0, 5, 2, 6, 4]
+/** The step of the scale that a bar is built on. The first stage is shorter. */
+const rootOf = (stage: number, bar: number) =>
+  (stage === 0 ? [0, 5, 6, 4] : [0, 0, 5, 2, 6, 4])[bar]
 /** Each crack lifts the music to another key. */
 const KEYS = [0, 3, 5, -4, -2, 1]
 
@@ -82,12 +82,12 @@ export const playMoment = (
   const bar = Math.floor(sixteenth / PER_BAR)
   const inBar = sixteenth % PER_BAR
   const inBeat = sixteenth % PER_BEAT
-  const root = ROOTS[bar]
+  const root = rootOf(stage, bar)
   const key = KEYS[stage % KEYS.length]
   const note = (degree: number) => key + inScale(root + degree)
   /** After a crack there is only the tune, before all of it comes back at once. */
   const isBreak = stage > 0 && bar === 0
-  const left = PER_STAGE - sixteenth
+  const left = perStage(stage) - sixteenth
 
   if (left === PER_BAR) play.riser(desk.drums, at, left * length, 0.16)
 
@@ -143,7 +143,7 @@ export const playArrival = (
   { stage, sixteenth, at }: Moment,
   stones: number,
 ) => {
-  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
+  const root = rootOf(stage, Math.floor(sixteenth / PER_BAR))
   const key = KEYS[stage % KEYS.length]
   const up = (Math.floor(sixteenth / PER_BEAT) % BAR_BEATS) * 2
   const volume = 0.07 + stones * 0.008

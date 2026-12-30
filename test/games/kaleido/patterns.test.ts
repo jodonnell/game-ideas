@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { TURN } from "@/src/games/kaleido/sim/circle"
-import {
-  BAR_BEATS,
-  BARS,
-  patternsIn,
-  shapesOf,
-  turnsIn,
-} from "@/src/games/kaleido/sim/patterns"
+import { patternsIn, shapesOf, turnsIn } from "@/src/games/kaleido/sim/patterns"
 import { isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
-import { stageAt } from "@/src/games/kaleido/sim/stages"
+import { BAR_BEATS, stageAt } from "@/src/games/kaleido/sim/stages"
 import { dangerIn, placesHit, placesWithAWay, withRoom } from "./wayThrough"
 
 /** From the eighth on, only the mirrors turn, and the patterns turn with them. */
 const STAGES = [0, 1, 2, 3, 4, 5, 6, 7]
 
-const ALL_BARS = Array.from({ length: BARS - 1 }, (_, i) => i + 1)
+const barsOf = (stage: number) =>
+  Array.from({ length: stageAt(stage).bars - 1 }, (_, i) => i + 1)
 
 /** Each pattern of a stage, each way it can come, in a bar that begins at step 0. */
 const allIn = (stage: number, bars: readonly number[]) =>
@@ -38,7 +33,7 @@ const pastAt = (shapes: readonly Shape[]) => {
 }
 
 describe.each(STAGES)("the patterns of stage %i", (stage) => {
-  const all = allIn(stage, ALL_BARS)
+  const all = allIn(stage, barsOf(stage))
   const bar = BAR_BEATS * stageAt(stage).beatSteps
   // By then all that any of them has is past, so that the next one is alone.
   const to = Math.max(...all.map(({ shapes }) => pastAt(shapes)))
@@ -72,7 +67,7 @@ describe.each(STAGES)("the patterns of stage %i", (stage) => {
 
   it("each hit who only stands still, but for the first ones of a run", () => {
     const last = new Set(
-      allIn(stage, ALL_BARS.slice(-1)).map(({ name }) => name),
+      allIn(stage, barsOf(stage).slice(-1)).map(({ name }) => name),
     )
     const harmless = patterns.filter(
       ({ name, danger }) => last.has(name) && placesHit(danger).length < TURN,
