@@ -8,9 +8,9 @@ import { createEffects } from "./draw/effects"
 import { createFigure, type Figure } from "./draw/figure"
 import { createHud } from "./draw/hud"
 import { createNumbers } from "./draw/numbers"
-import { arrivesAt, arriving } from "./draw/arrival"
+import { arriving } from "./draw/arrival"
 import { createReactions, STARTLED } from "./draw/reactions"
-import { LAST_FIGHT } from "./sim/fights"
+import { arrivesAt, LAST_FIGHT } from "./sim/fights"
 import { createRoom } from "./draw/room"
 import { SOUNDS } from "./draw/sounds"
 import {
@@ -98,7 +98,7 @@ export const createView = (field: Container): View<State> => {
     advice.step(now)
     react(before, now, isNew)
     now.enemies.forEach((each) => {
-      if (since !== arrivesAt(each)) return
+      if (since !== arrivesAt(each.id)) return
       effects.dust(each.x, 10)
       camera.jolt(each.kind === "knight" ? 0.7 : 0.25, 0)
       SOUNDS.land()

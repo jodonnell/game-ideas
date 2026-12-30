@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { arrivesAt, LAST_FIGHT } from "@/src/games/random-encounter/sim/fights"
 import {
   begin,
   outcome,
@@ -8,7 +9,7 @@ import {
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { playWell } from "./bot"
-import { after, until } from "./hands"
+import { after, LIGHT, until } from "./hands"
 
 const LONG = 180 * STEPS_PER_SECOND
 
@@ -55,6 +56,25 @@ describe("the three fights", () => {
     const ready = { ...begin(1), enemies: attacksAtOnce(begin(1)) }
     expect(after(ready, NO_INPUT, calm).enemies[0].act).toBe("free")
     expect(after(ready, NO_INPUT, calm + 1).enemies[0].act).toBe("lunge")
+  })
+
+  it("leave everybody alone until they have come in", () => {
+    const close = (state: State): State => ({
+      ...state,
+      enemies: state.enemies.map((each) => ({
+        ...each,
+        x: state.player.x + 60,
+      })),
+    })
+    const start = close(begin(1))
+    const [{ health }] = start.enemies
+    const [slime] = after(start, LIGHT, arrivesAt(1)).enemies
+    expect(slime.health).toBe(health)
+    expect(after(start, LIGHT, begin(1).calm).enemies[0].health).toBeLessThan(
+      health,
+    )
+    // They are all there before any of them may attack.
+    expect(arrivesAt(LAST_FIGHT + 1)).toBeLessThan(begin(1).calm)
   })
 
   it("begin with a slime that gives more time than the next one", () => {

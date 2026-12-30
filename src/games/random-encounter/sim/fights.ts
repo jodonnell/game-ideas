@@ -28,6 +28,9 @@ const FIGHTS: readonly (readonly Place[])[] = [
 ]
 export const LAST_FIGHT = FIGHTS.length - 1
 
+/** In which step of a fight they are there: one after the other. */
+export const arrivesAt = (id: number): number => 23 + id * 5
+
 /** How much nearer than their place somebody may begin */
 const NEARER = 70
 /** How much longer than they would somebody may wait */
@@ -47,7 +50,12 @@ export const enemiesFor = (
     const way = Math.sign(at) * (side.value === 0 ? 1 : -1)
     const x = FIELD.width / 2 + way * (Math.abs(at) - nearer.value)
     const enemy = newFighter(kind, i + 1, x, way < 0 ? 1 : -1)
-    return { ...enemy, slow, rest: rest + longer.value }
+    return {
+      ...enemy,
+      slow,
+      grace: arrivesAt(enemy.id),
+      rest: rest + longer.value,
+    }
   })
   return { enemies, random: drawn }
 }
