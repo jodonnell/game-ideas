@@ -15,8 +15,8 @@ const SEATS: Readonly<Record<Instrument, number>> = {
   timpani: 0.3,
   boom: 0,
   cymbal: 0.2,
+  swell: 0.2,
   footfall: 0,
-  swish: 0,
 }
 
 /** Every sound that was made so far, as making one takes some milliseconds. */
@@ -68,6 +68,7 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
   limiter.ratio.value = 8
   limiter.attack.value = 0.002
   limiter.release.value = 0.12
+  all.gain.value = 0.8
   all.connect(limiter).connect(context.destination)
 
   const hall = context.createConvolver()
@@ -106,8 +107,13 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
     // What is soft is heard from further away.
     const distance = context.createGain()
     distance.gain.value = 0.42 - 0.27 * force
+    // Whatever is played softly sounds duller too.
+    const tone = context.createBiquadFilter()
+    tone.type = "lowpass"
+    tone.Q.value = 0.3
+    tone.frequency.value = 900 + 15000 * force ** 2
     const seat = seats.get(sound.instrument)
-    if (seat) source.connect(loudness).connect(seat)
+    if (seat) source.connect(tone).connect(loudness).connect(seat)
     loudness.connect(distance).connect(hall)
     source.start(time)
     if (length !== undefined) source.stop(time + length + 7 * RELEASE)

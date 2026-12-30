@@ -11,7 +11,7 @@ type Pitched =
   | "piccolo"
   | "pan"
   | "timpani"
-type Unpitched = "boom" | "cymbal" | "footfall" | "swish"
+type Unpitched = "boom" | "cymbal" | "swell" | "footfall"
 export type Instrument = Pitched | Unpitched
 
 type Ways = Readonly<{
@@ -50,6 +50,9 @@ const LOW = 42
 const HIGHEST_BASSOON = 58
 const forBassoon = (pitch: number) =>
   pitch - 12 * Math.max(0, Math.ceil((pitch - HIGHEST_BASSOON) / 12))
+
+/** In the loud part, where the cymbal plays, only the accents are above this. */
+const isAccented = (force: number) => force > 0.85
 
 const RIP_SECONDS = 0.018
 
@@ -110,8 +113,8 @@ export const arrange = (note: Note): readonly Sound[] => {
     }
     case "clash":
       return [
-        noise("cymbal", { volume: 0.5, length: isWild ? 0.9 : 0.35 }),
-        ...(isWild ? [noise("boom", { volume: 0.7 })] : []),
+        noise("cymbal", { volume: 0.85, length: isWild ? 1.1 : 0.35 }),
+        ...(isWild ? [noise("boom", { volume: 1.1 })] : []),
       ]
     case "hit":
       return [
@@ -125,23 +128,27 @@ export const arrange = (note: Note): readonly Sound[] => {
         on("bassoon", forBassoon(low), { volume: 0.5, length: 0.8 * seconds }),
       ]
     case "plucks":
-      return pitches.map((pitch) => on("pluck", pitch, { volume: 0.35 }))
+      return pitches.map((pitch) => on("pluck", pitch, { volume: 0.5 }))
     case "bows":
       return pitches.map((pitch) =>
         on(seconds > 0.4 ? "shiver" : "bow", pitch, {
-          volume: 0.3,
+          volume: 0.46,
           length: 0.85 * seconds,
         }),
       )
     case "horns":
       return pitches.map((pitch) =>
-        on("horn", pitch, { volume: 0.26, length: 0.85 * seconds }),
+        on("horn", pitch, { volume: 0.44, length: 0.85 * seconds }),
       )
     case "drums":
-      return [on("timpani", low, { volume: seconds < 0.1 ? 0.35 : 0.7 })]
+      return [on("timpani", low, { volume: seconds < 0.1 ? 1 : 1.15 })]
     case "cymbal":
-      return [
-        noise("cymbal", { volume: 0.16, length: force > 0.8 ? 0.16 : 0.05 }),
-      ]
+      if (seconds > 1) return [noise("swell", { volume: 0.7, length: seconds })]
+      return isAccented(force)
+        ? [
+            noise("cymbal", { volume: 0.42, length: 0.2 }),
+            noise("boom", { volume: 0.8 }),
+          ]
+        : [noise("cymbal", { volume: 0.22, length: 0.05 })]
   }
 }

@@ -357,6 +357,8 @@ const PLAYED: Readonly<
     ...phrase(50, repeat(24, "b1:2> b1:2 b1:2> b1:2")),
     ...phrase(76, repeat(2, "b1:2 b1:2 b1:2 b1:2")),
     ...phrase(80, repeat(2, "b1:2 b1:2 b1:2 b1:2")),
+    ...phrase(86, ["-:4 b1:12"]),
+    ...phrase(88, ["b1:2> b1:2> -:4"]),
   ],
 }
 

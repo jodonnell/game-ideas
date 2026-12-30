@@ -115,8 +115,9 @@ const pushedWays = ({ move }: GameInput): readonly Action[] => [
   ...(move.x > PUSHED ? (["strike"] as const) : []),
 ]
 
+/** How hard a note is played: the accents most, and what is off the beat least. */
 const forceOf = ({ at, isAccented }: Tone) =>
-  loudnessAt(at) * (isAccented ? 1 : 0.75)
+  loudnessAt(at) * (isAccented ? 1 : Number.isInteger(at) ? 0.78 : 0.68)
 
 const noteOf = (tone: Tone, voice: Voice, at = stepAt(tone.at)): Note => ({
   at,

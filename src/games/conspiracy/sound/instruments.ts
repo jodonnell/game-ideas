@@ -486,14 +486,18 @@ const footfall = (rate: number): Samples => {
   return level(samples, rate)
 }
 
-/** The air that something sweeps out of its way. */
-const swish = (rate: number): Samples => {
-  const samples = new Float32Array(Math.floor(0.3 * rate))
-  addHiss(samples, rate, 1, 500, 1500, 1, 31)
+/** A cymbal that is rubbed with sticks, louder and louder. */
+const swell = (rate: number): Samples => {
+  const seconds = 1.9
+  const samples = new Float32Array(Math.floor(seconds * rate))
+  addHiss(samples, rate, 1, 1500, 12000, 99, 31)
+  addHiss(samples, rate, 0.8, 300, 2000, 99, 32)
   for (let i = 0; i < samples.length; i += 1) {
-    samples[i] *= Math.sin((Math.PI * i) / samples.length) ** 3
+    const time = i / rate
+    const shiver = 0.8 + 0.2 * Math.sin(TAU * 19 * time)
+    samples[i] *= 0.5 * shiver * (time / seconds) ** 2.2
   }
-  return level(samples, rate)
+  return samples
 }
 
 /** The echo of a hall inside a mountain, for one ear. */
@@ -532,7 +536,7 @@ const INSTRUMENTS = {
   boom: (_: number, rate: number) => boom(rate),
   cymbal: (_: number, rate: number) => cymbal(rate),
   footfall: (_: number, rate: number) => footfall(rate),
-  swish: (_: number, rate: number) => swish(rate),
+  swell: (_: number, rate: number) => swell(rate),
 }
 
 /** Makes a note, at so many samples a second. */
