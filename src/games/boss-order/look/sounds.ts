@@ -159,11 +159,16 @@ const SOUNDS = {
 
 /** Plays made-up sounds, of notes that may come some steps later. */
 export const createSounds = () => {
+  let played = 0
   let toCome: Readonly<{ note: Note; stepsLeft: number }>[] = []
   return {
     play(name: keyof typeof SOUNDS) {
       const notes: readonly Note[] = SOUNDS[name]
-      for (const note of notes) {
+      // A little higher or lower each time, as a shot is heard so often.
+      played += 1
+      const pitch = 1 + 0.07 * Math.sin(played * 2.4)
+      for (const each of notes) {
+        const note = { ...each, from: each.from * pitch, to: each.to * pitch }
         if (note.after) toCome.push({ note, stepsLeft: note.after })
         else playSound(note)
       }
