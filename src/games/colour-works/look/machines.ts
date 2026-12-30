@@ -9,7 +9,8 @@ import {
 import {
   centreOf,
   isInlet,
-  lakeAt,
+  lakeBeside,
+  middleOfLake,
   neighbour,
   opposite,
   SIDES,
@@ -45,10 +46,10 @@ const pumpBody = new GraphicsContext()
 /** From the lake to a pump. */
 const hose = new GraphicsContext()
   .moveTo(8, 0)
-  .lineTo(33, 0)
+  .lineTo(38, 0)
   .stroke({ width: 13, color: DARK, cap: "round" })
   .moveTo(8, 0)
-  .lineTo(33, 0)
+  .lineTo(38, 0)
   .stroke({ width: 7, color: SHADE, cap: "round" })
 
 const mixerBody = new GraphicsContext()
@@ -122,9 +123,13 @@ const createMixerParts = () => {
 }
 
 const createHose = (cell: number) => {
-  const wet = SIDES.filter((side) => lakeAt(neighbour(cell, side) ?? cell))
   const line = new Graphics(hose)
-  line.rotation = angleOf(wet[0] ?? "left")
+  const paint = lakeBeside(cell)
+  if (paint) {
+    const lake = middleOfLake(paint)
+    const { x, y } = centreOf(cell)
+    line.rotation = Math.atan2(lake.y - y, lake.x - x)
+  }
   return line
 }
 

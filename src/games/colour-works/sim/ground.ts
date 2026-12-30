@@ -101,6 +101,16 @@ const LAKES_BESIDE = [...KINDS].map((_, cell) =>
 /** The paint that a pump gets here, or null if no lake is next to it. */
 export const lakeBeside = (cell: number): Colour | null => LAKES_BESIDE[cell]
 
+export const middleOfLake = (paint: Colour): Vector => {
+  const cells = [...KINDS].flatMap((_, cell) =>
+    lakeAt(cell) === paint ? [centreOf(cell)] : [],
+  )
+  return {
+    x: cells.reduce((sum, { x }) => sum + x, 0) / cells.length,
+    y: cells.reduce((sum, { y }) => sum + y, 0) / cells.length,
+  }
+}
+
 /** Where paint goes into a part of the picture. */
 export const inletOf = (part: number): number => KINDS.indexOf(`${part}`)
 
