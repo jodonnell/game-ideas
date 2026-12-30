@@ -1,4 +1,4 @@
-import { withoutExit } from "./building"
+import { withoutExit } from "./turning"
 import {
   feedsOf,
   isTaken,

@@ -1,5 +1,6 @@
 import { Container, Graphics } from "pixi.js"
-import { clicked, endDrag, spotFor } from "../sim/building"
+import { clicked, spotFor } from "../sim/building"
+import { endDrag } from "../sim/laying"
 import { isAllPainted, type Thing } from "../sim/factory"
 import { CELL, cellAt, centreOf } from "../sim/ground"
 import type { State } from "../sim/rules"
