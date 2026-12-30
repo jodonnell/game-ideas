@@ -2,6 +2,7 @@ import type { Container } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { createBelts } from "./look/belts"
+import { createContents } from "./look/contents"
 import { createCursor } from "./look/cursor"
 import { createGround } from "./look/ground"
 import { createHints } from "./look/hints"
@@ -30,6 +31,7 @@ export const createView = (field: Container): View<State> => {
   const inlets = createInlets()
   const hints = createHints()
   const cursor = createCursor()
+  const contents = createContents()
   const sparks = createSparks()
   const sign = createSign()
   const toys = createToys({ sparks, pokePicture: picture.poke })
@@ -46,6 +48,7 @@ export const createView = (field: Container): View<State> => {
     sparks.sparks,
     sign.sign,
     cursor.cursor,
+    contents.contents,
   )
   /** When each part was finished, in steps, or null. */
   const finished: (number | null)[] = PARTS.map(() => null)
@@ -92,6 +95,7 @@ export const createView = (field: Container): View<State> => {
       inlets.inlets.alpha = frameLeft(moment)
       hints.draw(now, moment)
       cursor.draw(now, time)
+      contents.draw(now, moment)
     },
     onStep(before, now) {
       steps += 1

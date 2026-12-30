@@ -4,7 +4,7 @@ import { isPainted, type Factory } from "../sim/factory"
 import { CELL, centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
 import { blobLook } from "./belts"
-import { markOf } from "./marks"
+import { createMarked } from "./marked"
 import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
 import { drawIcon } from "./picture"
@@ -30,21 +30,6 @@ const isNear = (a: Colour, b: Colour) =>
   Math.abs(a.red - b.red) < NEAR &&
   Math.abs(a.yellow - b.yellow) < NEAR &&
   Math.abs(a.blue - b.blue) < NEAR
-
-/** A blob of a paint, with the mark of that. */
-const createMarked = () => {
-  const look = new Container()
-  const blob = new Graphics(blobLook)
-  const mark = new Graphics()
-  look.addChild(blob, mark)
-  return {
-    look,
-    show(colour: Colour) {
-      blob.tint = paintOf(colour)
-      mark.context = markOf(colour)
-    },
-  }
-}
 
 /** Comes out over an inlet that got a wrong colour, and tells what it lacks. */
 const createAdvice = (wants: Colour) => {

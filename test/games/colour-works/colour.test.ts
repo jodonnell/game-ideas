@@ -3,7 +3,9 @@ import {
   blend,
   BLUE,
   isClose,
+  MOST_PARTS,
   lackOf,
+  partsOf,
   RED,
   YELLOW,
   type Colour,
@@ -60,6 +62,32 @@ describe("what a colour lacks to be another", () => {
   it("leaves out what is hardly missing next to the rest", () => {
     const nearlyRed = blend([RED, RED, RED, RED, RED, RED, YELLOW])
     expect(lackOf(nearlyRed, blend([RED, YELLOW, BLUE, BLUE]))).toEqual([BLUE])
+  })
+})
+
+describe("the parts of a colour", () => {
+  it("are as many of each paint as went into it", () => {
+    expect(partsOf(BLUE)).toEqual([BLUE])
+    expect(partsOf(GREEN)).toEqual([YELLOW, BLUE])
+    expect(partsOf(blend([YELLOW, BLUE, YELLOW]))).toEqual([
+      YELLOW,
+      YELLOW,
+      BLUE,
+    ])
+  })
+
+  it("are counted through mixes of mixes", () => {
+    expect(partsOf(blend([RED, GREEN]))).toEqual([RED, RED, YELLOW, BLUE])
+  })
+
+  it("stay few enough to count, also after many mixes", () => {
+    let mix: Colour = RED
+    for (const paint of [BLUE, YELLOW, RED, BLUE, YELLOW, RED]) {
+      mix = blend([mix, paint])
+      const parts = partsOf(mix)
+      expect(parts.length).toBeLessThanOrEqual(MOST_PARTS)
+      expect(isClose(blend(parts), mix)).toBe(true)
+    }
   })
 })
 

@@ -39,3 +39,32 @@ export const lackOf = (colour: Colour, wanted: Colour): readonly Colour[] => {
     .filter(({ share }) => share > 0 && share > most * 0.6)
     .map(({ paint }) => paint)
 }
+
+/** More than so many parts can't be counted at a glance. */
+export const MOST_PARTS = 12
+/** How far off the parts of a colour may be, together, to be told as that. */
+const ROUGHLY = 0.03
+
+/** How many equal parts of each paint make a colour: as few as tell it well. */
+export const partsOf = (colour: Colour): readonly Colour[] => {
+  const paints = [
+    { paint: RED, share: colour.red },
+    { paint: YELLOW, share: colour.yellow },
+    { paint: BLUE, share: colour.blue },
+  ]
+  const tries = Array.from({ length: MOST_PARTS }, (_, i) => {
+    const counts = paints.map(({ share }) => Math.round(share * (i + 1)))
+    const sum = counts.reduce((all, count) => all + count, 0)
+    const off = paints.reduce(
+      (all, { share }, at) => all + Math.abs(share - counts[at] / sum),
+      0,
+    )
+    return { counts, off: sum > 0 && sum <= MOST_PARTS ? off : Infinity }
+  })
+  const best =
+    tries.find(({ off }) => off < ROUGHLY) ??
+    tries.toSorted((a, b) => a.off - b.off)[0]
+  return paints.flatMap(({ paint }, at) =>
+    Array.from({ length: best.counts[at] }, () => paint),
+  )
+}
