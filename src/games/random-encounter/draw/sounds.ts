@@ -1,180 +1,104 @@
 import { playSound } from "@/src/session/sound"
 
+type Tone = readonly [
+  from: number,
+  to: number,
+  seconds: number,
+  volume: number,
+  wave?: OscillatorType,
+]
+
+/** Each is a few tones at once: a deep one is felt, and a high one is heard. */
+const sound =
+  (...tones: readonly Tone[]) =>
+  () => {
+    for (const [from, to, seconds, volume, wave] of tones) {
+      playSound({ from, to, seconds, volume, wave })
+    }
+  }
+
 /** Many short tones of any pitch are nearly a noise: something breaks. */
 const crunch = (count: number, seconds: number, volume: number) => {
   for (let i = 0; i < count; i += 1) {
     const from = 180 * 14 ** Math.random()
+    const length = seconds * (0.3 + Math.random())
     playSound({
       from,
       to: from * 0.4,
-      seconds: seconds * (0.3 + Math.random()),
-      wave: "sawtooth",
+      seconds: length,
       volume,
+      wave: "sawtooth",
     })
   }
 }
 
-/** Each is a few made-up tones at once: a deep one is felt, a high one is heard. */
+const thud = sound(
+  [210, 48, 0.28, 0.42, "sine"],
+  [320, 60, 0.14, 0.11, "square"],
+  [2200, 300, 0.05, 0.06, "sawtooth"],
+)
+const boom = sound(
+  [170, 36, 0.5, 0.5, "sine"],
+  [420, 50, 0.26, 0.12, "sawtooth"],
+  [1800, 120, 0.12, 0.06, "square"],
+)
+const thunder = sound(
+  [190, 30, 1, 0.5, "sine"],
+  [95, 40, 1.2, 0.22],
+  [520, 40, 0.4, 0.1, "sawtooth"],
+)
+
 export const SOUNDS = {
-  whoosh: () => playSound({ from: 420, to: 160, seconds: 0.07, volume: 0.05 }),
-  bigWhoosh: () => playSound({ from: 260, to: 80, seconds: 0.16, volume: 0.1 }),
-  light() {
-    playSound({
-      from: 240,
-      to: 90,
-      seconds: 0.08,
-      wave: "square",
-      volume: 0.13,
-    })
-    playSound({
-      from: 1400,
-      to: 500,
-      seconds: 0.03,
-      wave: "sawtooth",
-      volume: 0.07,
-    })
-  },
+  whoosh: sound([420, 160, 0.07, 0.05]),
+  bigWhoosh: sound([260, 80, 0.16, 0.1]),
+  light: sound(
+    [240, 90, 0.08, 0.13, "square"],
+    [1400, 500, 0.03, 0.07, "sawtooth"],
+  ),
   heavy() {
-    crunch(5, 0.09, 0.05)
-    playSound({ from: 170, to: 34, seconds: 0.3, wave: "sine", volume: 0.6 })
-    playSound({
-      from: 320,
-      to: 50,
-      seconds: 0.16,
-      wave: "square",
-      volume: 0.18,
-    })
-    playSound({
-      from: 2200,
-      to: 300,
-      seconds: 0.05,
-      wave: "sawtooth",
-      volume: 0.1,
-    })
+    crunch(5, 0.09, 0.03)
+    thud()
   },
+  /** Somebody flies into another. */
   crash() {
-    crunch(9, 0.22, 0.06)
-    playSound({ from: 130, to: 26, seconds: 0.5, wave: "sine", volume: 0.8 })
-    playSound({
-      from: 420,
-      to: 40,
-      seconds: 0.26,
-      wave: "sawtooth",
-      volume: 0.2,
-    })
-    playSound({
-      from: 1800,
-      to: 120,
-      seconds: 0.12,
-      wave: "square",
-      volume: 0.12,
-    })
-  },
-  block() {
-    playSound({
-      from: 900,
-      to: 760,
-      seconds: 0.14,
-      wave: "square",
-      volume: 0.07,
-    })
-    playSound({ from: 1350, to: 1180, seconds: 0.2, volume: 0.12 })
-    playSound({ from: 140, to: 70, seconds: 0.09, wave: "sine", volume: 0.35 })
-  },
-  clang() {
-    playSound({ from: 1240, to: 1180, seconds: 0.5, volume: 0.1 })
-    playSound({ from: 1890, to: 1840, seconds: 0.35, volume: 0.07 })
+    crunch(9, 0.22, 0.03)
+    boom()
   },
   lastBlow() {
-    crunch(14, 0.4, 0.07)
-    playSound({ from: 110, to: 20, seconds: 0.9, wave: "sine", volume: 0.9 })
-    playSound({ from: 60, to: 28, seconds: 1.1, wave: "triangle", volume: 0.5 })
+    crunch(12, 0.4, 0.03)
+    thunder()
   },
-  hurt() {
-    playSound({
-      from: 210,
-      to: 60,
-      seconds: 0.2,
-      wave: "sawtooth",
-      volume: 0.2,
-    })
-    playSound({ from: 110, to: 40, seconds: 0.25, wave: "sine", volume: 0.5 })
-  },
-  grab: () =>
-    playSound({
-      from: 180,
-      to: 420,
-      seconds: 0.12,
-      wave: "square",
-      volume: 0.09,
-    }),
-  letGo: () =>
-    playSound({
-      from: 520,
-      to: 110,
-      seconds: 0.24,
-      wave: "sawtooth",
-      volume: 0.12,
-    }),
-  land: () =>
-    playSound({ from: 100, to: 40, seconds: 0.12, wave: "sine", volume: 0.35 }),
-  jump: () => playSound({ from: 240, to: 480, seconds: 0.09, volume: 0.07 }),
-  shoot() {
-    playSound({ from: 1300, to: 420, seconds: 0.22, volume: 0.12 })
-  },
+  block: sound(
+    [900, 760, 0.14, 0.07, "square"],
+    [1350, 1180, 0.2, 0.12],
+    [180, 80, 0.09, 0.3, "sine"],
+  ),
+  /** A shield falls. */
+  clang: sound([1240, 1180, 0.5, 0.09], [1890, 1840, 0.35, 0.06]),
+  hurt: sound([210, 60, 0.2, 0.14, "sawtooth"], [150, 50, 0.25, 0.35, "sine"]),
+  grab: sound([180, 420, 0.12, 0.09, "square"]),
+  letGo: sound([520, 110, 0.24, 0.12, "sawtooth"]),
+  land: sound([140, 45, 0.12, 0.32, "sine"]),
+  jump: sound([240, 480, 0.09, 0.07]),
+  shoot: sound([1300, 420, 0.22, 0.12]),
   warn: {
-    lunge: () =>
-      playSound({
-        from: 180,
-        to: 520,
-        seconds: 0.3,
-        wave: "sine",
-        volume: 0.2,
-      }),
-    swing: () =>
-      playSound({
-        from: 620,
-        to: 780,
-        seconds: 0.22,
-        wave: "square",
-        volume: 0.05,
-      }),
-    cast: () =>
-      playSound({
-        from: 500,
-        to: 1500,
-        seconds: 0.6,
-        wave: "sine",
-        volume: 0.09,
-      }),
+    lunge: sound([180, 520, 0.3, 0.2, "sine"]),
+    swing: sound([620, 780, 0.22, 0.05, "square"]),
+    cast: sound([500, 1500, 0.6, 0.09, "sine"]),
   },
-  intoBattle() {
-    playSound({
-      from: 180,
-      to: 1500,
-      seconds: 0.42,
-      wave: "sawtooth",
-      volume: 0.1,
-    })
-    playSound({
-      from: 90,
-      to: 750,
-      seconds: 0.42,
-      wave: "square",
-      volume: 0.07,
-    })
-  },
-  begin() {
-    playSound({ from: 90, to: 45, seconds: 0.5, wave: "sine", volume: 0.6 })
-    playSound({ from: 660, to: 655, seconds: 0.4, volume: 0.1 })
-    playSound({ from: 440, to: 437, seconds: 0.4, volume: 0.1 })
-  },
-  won: () =>
-    [523, 659, 784].forEach((from) =>
-      playSound({ from, to: from * 1.01, seconds: 0.7, volume: 0.1 }),
-    ),
-  beaten: () =>
-    [220, 262, 311].forEach((from) =>
-      playSound({ from, to: from / 2, seconds: 1.2, volume: 0.12 }),
-    ),
+  intoBattle: sound(
+    [180, 1500, 0.42, 0.1, "sawtooth"],
+    [90, 750, 0.42, 0.07, "square"],
+  ),
+  begin: sound(
+    [130, 55, 0.5, 0.45, "sine"],
+    [660, 655, 0.4, 0.1],
+    [440, 437, 0.4, 0.1],
+  ),
+  won: sound([523, 528, 0.7, 0.1], [659, 665, 0.7, 0.1], [784, 791, 0.7, 0.1]),
+  beaten: sound(
+    [220, 110, 1.2, 0.12],
+    [262, 131, 1.2, 0.12],
+    [311, 155, 1.2, 0.12],
+  ),
 } as const

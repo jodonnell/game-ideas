@@ -1,5 +1,5 @@
 import type { Graphics } from "pixi.js"
-import { SHOT, STEADY } from "../sim/attacks"
+import { DAZED, SHOT, STEADY } from "../sim/attacks"
 import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import type { State } from "../sim/rules"
 
@@ -24,6 +24,7 @@ export const drawSigns = (
   clock: number,
 ) => {
   for (const enemy of enemies) {
+    if (enemy.act === "stunned" && enemy.stun === DAZED) drawDaze(over, enemy)
     const attack = attackOf(enemy)
     if (!attack || !isEnemyWinding(enemy)) continue
     const { x, facing, since, height, kind } = enemy
@@ -52,6 +53,17 @@ export const drawSigns = (
       .fill(color)
       .circle(x, y + 15 * pop, 5 * pop)
       .fill(color)
+  }
+}
+
+/** Stars around whoever is dazed: now is the time to hit them. */
+const drawDaze = (g: Graphics, { x, height, kind, since }: Fighter) => {
+  for (let i = 0; i < 3; i += 1) {
+    const angle = since * 0.16 + (i * Math.PI * 2) / 3
+    const y = -height - BODIES[kind].tall - 2 + Math.sin(angle) * 7
+    g.star(x + Math.cos(angle) * 34, y, 5, 10, 5, angle)
+      .fill("#ffe45c")
+      .stroke({ width: 3, color: "#15121f" })
   }
 }
 

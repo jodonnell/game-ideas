@@ -3,39 +3,89 @@ import { FIELD } from "@/src/sim/field"
 
 const WIDE = 1700
 const HIGH = 760
+const TORCHES = [-232, 232]
+const TORCH_HIGH = 262
+/** From the largest and faintest ring of light to the smallest */
+const RINGS = 14
+
+const drawBricks = (wall: Graphics) => {
+  for (let row = 0; row < 15; row += 1) {
+    const y = -HIGH + 10 + row * 50
+    for (let i = -10; i < 10; i += 1) {
+      const x = i * 92 + (row % 2) * 46
+      // Each brick is a little different, and always the same.
+      const chance = Math.abs(Math.sin(row * 12.9 + i * 78.2) * 437.5) % 1
+      wall
+        .roundRect(x + 2, y + 2, 88, 46, 5)
+        .fill(chance > 0.72 ? "#2a2540" : chance > 0.3 ? "#272239" : "#241f35")
+    }
+  }
+}
+
+/** A gate that leads on, deeper down */
+const drawGate = (wall: Graphics) => {
+  wall
+    .moveTo(-128, 0)
+    .lineTo(-128, -190)
+    .arc(0, -190, 128, Math.PI, 0)
+    .lineTo(128, 0)
+    .fill("#3a3255")
+    .moveTo(-104, 0)
+    .lineTo(-104, -190)
+    .arc(0, -190, 104, Math.PI, 0)
+    .lineTo(104, 0)
+    .fill("#120f1c")
+  for (let i = 0; i <= 8; i += 1) {
+    const angle = Math.PI + (i / 8) * Math.PI
+    wall
+      .moveTo(Math.cos(angle) * 106, -190 + Math.sin(angle) * 106)
+      .lineTo(Math.cos(angle) * 126, -190 + Math.sin(angle) * 126)
+      .stroke({ width: 3, color: "#241f35" })
+  }
+  for (const x of [-70, -35, 0, 35, 70]) {
+    const top = -190 - Math.sqrt(104 * 104 - x * x)
+    wall.rect(x - 4, top, 8, -top).fill("#262138")
+  }
+  for (const y of [-70, -160]) wall.rect(-104, y, 208, 8).fill("#262138")
+}
+
+const drawPillar = (wall: Graphics, x: number) => {
+  wall
+    .rect(x - 38, -HIGH, 76, HIGH)
+    .fill("#322b4a")
+    .rect(x - 38, -HIGH, 14, HIGH)
+    .fill("#3e3659")
+    .rect(x + 24, -HIGH, 14, HIGH)
+    .fill("#262039")
+    .rect(x - 50, -30, 100, 30)
+    .fill("#3a3255")
+    .rect(x - 50, -30, 100, 6)
+    .fill("#4a4169")
+}
 
 /** The dungeon behind the fight. The floor is at y 0. Its torches flicker. */
 export const createRoom = (parent: Container) => {
-  const wall = new Graphics().rect(-WIDE / 2, -HIGH, WIDE, HIGH).fill("#262138")
-  for (let row = 0; row < 11; row += 1) {
-    const y = -HIGH + 46 + row * 56
-    for (let i = -10; i < 10; i += 1) {
-      // Each brick is a little different, and always the same.
-      const chance = Math.abs(Math.sin(row * 12.9 + i * 78.2) * 437.5) % 1
-      const x = i * 104 + (row % 2) * 52
-      if (chance < 0.42) continue
-      wall
-        .roundRect(x + 4, y + 4, 96, 48, 6)
-        .fill(chance > 0.8 ? "#322b49" : "#2c2641")
-    }
-  }
-  for (const x of [-560, -190, 190, 560]) {
-    wall.rect(x - 34, -HIGH, 68, HIGH).fill("#1d192c")
-    wall.rect(x - 46, -34, 92, 34).fill("#1d192c")
-    wall.rect(x - 24, -HIGH, 8, HIGH - 40).fill("#2a2440")
-  }
+  const wall = new Graphics().rect(-WIDE / 2, -HIGH, WIDE, HIGH).fill("#1c182a")
+  drawBricks(wall)
+  drawGate(wall)
+  for (const x of [...TORCHES, -560, 560]) drawPillar(wall, x)
+
   const floor = new Graphics()
     .rect(-WIDE / 2, 0, WIDE, 300)
-    .fill("#3b3350")
-    .rect(-WIDE / 2, 0, WIDE, 7)
-    .fill("#584c74")
+    .fill("#4a3f5e")
+    .rect(-WIDE / 2, 0, WIDE, 6)
+    .fill("#74668f")
   for (let i = -9; i <= 9; i += 1) {
     floor
-      .moveTo(i * 90, 8)
-      .lineTo(i * 150, 200)
-      .stroke({ width: 3, color: "#302a43" })
+      .moveTo(i * 96, 6)
+      .lineTo(i * 158, 200)
+      .stroke({ width: 3, color: "#3c334e" })
   }
-  floor.rect(-WIDE / 2, 44, WIDE, 3).fill("#302a43")
+  floor
+    .rect(-WIDE / 2, 30, WIDE, 3)
+    .fill("#3c334e")
+    .rect(-WIDE / 2, 76, WIDE, 4)
+    .fill("#3c334e")
 
   const glow = new Graphics()
   const torches = new Graphics()
@@ -48,27 +98,25 @@ export const createRoom = (parent: Container) => {
     draw(clock: number) {
       glow.clear()
       torches.clear()
-      for (const x of [-375, 0, 375]) {
+      for (const x of TORCHES) {
         const flicker =
           Math.sin(clock * 0.21 + x) * 3 + Math.sin(clock * 0.37 + x * 2) * 2
-        const y = -330
-        for (const [radius, alpha] of [
-          [190, 0.05],
-          [130, 0.07],
-          [76, 0.1],
-        ]) {
-          glow
-            .circle(x, y, radius + flicker * 2)
-            .fill({ color: "#ffb14a", alpha })
+        const y = -TORCH_HIGH
+        for (let i = 0; i < RINGS; i += 1) {
+          const radius = 230 * (1 - i / RINGS) + flicker
+          glow.circle(x, y, radius).fill({ color: "#ff9a3c", alpha: 0.014 })
         }
-        torches.roundRect(x - 6, y + 14, 12, 46, 4).fill("#5a4632")
-        torches.rect(x - 13, y + 10, 26, 9).fill("#7a6248")
         torches
-          .moveTo(x - 12, y + 10)
-          .quadraticCurveTo(x - 16, y - 12, x + flicker, y - 32 - flicker)
-          .quadraticCurveTo(x + 16, y - 10, x + 12, y + 10)
-          .fill("#ff9838")
-        torches.ellipse(x, y, 6, 10 + flicker / 2).fill("#ffe08a")
+          .roundRect(x - 5, y + 14, 10, 40, 4)
+          .fill("#15121f")
+          .rect(x - 12, y + 10, 24, 8)
+          .fill("#15121f")
+          .moveTo(x - 10, y + 10)
+          .quadraticCurveTo(x - 14, y - 8, x + flicker, y - 24 - flicker)
+          .quadraticCurveTo(x + 14, y - 8, x + 10, y + 10)
+          .fill("#d97a30")
+          .ellipse(x, y + 2, 5, 8 + flicker / 2)
+          .fill("#f0bd6a")
       }
     },
   }
