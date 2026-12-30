@@ -2,6 +2,7 @@ import { Graphics, type Container } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { FLOOR, PLATFORMS } from "./sim/arena"
+import { BOSS } from "./sim/boss"
 import { PLAYER } from "./sim/player"
 import type { State } from "./sim/rules"
 
@@ -32,7 +33,10 @@ export const createView = (field: Container): View<State> => {
     .fill("#4fd8e8")
     .rect(8, -34, 20, 8)
     .fill("#f2efe6")
-  field.addChild(drawArena(), player)
+  const boss = new Graphics().circle(0, 0, BOSS.reach).fill("#a99f8f")
+  const bullets = new Graphics()
+  const health = new Graphics()
+  field.addChild(drawArena(), boss, player, bullets, health)
 
   return {
     draw(before, now, alpha) {
@@ -41,6 +45,16 @@ export const createView = (field: Container): View<State> => {
         between(before.player.y, now.player.y, alpha),
       )
       player.scale.x = now.player.facing
+      boss.position.set(now.boss.x, now.boss.y)
+      boss.visible = now.boss.health > 0
+      bullets.clear()
+      for (const { x, y } of now.bullets) {
+        bullets.roundRect(x - 10, y - 3, 20, 6, 3).fill("#fff3b0")
+      }
+      health
+        .clear()
+        .rect(340, 24, (600 * now.boss.health) / BOSS.health, 14)
+        .fill("#e8a04f")
     },
   }
 }

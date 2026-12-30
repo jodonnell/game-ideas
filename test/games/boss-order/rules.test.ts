@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
+import {
+  begin,
+  outcome,
+  step,
+  type State,
+} from "@/src/games/boss-order/sim/rules"
 import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   EARLY_STEPS,
+  FIRE_STEPS,
   LEDGE_STEPS,
   PLAYER,
 } from "@/src/games/boss-order/sim/player"
+import { BOSS } from "@/src/games/boss-order/sim/boss"
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
@@ -165,5 +172,59 @@ describe("jumping", () => {
     expect(step(now, jump).player.fallSpeed).toBeLessThan(0)
     const late = after(now, NO_INPUT, LEDGE_STEPS)
     expect(step(late, jump).player.fallSpeed).toBeGreaterThan(0)
+  })
+})
+
+const shoot: GameInput = {
+  ...NO_INPUT,
+  use: { isDown: true, isPressed: false, isReleased: false },
+}
+
+describe("shooting", () => {
+  it("fires again and again while the button is held", () => {
+    const start = begin(1)
+    expect(step(start, NO_INPUT).bullets).toHaveLength(0)
+    expect(step(start, shoot).bullets).toHaveLength(1)
+    expect(after(start, shoot, 2).bullets).toHaveLength(1)
+    expect(after(start, shoot, FIRE_STEPS + 1).bullets).toHaveLength(2)
+  })
+
+  it("works with either of two buttons, and with a short tap", () => {
+    const { use } = shoot
+    const tap = { isDown: false, isPressed: true, isReleased: true }
+    expect(
+      step(begin(1), { ...NO_INPUT, secondary: use }).bullets,
+    ).toHaveLength(1)
+    expect(step(begin(1), { ...NO_INPUT, use: tap }).bullets).toHaveLength(1)
+  })
+
+  it("sends a bullet straight ahead, until it is out of the arena", () => {
+    const fired = step(step(begin(1), left), shoot)
+    const next = step(fired, NO_INPUT)
+    expect(next.bullets[0].x).toBeLessThan(fired.bullets[0].x)
+    expect(next.bullets[0].y).toBe(fired.bullets[0].y)
+    expect(after(fired, NO_INPUT, LONG).bullets).toHaveLength(0)
+  })
+
+  it("hurts the boss, and uses the bullet up", () => {
+    const start = begin(1)
+    let now = step(start, shoot)
+    while (now.bullets.length > 0) now = step(now, NO_INPUT)
+    expect(now.boss.health).toBe(BOSS.health - 1)
+  })
+})
+
+describe("the end", () => {
+  it("comes when the boss is beaten, and says so with the time", () => {
+    const start = begin(1)
+    const nearly = { ...start, boss: { ...start.boss, health: 1 } }
+    let now = step(nearly, shoot)
+    while (now.boss.health > 0) {
+      expect(outcome(now)).toBeNull()
+      now = step(now, NO_INPUT)
+    }
+    const words = outcome(now)
+    expect(words).toContain((now.steps / STEPS_PER_SECOND).toFixed(1))
+    expect(outcome(after(now, NO_INPUT, LONG))).toBe(words)
   })
 })

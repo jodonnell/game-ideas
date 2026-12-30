@@ -14,6 +14,8 @@ const CUT_SPEED = 330 / STEPS_PER_SECOND
 export const EARLY_STEPS = 7
 /** One can still jump this many steps after leaving a ledge. */
 export const LEDGE_STEPS = 6
+/** From one shot to the next while the button is held. */
+export const FIRE_STEPS = 10
 /** A stick pushed less than this far to a side is only pushed up or down. */
 const PUSHED = 0.3
 
@@ -29,6 +31,8 @@ export type Player = Readonly<{
   jumpWanted: number
   /** For how many steps they can still jump as if they stood. */
   footing: number
+  /** Steps until they can shoot again. It is all of `FIRE_STEPS` as they do. */
+  untilShot: number
 }>
 
 export const newPlayer = (x: number): Player => ({
@@ -39,6 +43,7 @@ export const newPlayer = (x: number): Player => ({
   isStanding: true,
   jumpWanted: 0,
   footing: LEDGE_STEPS,
+  untilShot: 0,
 })
 
 /** What feet at `x` land on as they go down from one height to another. */
@@ -90,5 +95,14 @@ const fall = (player: Player): Player => {
       }
 }
 
+const shoot = (player: Player, { secondary, use }: GameInput): Player => {
+  const wants = [secondary, use].some((each) => each.isDown || each.isPressed)
+  const untilShot = Math.max(0, player.untilShot - 1)
+  return {
+    ...player,
+    untilShot: wants && untilShot === 0 ? FIRE_STEPS : untilShot,
+  }
+}
+
 export const stepPlayer = (player: Player, input: GameInput): Player =>
-  fall(jump(run(player, input), input))
+  shoot(fall(jump(run(player, input), input)), input)
