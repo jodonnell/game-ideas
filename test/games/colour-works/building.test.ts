@@ -471,6 +471,18 @@ describe("a drag over other belts", () => {
     expect(read(state, at(11, 7))).toBe("belt right")
   })
 
+  it("doesn't hook around a line to go against it", () => {
+    const other = drag(START, at(12, 14), at(12, 5))
+    // Diagonally into it, and on the way that it comes from.
+    const pulled = [at(9, 8), at(10, 8), at(11, 8), at(12, 8), at(12, 9)]
+    const state = drag(other, ...pulled)
+    expect(read(state, at(12, 8))).toBe("belt up")
+    expect(read(state, at(13, 8))).toBeNull()
+    expect(read(state, at(12, 9))).toBe("belt up")
+    // But from there it can go on over it.
+    expect(read(drag(other, ...pulled, at(14, 9)), at(14, 9))).not.toBeNull()
+  })
+
   it("goes around a mixer that leads on, and into one that it ends at", () => {
     const mixing = drag(click(START, A), A, RIGHT)
     const past = drag(mixing, at(10, 2), at(10, 8))

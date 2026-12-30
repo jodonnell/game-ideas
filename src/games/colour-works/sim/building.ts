@@ -371,6 +371,15 @@ const wayAround = (laid: Laid, to: number): readonly Side[] => {
   return []
 }
 
+/**
+ * Whether a cell is right beside the end of a line, on another that it has come
+ * into. It would be led into that from behind, which nobody means.
+ */
+const isNextOnLine = ({ things, drag }: Laid, cell: number): boolean =>
+  drag.path[drag.path.length - 1].was?.kind === "belt" &&
+  things[cell]?.kind === "belt" &&
+  SIDES.some((side) => neighbour(endOf(drag), side) === cell)
+
 /** Lays a line on to a cell, or as near to it as it can get. */
 export const dragTo = (laid: Laid, cell: number): Laid => {
   let now = laid
@@ -378,7 +387,11 @@ export const dragTo = (laid: Laid, cell: number): Laid => {
     const from = endOf(now.drag)
     if (from === cell) return now
     const way = wayTowards(now, cell)
-    if (!way) return wayAround(now, cell).reduce(goOne, now)
+    if (!way) {
+      return isNextOnLine(now, cell)
+        ? now
+        : wayAround(now, cell).reduce(goOne, now)
+    }
     now = goOne(now, way)
     if (endOf(now.drag) === from) return now
   }
