@@ -49,20 +49,36 @@ const toInlet = (part: number, { x, y }: Vector): Line => {
   return y === inlet.y ? [{ x, y }, end] : [{ x, y }, { x, y: inlet.y }, end]
 }
 
-/** The paint that a line of belts brings into a cell from a pump. */
+/** The pump or mixer that a line of belts comes from, into a cell. */
+const sourceOf = (
+  things: Factory["things"],
+  start: number,
+  into: Side,
+): number | null => {
+  let back = into
+  let cell = neighbour(start, back)
+  for (let far = 0; far < things.length && cell !== null; far += 1) {
+    const thing = things[cell]
+    if (thing?.kind !== "belt") return thing ? cell : null
+    // Under or over a bridge it goes straight on.
+    const isBridge = thing.lanes.length > 1
+    const feed = isBridge ? back : feedsOf(things, cell)[0]
+    if (!feed) return null
+    back = feed
+    cell = neighbour(cell, back)
+  }
+  return null
+}
+
+/** The paint that a line of belts brings into a cell. */
 const paintInto = (
   things: Factory["things"],
   start: number,
   into: Side,
 ): Colour | null => {
-  let cell = neighbour(start, into)
-  for (let far = 0; far < things.length && cell !== null; far += 1) {
-    const thing = things[cell]
-    if (thing?.kind !== "belt") return thing?.colour ?? null
-    const [feed] = feedsOf(things, cell)
-    cell = feed ? neighbour(cell, feed) : null
-  }
-  return null
+  const source = sourceOf(things, start, into)
+  const thing = source === null ? null : things[source]
+  return thing && thing.kind !== "belt" ? thing.colour : null
 }
 
 /** What to do next, for a player who has never mixed anything. */
@@ -143,10 +159,37 @@ const WANTS: Readonly<Record<PartId, string>> = {
 /** Nothing is built and nothing painted for so long before it is said. */
 const QUIET_SECONDS = 12
 
+/**
+ * A mixer brings a part the right paints but not enough of one, and has no side
+ * left for more.
+ */
+const fullMixerFor = (
+  { things, parts }: Factory,
+  part: number,
+): number | null => {
+  const source = sourceOf(things, inletOf(part), "left")
+  const { wrong } = parts[part]
+  if (source === null || things[source]?.kind !== "mixer" || !wrong) return null
+  const { wants } = PARTS[part]
+  const isSpoilt = (["red", "yellow", "blue"] as const).some(
+    (paint) => wrong[paint] > 0 && wants[paint] === 0,
+  )
+  if (isSpoilt) return null
+  return feedsOf(things, source).length === 3 ? source : null
+}
+
 /** Points to the next part to paint, but not to how. */
 const nudgeFor = ({ factory, drag }: State): Hint | null => {
   const part = PARTS.findIndex((_, each) => !isPainted(factory, each))
   if (drag || part < 0) return null
+  const full = fullMixerFor(factory, part)
+  if (full !== null) {
+    return {
+      words: "This mixer is full. Lead it into another",
+      lines: [],
+      click: centreOf(full),
+    }
+  }
   const click = centreOf(inletOf(part))
   return { words: WANTS[PARTS[part].id], lines: [], click }
 }
