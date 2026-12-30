@@ -16,8 +16,9 @@ const LATER = ["#c45c12", "#ac4508", "#b8520d", "#952f02"]
 const BEGINS = 480
 /** Rows from within are seen so many beats before they arrive, as there is less room. */
 const BEATS_WITHIN = 2.4
-/** After a crack nothing else is there, so the first row shows sooner where they come from. */
+/** After a crack nothing else is there, so the first row from within shows sooner. */
 const FIRST_BEATS_WITHIN = 3.4
+/** Over this way they fade in. */
 const GROWS = 70
 
 type Drawing = Readonly<{

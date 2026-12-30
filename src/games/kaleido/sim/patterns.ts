@@ -27,6 +27,14 @@ const arc = (from: number, to: number): readonly number[] =>
 const allBut = (open: readonly number[]): readonly number[] =>
   arc(0, SECTORS - 1).filter((sector) => !open.includes(sector))
 
+const ENDS_THEN_SIDES: Pattern = {
+  name: "both ends, then both sides",
+  rows: [
+    { beat: 0, blocked: [0, 6] },
+    { beat: 2, blocked: [3, 9] },
+  ],
+}
+
 /** For the first bar with a reflection: both selves are in the same danger. */
 const FIRST: readonly Pattern[] = [
   {
@@ -36,13 +44,7 @@ const FIRST: readonly Pattern[] = [
       { beat: 2, blocked: arc(5, 7) },
     ],
   },
-  {
-    name: "both ends, then both sides",
-    rows: [
-      { beat: 0, blocked: [0, 6] },
-      { beat: 2, blocked: [3, 9] },
-    ],
-  },
+  ENDS_THEN_SIDES,
 ]
 /** For the next ones, in which it may also be only one of the two. */
 const GENTLE: readonly Pattern[] = [
@@ -96,15 +98,9 @@ const FOR_TWO: readonly Pattern[] = [
 
 /** For the first bar after a crack: all three are in the same danger. */
 const FIRST_FOR_THREE: readonly Pattern[] = [
+  ENDS_THEN_SIDES,
   {
-    name: "ends, then sides",
-    rows: [
-      { beat: 0, blocked: [0, 6] },
-      { beat: 2, blocked: [3, 9] },
-    ],
-  },
-  {
-    name: "sides, then ends",
+    name: "both sides, then both ends",
     rows: [
       { beat: 0, blocked: [3, 9] },
       { beat: 2, blocked: [0, 6] },
