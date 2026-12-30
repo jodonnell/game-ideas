@@ -38,7 +38,7 @@ type Change = "breaks" | "joins" | "spreads"
 
 const WHOLE_TRAILS = { width: TRAILS, height: TRAILS }
 /** Trails only light whole panes, so few pixels are enough. */
-const TRAILS_RESOLUTION = 0.5
+const TRAILS_RESOLUTION = 0.32
 /** The glass is as sharp as the screen, up to this. */
 const SHARPEST = 1.5
 /** How much nearer to the middle all is drawn in a step. */
