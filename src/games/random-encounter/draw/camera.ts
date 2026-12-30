@@ -6,12 +6,35 @@ import { LAST_FIGHT } from "../sim/fights"
 
 /** The fighters are shown this much larger than the rules count. */
 const NEAR = 1.5
+/** And up to this much, while all of them are close together. */
+const NEARER = 1.85
+/** How much is seen around them, both sides together. */
+const AROUND = 420
 /** How long the way into the next battle takes. */
 export const INTO = 36
 const BANDS = 6
 /** How far a slash leans */
 const SLANT = 110
 const OPENING = 22
+
+type Frame = Readonly<{ x: number; scale: number }>
+
+const between = (a: number, b: number, share: number) => a + (b - a) * share
+
+/** As close as it can be with everyone who fights in the picture. */
+const framing = ({ player, enemies }: State): Frame => {
+  const places = [player, ...enemies]
+    .filter(({ health }) => health > 0)
+    .map(({ x }) => x)
+  const [left, right] = [Math.min(...places), Math.max(...places)]
+  const fitting = FIELD.width / (right - left + AROUND)
+  const scale = Math.max(NEAR, Math.min(NEARER, fitting))
+  // It doesn't look farther aside than it does from afar.
+  const aside = FIELD.width / 2 / NEAR - FIELD.width / 2 / scale
+  const middle = FIELD.width / 2
+  const x = (left + right) / 2
+  return { x: Math.max(middle - aside, Math.min(middle + aside, x)), scale }
+}
 
 /** Shakes, jumps closer as something lands, and rushes into the next battle. */
 export const createCamera = (
@@ -25,6 +48,8 @@ export const createCamera = (
   let closer = 0
   let focus: Vector = { x: floor.x, y: -90 }
   let since = 0
+  const wide: Frame = { x: floor.x, scale: NEAR }
+  let frame = { before: wide, now: wide }
 
   return {
     /** Jolts the given way: 1 is for a heavy blow. */
@@ -37,8 +62,16 @@ export const createCamera = (
       closer = Math.max(closer, amount)
       focus = { x, y }
     },
-    step({ stop }: State, isNew: boolean) {
+    step(state: State, isNew: boolean) {
+      const { stop } = state
       since = isNew ? 0 : since + 1
+      const was = isNew ? wide : frame.now
+      const goal = framing(state)
+      const now = {
+        x: was.x + (goal.x - was.x) * 0.045,
+        scale: was.scale + (goal.scale - was.scale) * 0.045,
+      }
+      frame = { before: was, now: stop > 0 ? was : now }
       shake *= 0.86
       if (stop < 5) closer *= 0.9
       const size = shake * 13
@@ -59,11 +92,13 @@ export const createCamera = (
       const last = isMore ? 0 : Math.min(1, Math.max(0, decided - 30) / 90)
       const ending = last * last * (3 - 2 * last)
       const scale =
-        NEAR * (1 + closer + rush * 2.4 + settle * 0.7 + ending * 0.22)
+        between(frame.before.scale, frame.now.scale, alpha) *
+        (1 + closer + rush * 2.4 + settle * 0.7 + ending * 0.22)
       const pull = Math.min(1, closer * 1.6 + rush + ending * 0.8)
       const isOnPlayer = rush > 0 || ending > 0
+      const center = between(frame.before.x, frame.now.x, alpha)
       const middle = {
-        x: FIELD.width / 2 + ((isOnPlayer ? player.x : focus.x) - 640) * pull,
+        x: center + ((isOnPlayer ? player.x : focus.x) - center) * pull,
         y: -160 + ((isOnPlayer ? -70 : focus.y) + 160) * pull,
       }
       const low = { x: FIELD.width / 2, y: floor.y - 160 * NEAR }
