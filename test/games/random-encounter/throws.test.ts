@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
+import { BODIES } from "@/src/games/random-encounter/sim/fighter"
 import { NO_INPUT } from "@/src/sim/input"
 import {
   after,
@@ -85,6 +86,17 @@ describe("a throw", () => {
       ({ player }) => player.act === "hold",
     )
     expect(both.enemies.map(({ act }) => act)).toEqual(["free", "held"])
+  })
+
+  it("lifts them over the player's head bit by bit", () => {
+    const held = until(step(facing(CLOSE), THROW), isHeld)
+    const heights = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
+      (steps) => after(held, NO_INPUT, steps).enemies[0].height,
+    )
+    const top = Math.max(...heights)
+    expect(top).toBeGreaterThan(BODIES.player.tall)
+    const rises = heights.slice(1).map((height, i) => height - heights[i])
+    expect(Math.max(...rises)).toBeLessThan(top / 2)
   })
 
   it("knocks over whoever they fly into, and hurts both", () => {
