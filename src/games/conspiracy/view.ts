@@ -4,8 +4,8 @@ import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
 import { createKing } from "./draw/king"
 import { createMemory } from "./draw/memory"
-import { createObstacle, type Obstacle } from "./draw/obstacles"
-import { paletteAt } from "./draw/palette"
+import { createBank, createObstacle, type Obstacle } from "./draw/obstacles"
+import { mixColors, paletteAt } from "./draw/palette"
 import { BEAT_WIDTH, GROUND, RUNNER_SIZE, RUNNER_X } from "./draw/place"
 import { createRunner } from "./draw/runner"
 import { createScenery } from "./draw/scenery"
@@ -47,11 +47,13 @@ export const createView = (field: Container): View<State> => {
   figure.scale.set(RUNNER_SIZE)
   const shadow = new Graphics().ellipse(0, 0, 40, 7).fill("#000000")
   const giant = new Container()
+  const bank = createBank()
   const dark = new Graphics()
   world.addChild(
     scenery.behind,
     course,
     giant,
+    bank.container,
     shadow,
     band.container,
     figure,
@@ -64,6 +66,7 @@ export const createView = (field: Container): View<State> => {
 
   const crowd = Array.from({ length: CROWD }, (_, i) => {
     const troll = createTroll(i + 40)
+    troll.container.scale.set(0.8)
     scenery.crowd.addChild(troll.container)
     return troll
   })
@@ -110,10 +113,7 @@ export const createView = (field: Container): View<State> => {
         ? smooth(ramp(within, 0, 0.12)) * (1 - smooth(ramp(within, 0.86, 1)))
         : 0
       const bob = 12 * wildness * pulse(beat + (i % 2) * 0.5, 3)
-      troll.container.position.set(
-        x,
-        mix(GROUND + 100, GROUND + 10, peep) - bob,
-      )
+      troll.container.position.set(x, mix(GROUND + 90, GROUND - 14, peep) - bob)
       troll.container.visible = peep > 0
       const isWhispering = within < 0.45 && wildness < 0.7
       troll.look({
@@ -122,11 +122,23 @@ export const createView = (field: Container): View<State> => {
           : { x: RUNNER_X - x, y: 30 },
         open: beat % 7 < 0.2 ? 0 : 1,
         color: palette.near,
-        glow: palette.glow,
+        // They are only there to watch, so they are dimmer than what comes.
+        glow: mixColors(palette.near, palette.glow, 0.5),
       })
       troll.raise(wildness > 0.6 ? 0.6 + 0.4 * pulse(beat, 2) : 0.1)
       troll.say(isWhispering ? 0.4 + 0.6 * pulse(beat * 2) : 0.5)
     })
+  }
+
+  /**
+   * Once they are out, the world comes to rest after a few beats, and they stop to
+   * look back and cheer.
+   */
+  const placeOf = (beat: number) => {
+    const out = CUES[LAST_BLOW].at + 1.5
+    const lasts = 6
+    const share = ramp(beat, out, out + lasts)
+    return Math.min(beat, out) + lasts * (share - share ** 2 / 2)
   }
 
   const drawRun = (before: State, now: State, alpha: number) => {
@@ -135,7 +147,9 @@ export const createView = (field: Container): View<State> => {
     const isCaught = now.end?.isCaught === true
     const beat = beatAt(isCaught && now.end ? now.end.at : time)
     const bar = beat / BEATS_PER_BAR + 1
-    const camera = beat * BEAT_WIDTH - RUNNER_X
+    const place = placeOf(beat)
+    const camera = place * BEAT_WIDTH - RUNNER_X
+    const cheer = ramp(beat, CUES[LAST_BLOW].at + 4.5, CUES[LAST_BLOW].at + 6)
     const palette = paletteAt(bar)
     const wildness = ramp(bar, 18, 74)
     const hurry = ramp(bar, 14, 60)
@@ -148,14 +162,17 @@ export const createView = (field: Container): View<State> => {
     const struck = blow && !blow.isHit ? beatAt(blow.at) : null
     if (beat >= CUES[LEAP].at) giant.addChild(king.container)
     king.draw(beat, palette, RUNNER_X, struck)
+    bank.draw(camera, palette)
     drawCrowd(beat, camera, palette, wildness)
     placeObstacles(beat)
     for (const obstacle of obstacles.values()) {
       obstacle.draw({ beat, camera, palette, state: now })
     }
     // Two feet for two beats while sneaking, and twice that in the chase
-    const stride = beat < CHASE ? beat / 2 : beat
-    const height = RUNNER_SIZE * runner.draw(now, time, stride, hurry)
+    const stride = beat < CHASE ? beat / 2 : place
+    const height =
+      RUNNER_SIZE *
+      runner.draw(now, time, stride, hurry, { beat: beat / 2, share: cheer })
     figure.position.set(RUNNER_X, GROUND)
     shadow.position.set(RUNNER_X + 4, GROUND + 6)
     shadow.alpha = 0.35 * clamp(1 - height / 260)
@@ -211,8 +228,8 @@ export const createView = (field: Container): View<State> => {
           shake = isCrash ? 12 : 4
           sparks.burst(
             {
-              x: camera + 80,
-              y: GROUND - 70,
+              x: camera + 122,
+              y: GROUND - 88,
               count: isCrash ? 26 : 12,
               colors: [0xffcf3f, 0xfff3b8, 0x6a5d78],
               force: isCrash ? 700 : 460,

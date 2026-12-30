@@ -76,3 +76,22 @@ export const jointBetween = (
     y: from.y + y * along + x * aside,
   }
 }
+
+/** A crack along a line of x, y, x, y: thick where it begins, and thin at its end. */
+export const taper = (line: readonly number[], width: number): number[] => {
+  const count = line.length / 2
+  const there: number[] = []
+  const back: number[] = []
+  for (let i = 0; i < count; i += 1) {
+    const from = Math.max(0, i - 1) * 2
+    const to = Math.min(count - 1, i + 1) * 2
+    const along = { x: line[to] - line[from], y: line[to + 1] - line[from + 1] }
+    const long = Math.hypot(along.x, along.y)
+    const half = (width / 2) * (1 - i / (count - 1))
+    const x = (-along.y / long) * half
+    const y = (along.x / long) * half
+    there.push(line[i * 2] + x, line[i * 2 + 1] + y)
+    back.unshift(line[i * 2] - x, line[i * 2 + 1] - y)
+  }
+  return [...there, ...back]
+}

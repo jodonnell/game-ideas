@@ -23,9 +23,9 @@ export const createBand = () => {
     const light = new Container()
     const halo = new Graphics()
       .circle(0, 0, 30)
-      .fill({ color, alpha: 0.16 })
+      .fill({ color, alpha: 0.1 })
       .circle(0, 0, 20)
-      .fill({ color, alpha: 0.24 })
+      .fill({ color, alpha: 0.18 })
     const body = new Graphics()
       .poly([-9, -8, -13, -20, -2, -11])
       .poly([9, -8, 13, -20, 2, -11])
@@ -75,7 +75,7 @@ export const createBand = () => {
             each.light.visible = true
           }
           const to = {
-            x: runner.x - 64 - i * 35,
+            x: runner.x - 92 - i * 36,
             y:
               runner.y -
               78 -

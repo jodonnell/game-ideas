@@ -108,6 +108,23 @@ const drawFar = (graphics: Graphics, width: number, salt: number) => {
   }
 }
 
+/** A roof that comes down to about `y`. Its ends fit the ones of the next piece. */
+const drawCeiling = (
+  graphics: Graphics,
+  width: number,
+  y: number,
+  rough: number,
+  salt: number,
+) => {
+  const points = Array.from({ length: 10 }, (_, i) => ({
+    x: (i * width) / 9,
+    y: y + (i % 9 === 0 ? 0 : rough * (scatter(salt, i + 40) - 0.3)),
+  }))
+  graphics
+    .poly([...cut(points, 12, salt), width + 1, -MARGIN, -1, -MARGIN])
+    .fill(WHITE)
+}
+
 /** What hangs from the roof at the back. */
 const drawRoof = (graphics: Graphics, width: number, salt: number) => {
   for (let i = 0; i < 5; i += 1) {
@@ -120,7 +137,7 @@ const drawRoof = (graphics: Graphics, width: number, salt: number) => {
 /** Pillars that hold up the roof, with holes for someone to look out of. */
 const drawMiddle = (graphics: Graphics, width: number, salt: number) => {
   graphics.rect(-2, GROUND - 40, width + 4, BOTTOM - GROUND + 40).fill(WHITE)
-  graphics.rect(-2, -MARGIN, width + 4, MARGIN + 40).fill(WHITE)
+  drawCeiling(graphics, width, 40, 34, salt)
   for (let i = 0; i < 2; i += 1) {
     const x = width * (0.25 + 0.5 * i) + 80 * (scatter(salt, i) - 0.5)
     const thick = 62 + 40 * scatter(salt + i, 4)
@@ -142,9 +159,19 @@ const drawMiddle = (graphics: Graphics, width: number, salt: number) => {
         ),
       )
       .fill(WHITE)
-    hatch(graphics, x - thick * 0.6, 160, thick * 0.6, 14, salt + i)
-    const y = 235 + 90 * scatter(salt, i + 7)
-    graphics.ellipse(x + 4, y, 23, 30).fill(DEEP)
+    const y = 150 + 190 * scatter(salt, i + 7)
+    hatch(
+      graphics,
+      x - thick * 0.6,
+      y - 60 * scatter(salt, i + 11),
+      thick * mix(0.4, 0.8, scatter(salt, i + 13)),
+      5 + Math.round(9 * scatter(salt, i + 17)),
+      salt + i,
+    )
+    // Only some have a hole.
+    if (scatter(salt, i + 19) > 0.6) {
+      graphics.ellipse(x + 6, y + 130, 20, 27).fill(DEEP)
+    }
   }
   for (let i = 0; i < 4; i += 1) {
     const place = salt * 7 + i
@@ -212,7 +239,7 @@ const drawEdge = (graphics: Graphics, width: number, salt: number) => {
 
 /** Dark shapes right in front, at the edges only. */
 const drawFront = (graphics: Graphics, width: number, salt: number) => {
-  graphics.rect(-2, -MARGIN, width + 4, MARGIN + 8).fill(WHITE)
+  drawCeiling(graphics, width, 14, 26, salt + 9)
   for (let i = 0; i < 5; i += 1) {
     const place = salt * 3 + i
     crag(

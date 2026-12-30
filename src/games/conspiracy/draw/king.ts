@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import { CUES } from "../sim/course"
 import { mixColors, type paletteAt } from "./palette"
-import { clamp, cut, mix, pulse, ramp, smooth } from "./shapes"
+import { clamp, cut, mix, pulse, ramp, smooth, taper } from "./shapes"
 
 const LEAP = CUES[CUES.length - 2]
 const LAST_BLOW = CUES[CUES.length - 1]
@@ -79,7 +79,7 @@ export const createKing = () => {
   }
   lowTeeth.fill(WHITE)
   jaw.addChild(gap, lowTeeth, teeth)
-  jaw.y = 175
+  jaw.y = 158
 
   const nose = new Graphics()
     .poly(
@@ -142,7 +142,40 @@ export const createKing = () => {
     brow.position.set(side * 142, -90)
     return brow
   })
-  container.addChild(rock, jaw, ...eyes.map(({ eye }) => eye), nose, ...brows)
+  /** The light on the edges of his face */
+  const light = new Graphics()
+  for (const edge of [
+    [-250, -280, -282, -130, -338, 50],
+    [-129, -334, -176, -212],
+    [11, -378, -46, -248],
+    [-34, -46, -64, 62],
+    [-218, 42, -168, 56, -118, 60],
+    [218, 42, 168, 56, 118, 60],
+    [-300, 112, -268, 134, -236, 146],
+  ]) {
+    light.poly(taper(edge, 9))
+  }
+  light.fill(WHITE)
+  const wounds = new Graphics()
+  for (const crack of [
+    [4, 62, 58, 32, 70, -20, 122, -48, 136, -116, 186, -150],
+    [70, -20, 104, -8, 140, 22],
+    [14, 60, -44, 8, -52, -56, -98, -86, -104, -160],
+    [-52, -56, -96, -46, -150, -8, -196, -14],
+    [6, 66, 22, -60, 2, -120, 26, -190, 8, -260],
+  ]) {
+    wounds.poly(taper(crack, 20))
+  }
+  wounds.fill(DARK)
+  container.addChild(
+    rock,
+    light,
+    jaw,
+    ...eyes.map(({ eye }) => eye),
+    nose,
+    ...brows,
+    wounds,
+  )
 
   return {
     container,
@@ -164,7 +197,7 @@ export const createKing = () => {
       const beating = pulse(beat, 3)
       container.position.set(
         mix(880, 800, near) + 26 * Math.sin(beat * 0.11),
-        mix(400, 318, near) + rage * 9 * beating,
+        mix(350, 236, near) + rage * 9 * beating,
       )
       container.scale.set(mix(0.72, 1.12, near))
 
@@ -176,14 +209,16 @@ export const createKing = () => {
         const large = mix(1.12, 1.5, comes)
         container.scale.set(large)
         container.position.set(
-          mix(container.x, runnerX + 184, comes) + 420 * falls ** 1.3,
-          mix(container.y, 366, comes) + 130 * falls ** 2,
+          mix(container.x, runnerX + 212, comes) + 420 * falls ** 1.3,
+          mix(container.y, 292, comes) + 130 * falls ** 2,
         )
         container.rotation = 0.16 * falls
         container.visible = falls < 3
       }
       const color = mixColors(palette.far, palette.middle, 0.35)
       rock.tint = color
+      light.tint = mixColors(color, palette.low, 0.3)
+      wounds.visible = struck !== null
       nose.tint = mixColors(color, palette.low, 0.12)
       for (const brow of brows) brow.tint = mixColors(color, palette.high, 0.25)
       const isBlinking = Math.floor(beat) % 14 === 0 && rage < 1

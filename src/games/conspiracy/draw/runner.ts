@@ -93,11 +93,11 @@ const jumpPose = (share: number): Pose => {
     hip,
     spine: -Math.PI / 2 + mix(0.1, 0.35, share),
     feet: [
-      { x: mix(30, 34, share), y: mix(-34, -6, share ** 2) - 14 * reach },
-      { x: mix(-34, 6, share), y: mix(4, -14, share) - 18 * reach },
+      { x: mix(26, 40, share), y: mix(-36, -4, share ** 2) - 12 * reach },
+      { x: mix(-42, 12, share), y: mix(8, -10, share) - 24 * reach },
     ],
-    hands: [add(hip, 34, -40 - 14 * reach), add(hip, -26, -44 - 10 * reach)],
-    spoon: mix(-2.2, -2.7, share),
+    hands: [add(hip, 32, -20 - 6 * reach), add(hip, -30, -40 - 14 * reach)],
+    spoon: mix(-2.95, -2.7, share),
   }
 }
 
@@ -113,6 +113,22 @@ const SLIDE_POSE: Pose = {
     { x: 8, y: -28 },
   ],
   spoon: -3.05,
+}
+
+/** They got away, and hold it up for all to see. */
+const cheerPose = (beat: number): Pose => {
+  const hop = Math.abs(Math.sin(beat * Math.PI))
+  const hip = { x: 0, y: -42 }
+  return {
+    hip,
+    spine: -Math.PI / 2 + 0.08 * Math.sin(beat * Math.PI),
+    feet: [
+      { x: 13 + 5 * hop, y: -4 * hop },
+      { x: -13 - 5 * hop, y: 0 },
+    ],
+    hands: [add(hip, 24, -62), add(hip, -28, -58)],
+    spoon: -1.35 + 0.25 * Math.sin(beat * Math.PI),
+  }
 }
 
 const strikePose = (pose: Pose, share: number): Pose => {
@@ -131,7 +147,13 @@ const strikePose = (pose: Pose, share: number): Pose => {
 type RunnerView = Readonly<{
   graphics: Graphics
   /** Draws them, and says how far above the ground they are. */
-  draw: (state: State, time: number, stride: number, hurry: number) => number
+  draw: (
+    state: State,
+    time: number,
+    stride: number,
+    hurry: number,
+    cheer?: Readonly<{ beat: number; share: number }>,
+  ) => number
 }>
 
 export const createRunner = (): RunnerView => {
@@ -328,7 +350,7 @@ export const createRunner = (): RunnerView => {
 
   return {
     graphics,
-    draw(state, time, stride, hurry) {
+    draw(state, time, stride, hurry, cheer) {
       const { body, flair, dodges } = state
       graphics.clear()
       graphics.visible = true
@@ -336,6 +358,10 @@ export const createRunner = (): RunnerView => {
       let height = 0
       let spin = 0
       let squash = 0
+      if (cheer) {
+        pose = mixPoses(pose, cheerPose(cheer.beat), cheer.share)
+        height = 34 * cheer.share * Math.abs(Math.sin(cheer.beat * Math.PI))
+      }
 
       if (body && time < body.until + 7) {
         const share = clamp((time - body.from) / (body.until - body.from))

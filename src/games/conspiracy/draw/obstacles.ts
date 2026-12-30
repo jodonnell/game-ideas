@@ -1,9 +1,10 @@
 import { Container, Graphics } from "pixi.js"
+import { FIELD } from "@/src/sim/field"
 import { CUES, type Cue } from "../sim/course"
 import type { State } from "../sim/rules"
 import { beatAt } from "../sim/tempo"
 import { mixColors, type paletteAt } from "./palette"
-import { BEAT_WIDTH, GROUND, MARGIN, MET_AT, RUNNER_X } from "./place"
+import { BEAT_WIDTH, DANGER, GROUND, MARGIN, MET_AT, RUNNER_X } from "./place"
 import {
   clamp,
   cut,
@@ -36,6 +37,8 @@ const TONGUE = 0xd8364a
 const GUMS = 0x7a1230
 /** The room under a brow, for someone who slides. */
 const CLEARANCE = 76
+/** How thick the outline is of whatever can hurt. */
+const OUTLINE = 6
 
 /** The beat at which a cue was answered, or null if it wasn't. */
 const answeredAt = ({ dodges }: State, index: number): number | null => {
@@ -74,7 +77,7 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
   const to = (Math.min(cue.until, cue.at + 2.4) - 0.22) * BEAT_WIDTH
   const middle = (from + to) / 2
   const widest = (to - from) / 2
-  const teeth = Math.round(widest / 21)
+  const teeth = Math.max(2, Math.round(widest / 42))
 
   return {
     container,
@@ -85,73 +88,71 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
       const chewing = 0.06 * pulse(beat) * (1 - shut)
       const open = (0.4 + 0.6 * overshoot(yawn) + chewing) * (1 - shut)
       const half = mix(widest * 0.94, widest * (0.9 + 0.1 * yawn), 1 - shut)
-      const deep = 20 + 125 * open
+      const deep = 16 + 84 * open
       const lip = GROUND + 1
       const skin = mixColors(palette.ground, palette.rim, 0.32)
 
       graphics.clear()
       // The lips bulge out of the ground.
       graphics
-        .moveTo(-half - 34, lip + 6)
-        .quadraticCurveTo(-half - 14, lip - 20, -half + 6, lip + 2)
+        .moveTo(-half - 40, lip + 6)
+        .quadraticCurveTo(-half - 18, lip - 24, -half + 6, lip + 2)
         .lineTo(half - 6, lip + 2)
-        .quadraticCurveTo(half + 14, lip - 24, half + 44, lip + 6)
-        .lineTo(half + 20, lip + deep * 0.9)
+        .quadraticCurveTo(half + 18, lip - 28, half + 50, lip + 6)
+        .lineTo(half + 22, lip + deep * 0.9)
         .quadraticCurveTo(
           0,
-          lip + deep * 1.35 + 26,
-          -half - 16,
+          lip + deep * 1.3 + 22,
+          -half - 18,
           lip + deep * 0.8,
         )
         .closePath()
         .fill(skin)
+        .stroke({ width: OUTLINE, color: DARK, join: "round" })
       graphics
-        .moveTo(-half, lip)
+        .moveTo(-half, lip - 4)
         .quadraticCurveTo(-half * 0.95, lip + deep, 0, lip + deep)
-        .quadraticCurveTo(half * 0.95, lip + deep, half, lip)
+        .quadraticCurveTo(half * 0.95, lip + deep, half, lip - 4)
         .closePath()
         .fill(GUMS)
       graphics
-        .moveTo(-half * 0.86, lip)
+        .moveTo(-half * 0.86, lip - 4)
         .quadraticCurveTo(-half * 0.8, lip + deep * 0.86, 0, lip + deep * 0.88)
-        .quadraticCurveTo(half * 0.8, lip + deep * 0.86, half * 0.86, lip)
+        .quadraticCurveTo(half * 0.8, lip + deep * 0.86, half * 0.86, lip - 4)
         .closePath()
         .fill(DARK)
       if (open > 0.2) {
         const wag = 0.16 * half * Math.sin(beat * Math.PI)
         graphics
-          .ellipse(wag, lip + deep * 0.78, half * 0.42, deep * 0.15)
+          .ellipse(wag, lip + deep * 0.78, half * 0.42, deep * 0.16)
           .fill(TONGUE)
           .ellipse(
             wag - half * 0.06,
-            lip + deep * 0.74,
+            lip + deep * 0.73,
             half * 0.26,
             deep * 0.05,
           )
           .fill(0xf0697a)
       }
-      // Rows of teeth stick out of the ground, and mesh when it bites.
+      // A few large teeth on each side, that mesh when it bites
       for (const side of [-1, 1]) {
         for (let i = 0; i < teeth; i += 1) {
-          const share = (i + 0.5) / teeth
-          const x = side * half * (1 - share * mix(0.34, 0.98, shut))
-          const high = (30 + 12 * scatter(index, i)) * (1 - 0.45 * share)
-          const base = lip + deep * Math.sin(share * 1.2) * 0.5 * (1 - shut)
-          const lean = -side * 9 * (1 - shut)
-          graphics.poly([
-            x - 10,
-            base + 8,
-            x + 10,
-            base + 8,
-            x + lean,
-            base - high * mix(0.75, 1.1, open + shut),
-          ])
+          const share = (i + 0.4) / teeth
+          const x = side * half * (1 - share * mix(0.42, 0.96, shut))
+          const high = (46 + 12 * scatter(index, i)) * (1 - 0.4 * share)
+          const base = lip + 6 + deep * share * 0.62 * (1 - shut)
+          const lean = -side * 10 * (1 - shut)
+          graphics
+            .poly([x - 14, base, x + 14, base, x + lean, base - high])
+            .fill(DANGER)
+            .stroke({ width: 3.5, color: DARK, join: "round" })
         }
       }
-      graphics.fill(0xfff3d8).stroke({ width: 2, color: DARK, alpha: 0.5 })
 
-      face.x = half + 14
-      face.y = lip - 6 - 7 * pulse(beat)
+      // Its eyes sink into the ground once it has bitten on nothing.
+      face.x = half + 16
+      face.y = lip - 8 - 7 * pulse(beat) + 46 * shut
+      face.visible = shut < 1
       const isLooking = beat < cue.until
       const isPlotting = isWithFriends(beat, cue.at - 3)
       for (const { pupil, lid } of eyes) {
@@ -176,11 +177,10 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
   const tall = GROUND - CLEARANCE + MARGIN + 60
 
   const rock = new Graphics()
-  const light = new Graphics()
-  /** Light falls on what comes down first, so that it can be seen from afar. */
-  const edge = new Graphics()
+  const teeth = new Graphics()
   if (isFist) {
     const arm = width * 0.3
+    const outline = { width: OUTLINE, color: DARK, join: "round" } as const
     rock
       .poly(
         cut(
@@ -190,61 +190,80 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
             { x: width / 2 + arm * 0.8, y: -120 },
             { x: width / 2 + arm, y: -tall },
           ],
-          12,
+          7,
           index,
+          90,
         ),
       )
-      .roundRect(-6, -140, width + 12, 112, 34)
       .fill(WHITE)
+      .stroke(outline)
+      .roundRect(-6, -146, width + 12, 112, 34)
+      .fill(WHITE)
+      .stroke(outline)
     const finger = (width + 12) / 4
     for (let i = 0; i < 4; i += 1) {
       const x = -6 + i * finger
-      rock.roundRect(x + 2, -78, finger - 4, 78 + (i % 2) * 5, 15)
-      light.roundRect(x + 7, -20, finger - 14, 13, 6)
-      light.poly([x, -70, x + 4, -70, x + 3, -22])
-      edge.roundRect(x + 6, -5 + (i % 2) * 5, finger - 12, 6, 3)
+      rock
+        .roundRect(x + 1, -82, finger - 2, 78 + (i % 2) * 5, 14)
+        .fill(WHITE)
+        .stroke(outline)
+      // Long nails
+      teeth.poly([
+        x + 6,
+        -16,
+        x + finger - 6,
+        -16,
+        x + finger / 2,
+        8 + (i % 2) * 6,
+      ])
     }
-    rock.fill(WHITE)
-    light.fill(WHITE)
-    edge.fill(WHITE)
   } else {
-    const points = Array.from({ length: 8 }, (_, i) => ({
-      x: (i * width) / 7,
-      y: i % 2 === 0 ? 0 : -15 - 10 * scatter(index, i),
-    }))
     rock
-      .poly([
-        ...cut(
+      .poly(
+        cut(
           [
             { x: width + 46, y: -tall },
             { x: -46, y: -tall },
-            { x: -30, y: -200 },
-            { x: -16, y: -70 },
+            { x: -34, y: -210 },
+            { x: -18, y: -22 },
+            { x: width + 18, y: -22 },
+            { x: width + 38, y: -200 },
+            { x: width + 46, y: -tall },
           ],
-          16,
+          14,
           index,
+          48,
         ),
-        ...points.flatMap(({ x, y }) => [x, y]),
-        width + 22,
-        -90,
-      ])
+      )
       .fill(WHITE)
-    edge.moveTo(-28, -190).lineTo(-14, -70).lineTo(points[0].x, points[0].y)
-    for (const { x, y } of points.slice(1)) edge.lineTo(x, y)
-    edge.stroke({ width: 7, color: WHITE, cap: "round", join: "round" })
-    for (let i = 0; i < 6; i += 1) {
-      const x = 20 + (i * width) / 6
-      light.poly([x, -205 - 22 * scatter(index, i), x + 7, -330, x + 13, -200])
+      .stroke({ width: OUTLINE, color: DARK, join: "round" })
+    // A nose, and wrinkles on its forehead
+    rock
+      .ellipse(width * 0.4, -78, 30, 22)
+      .fill(0xdcdce4)
+      .stroke({ width: 5, color: DARK, alpha: 0.6 })
+    for (let i = 0; i < 3; i += 1) {
+      const y = -205 - i * 34
+      rock
+        .moveTo(width * 0.14, y + 8)
+        .quadraticCurveTo(width * 0.45, y - 16, width * 0.82, y + 6)
+        .stroke({ width: 5, color: DARK, alpha: 0.35, cap: "round" })
     }
-    light.fill(WHITE)
+    const count = Math.round(width / 38)
+    for (let i = 0; i < count; i += 1) {
+      const x = (i * width) / count
+      const high = 24 + 10 * scatter(index, i)
+      teeth.poly([x + 2, -28, x + width / count - 2, -28, x + 16, high - 28])
+    }
   }
+  teeth.fill(DANGER).stroke({ width: 3.5, color: DARK, join: "round" })
 
-  const eyeY = isFist ? -104 : -120
-  const apart = isFist ? 24 : Math.min(62, width * 0.24)
+  const eyeY = isFist ? -112 : -122
+  const apart = isFist ? 24 : Math.min(60, width * 0.24)
   const eyeX = isFist ? width / 2 : width * 0.4
   const face = new Graphics()
   const pupils = new Graphics()
-  container.addChild(rock, light, edge, face, pupils)
+  container.addChild(teeth, rock, face, pupils)
 
   return {
     container,
@@ -260,13 +279,11 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         14 * bounce -
         420 * leave -
         5 * pulse(beat)
-      const skin = mixColors(palette.ground, palette.near, 0.6)
+      const skin = mixColors(palette.near, palette.rim, 0.2)
       rock.tint = skin
-      light.tint = mixColors(skin, palette.rim, 0.55)
-      edge.tint = palette.rim
 
       const isAngry = beat < cue.until
-      const size = isFist ? 12 : 19
+      const size = isFist ? 14 : 28
       face.clear()
       pupils.clear()
       for (const side of [-1, 1]) {
@@ -288,22 +305,9 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
           .fill(DARK)
         const slant = isAngry ? side * -9 : side * 5
         pupils
-          .moveTo(x - size * 1.5, eyeY - size * 0.8 - slant)
-          .lineTo(x + size * 1.5, eyeY - size * 0.8 + slant)
-          .stroke({ width: size * 0.9, color: skin, cap: "round" })
-      }
-      if (!isFist) {
-        // It grinds its teeth in time.
-        const gape = 10 + 9 * pulse(beat)
-        face
-          .roundRect(eyeX - apart * 1.1, -66, apart * 2.2, gape + 8, 6)
-          .fill(DARK)
-        for (let i = 0; i < 6; i += 1) {
-          const x = eyeX - apart * 1.1 + 4 + (i * (apart * 2.2 - 8)) / 6
-          face.rect(x + 1, -64, (apart * 2.2 - 8) / 6 - 3, 9)
-          face.rect(x + 1, -66 + gape, (apart * 2.2 - 8) / 6 - 3, 6)
-        }
-        face.fill(0xfff3d8)
+          .moveTo(x - size * 1.5, eyeY - size * 0.75 - slant)
+          .lineTo(x + size * 1.5, eyeY - size * 0.75 + slant)
+          .stroke({ width: size * 0.5, color: DARK, cap: "round" })
       }
     },
   }
@@ -372,16 +376,73 @@ const arc = (from: Place, to: Place, share: number, high: number): Place => ({
 })
 
 /** Where the spoon meets what is thrown. */
-const REACH = 88
-const CHEST = GROUND - 78
+const REACH = 112
+const CHEST = GROUND - 84
+
+type Missile = Readonly<{
+  container: Container
+  /** Draws it where it is at a beat, with a trail that shows where from. */
+  draw: (beat: number, placeAt: (beat: number) => Place, spin: number) => void
+  /** Draws what is left of it, so many beats after it broke. */
+  breakAt: (place: Place, after: number) => void
+}>
+
+const createMissile = (
+  index: number,
+  radius: number,
+  isRock: boolean,
+): Missile => {
+  const container = new Container()
+  const trail = new Graphics()
+  const body = drawMissile(index, radius, isRock)
+  const color = isRock ? 0x6a5d78 : POTS[index % POTS.length]
+  const pieces = Array.from({ length: 7 }, (_, i) =>
+    new Graphics()
+      .poly([-radius * 0.5, 0, radius * 0.1, -radius * 0.45, radius * 0.4, 8])
+      .fill(i % 3 === 0 ? DANGER : color)
+      .stroke({ width: 3, color: DARK, join: "round" }),
+  )
+  container.addChild(trail, body, ...pieces)
+  const show = (isWhole: boolean) => {
+    trail.visible = isWhole
+    body.visible = isWhole
+    for (const piece of pieces) piece.visible = !isWhole
+  }
+  return {
+    container,
+    draw(beat, placeAt, spin) {
+      show(true)
+      const { x, y } = placeAt(beat)
+      body.position.set(x, y)
+      body.rotation = spin
+      trail.clear()
+      for (let i = 1; i <= 7; i += 1) {
+        const place = placeAt(beat - i * 0.07)
+        trail.circle(place.x, place.y, radius * (0.8 - i * 0.1))
+        trail.fill({ color: DANGER, alpha: 0.3 - i * 0.035 })
+      }
+    },
+    breakAt({ x, y }, after) {
+      show(false)
+      pieces.forEach((piece, i) => {
+        const angle = (i / pieces.length) * 2 * Math.PI
+        piece.position.set(
+          x + (Math.cos(angle) * 190 + 210) * after,
+          y + Math.sin(angle) * 200 * after - 120 * after + 460 * after ** 2,
+        )
+        piece.rotation = angle + after * 7
+        piece.alpha = clamp(2.4 - 2 * after)
+      })
+    },
+  }
+}
 
 /**
  * A troll is let down on a rope, and throws something. Struck back, it bounces off
- * the roof and then off the one who threw it, in time with what the strike plays.
+ * the roof and breaks on the one who threw it, in time with what the strike plays.
  */
 const createThrower = (cue: Cue, index: number): Obstacle => {
   const container = new Container()
-  const isRock = index % 3 === 2 || cue.at > 200
   const troll = createTroll(index + 3)
   const rope = new Graphics()
     .moveTo(0, -620)
@@ -394,22 +455,44 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
     .rect(-61, -24, 122, 13)
     .fill(0xb9793f)
     .stroke({ width: 4, color: DARK })
-  const missile = drawMissile(index, 27, isRock)
+  const missile = createMissile(index, 31, index % 3 === 2)
   const gondola = new Container()
   troll.container.scale.set(0.82)
   gondola.addChild(rope, troll.container, bucket)
-  container.addChild(gondola, missile)
+  container.addChild(gondola, missile.container)
 
-  const stand: Place = {
+  const home: Place = {
     x: (cue.at + 2.75) * BEAT_WIDTH,
-    y: GROUND - 262 - 40 * scatter(index, 3),
+    y: GROUND - 250 - 40 * scatter(index, 3),
   }
-  const hands: Place = { x: stand.x - 8, y: stand.y - 112 }
-  const thrown = cue.at - 1.75
+  const hands: Place = { x: home.x - 8, y: home.y - 122 }
+  const head: Place = { x: home.x - 20, y: home.y - 78 }
   const meets: Place = { x: cue.at * BEAT_WIDTH + REACH, y: CHEST }
-  const strikes: Place = {
-    x: MET_AT[index] * BEAT_WIDTH + 12,
-    y: CHEST + 8,
+  const hits: Place = { x: MET_AT[index] * BEAT_WIDTH + 16, y: CHEST + 8 }
+  const thrown = cue.at - 1.75
+  const bonked = cue.at + 1
+
+  const comeAt = (beat: number) =>
+    overshoot(ramp(beat, cue.at - 5, cue.at - 4.1))
+  const flyTo = (beat: number): Place => {
+    if (beat < thrown) {
+      return {
+        x: hands.x,
+        y: hands.y - 420 * (1 - comeAt(beat)) - 9 * pulse(beat),
+      }
+    }
+    return beat < cue.at
+      ? arc(hands, meets, ramp(beat, thrown, cue.at), 26)
+      : arc(meets, hits, ramp(beat, cue.at, MET_AT[index]), 0)
+  }
+  const flyBack = (beat: number, hit: number): Place => {
+    const struck: Place = { x: hit * BEAT_WIDTH + REACH, y: CHEST }
+    const roof: Place = { x: mix(struck.x, home.x, 0.55), y: 60 }
+    const turn = cue.at + 0.5
+    if (beat < hit) return flyTo(beat)
+    return beat < turn
+      ? arc(struck, roof, ramp(beat, hit, turn), 0)
+      : arc(roof, head, ramp(beat, turn, bonked), 0)
   }
 
   return {
@@ -417,12 +500,12 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
     draw({ beat, camera, palette, state }) {
       container.x = -camera
       const hit = answeredAt(state, index)
-      const bonked = cue.at + 1
       const isBonked = hit !== null && beat >= bonked
-      const down = overshoot(ramp(beat, cue.at - 5, cue.at - 4.1))
       const away = smooth(ramp(beat, cue.at + 1.4, cue.at + 2.3))
-      const home = stand
-      gondola.position.set(home.x, home.y - 420 * (1 - down) - 520 * away)
+      gondola.position.set(
+        home.x,
+        home.y - 420 * (1 - comeAt(beat)) - 520 * away,
+      )
       const wobble = isBonked ? 0.32 * Math.exp(-1.3 * (beat - bonked)) : 0.03
       gondola.rotation = wobble * Math.sin((beat - cue.at) * Math.PI * 2)
       troll.look({
@@ -436,138 +519,116 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
       troll.container.y = 20 - 8 * pulse(beat) * (1 - throws)
       troll.say(isBonked ? 1.8 : 0.6 + 0.7 * throws)
 
-      let place: Place
-      let angle = 0
-      if (beat < thrown) {
-        place = {
-          x: hands.x,
-          y: hands.y - 420 * (1 - down) - 9 * pulse(beat),
-        }
-      } else if (hit === null) {
-        const share = (beat - thrown) / (cue.at - thrown)
-        const last = ramp(beat, cue.at, MET_AT[index])
-        place =
-          share < 1
-            ? arc(hands, meets, share, 26)
-            : arc(meets, strikes, last, 0)
-        const gone = Math.max(0, beat - MET_AT[index])
-        if (gone > 0) {
-          place = {
-            x: strikes.x + gone * 90,
-            y: strikes.y - 260 * gone * (1 - 1.6 * gone),
-          }
-        }
-        angle = -share * 5
-      } else {
-        const struck: Place = {
-          x: hit * BEAT_WIDTH + REACH,
-          y: CHEST,
-        }
-        const roof: Place = { x: mix(struck.x, home.x, 0.55), y: 70 }
-        const head: Place = { x: home.x - 20, y: home.y - 74 }
-        const first = ramp(beat, hit, cue.at + 0.5)
-        const second = ramp(beat, cue.at + 0.5, bonked)
-        const after = Math.max(0, beat - bonked)
-        place =
-          first < 1 ? arc(struck, roof, first, 0) : arc(roof, head, second, 0)
-        if (after > 0) {
-          place = {
-            x: head.x - 70 * after,
-            y: head.y - 190 * after + 420 * after * after,
-          }
-        }
-        angle = (beat - hit) * 11
-      }
-      missile.position.set(place.x, place.y)
-      missile.rotation = angle
-      missile.visible = place.y < GROUND + 200
+      if (isBonked) missile.breakAt(head, beat - bonked)
+      else if (hit !== null) {
+        missile.draw(beat, (at) => flyBack(at, hit), (beat - hit) * 11)
+      } else if (beat > MET_AT[index]) {
+        missile.breakAt(hits, beat - MET_AT[index])
+      } else missile.draw(beat, flyTo, -5 * Math.max(0, beat - thrown))
     },
   }
 }
 
-/** The king throws his own halls at them, as he has nothing else left. */
+/** From here on, the stones come one after the other. */
+const FLURRY = 83 * 4
+
+/** The king spits his own halls at them, as he has nothing else left. */
 const createBoulder = (cue: Cue, index: number): Obstacle => {
-  const container = new Container()
-  const isFlurry = cue.at >= 332
-  const radius = isFlurry ? 34 : 62
-  const rock = drawMissile(index, radius, true)
-  container.addChild(rock)
+  const isFlurry = cue.at >= FLURRY
+  const radius = isFlurry ? 36 : 64
+  const missile = createMissile(index, radius, true)
   const lasts = isFlurry ? 3 : 2.6
   const from: Place = {
-    x: (cue.at + 5) * BEAT_WIDTH,
-    y: isFlurry ? 250 + 60 * scatter(index) : 120,
+    x: (cue.at + 3.6) * BEAT_WIDTH,
+    y: isFlurry ? 300 + 60 * scatter(index) : 210,
   }
   const meets: Place = {
     x: cue.at * BEAT_WIDTH + REACH + radius * 0.4,
     y: CHEST - radius * 0.2,
   }
+  const placeAt = (beat: number) =>
+    arc(from, meets, (beat - cue.at + lasts) / lasts, isFlurry ? 100 : 70)
   return {
-    container,
+    container: missile.container,
     draw({ beat, camera, state }) {
-      container.x = -camera
+      missile.container.x = -camera
+      missile.container.visible = beat > cue.at - lasts
       const hit = answeredAt(state, index)
-      const share = (beat - cue.at + lasts) / lasts
-      rock.visible = share > 0 && (hit === null || isFlurry)
-      if (hit === null) {
-        const place = arc(from, meets, Math.max(0, share), isFlurry ? 90 : 60)
-        rock.position.set(
-          place.x,
-          share > 1 ? CHEST + (share - 1) * 300 : place.y,
-        )
-        rock.rotation = -share * 7
-      } else {
-        const after = beat - hit
-        rock.position.set(
-          meets.x + after * 900,
-          meets.y - after * (260 + 300 * scatter(index)),
-        )
-        rock.rotation = after * 14
-      }
-      const grows = isFlurry ? 1 : mix(0.4, 1, clamp(share))
-      rock.scale.set(grows)
+      const broken = hit ?? MET_AT[index]
+      if (beat < broken || (hit === null && !state.dodges[index])) {
+        missile.draw(beat, placeAt, -3 * (beat - cue.at))
+      } else missile.breakAt(placeAt(broken), beat - broken)
     },
   }
 }
 
-/** At the end, the floor of the whole hall falls away. */
+/** At the end, the floor of the whole hall falls away: his mouth is there. */
 const createChasm = (cue: Cue, index: number): Obstacle => {
   const container = new Container()
   const from = (MET_AT[index] + 0.15) * BEAT_WIDTH
-  const to = (cue.until - 0.25) * BEAT_WIDTH
+  const to = (cue.until - 0.3) * BEAT_WIDTH
+  const deep = FIELD.height + MARGIN
   const hole = new Graphics()
-    .poly(
-      cut(
+    .poly([
+      ...cut(
         [
-          { x: from, y: GROUND - 6 },
-          { x: from + 60, y: 960 },
-          { x: to - 60, y: 960 },
-          { x: to, y: GROUND - 6 },
+          { x: from, y: GROUND - 4 },
+          { x: from + 36, y: deep },
         ],
-        34,
+        30,
         index,
-        50,
       ),
-    )
-    .fill(0xffb347)
-    .poly(
-      cut(
-        [
-          { x: from + 14, y: GROUND - 6 },
-          { x: from + 90, y: GROUND + 96 },
-          { x: to - 90, y: GROUND + 96 },
-          { x: to - 14, y: GROUND - 6 },
-        ],
-        34,
-        index + 1,
-        50,
-      ),
-    )
+      to - 36,
+      deep,
+      to,
+      GROUND - 4,
+    ])
     .fill(DARK)
   container.addChild(hole)
   return {
     container,
     draw({ camera }) {
       container.x = -camera
+    },
+  }
+}
+
+/** The other side of it, which is in front of the king. */
+export const createBank = () => {
+  const from = (CUES[CUES.length - 2].until - 0.3) * BEAT_WIDTH
+  const deep = FIELD.height + MARGIN
+  const cliff = cut(
+    [
+      { x: from + 40, y: deep },
+      { x: from, y: GROUND },
+    ],
+    24,
+    3,
+  )
+  const rock = new Graphics()
+    .poly([...cliff, from + 9000, GROUND, from + 9000, deep])
+    .fill(WHITE)
+  const rim = new Graphics()
+    .poly([
+      from,
+      GROUND,
+      from + 9000,
+      GROUND,
+      from + 9000,
+      GROUND + 9,
+      from + 2,
+      GROUND + 9,
+    ])
+    .fill(WHITE)
+  const container = new Container()
+  container.addChild(rock, rim)
+  return {
+    container,
+    draw(camera: number, palette: Palette) {
+      container.x = -camera
+      container.visible = from - camera < FIELD.width + MARGIN
+      rock.tint = palette.ground
+      rim.tint = palette.rim
     },
   }
 }
