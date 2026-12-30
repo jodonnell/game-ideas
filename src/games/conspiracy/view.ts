@@ -285,7 +285,8 @@ export const createView = (field: Container): View<State> => {
         stride,
         hurry,
         { beat: beat / 2, share: cheer },
-        glanceAt(beat),
+        // Whoever was just hit has other things to look at.
+        now.dodges.at(-1)?.isHit ? 0 : glanceAt(beat),
       )
     figure.position.set(RUNNER_X, GROUND)
     shadow.position.set(RUNNER_X + 4, GROUND + 6)

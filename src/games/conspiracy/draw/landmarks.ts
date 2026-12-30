@@ -27,7 +27,7 @@ const chain = (shape: Graphics, x: number, from: number, to: number) => {
 }
 
 /** Kitchen things, as large as trees. One hook has nothing on it. */
-const rack = (isRobbed: boolean): Landmark => {
+const rack = (): Landmark => {
   const shape = new Graphics()
   chain(shape, -190, -MARGIN, 100)
   chain(shape, 190, -MARGIN, 100)
@@ -39,7 +39,7 @@ const rack = (isRobbed: boolean): Landmark => {
       .lineTo(x, 136)
       .arc(x - 8, 136, 8, 0, Math.PI)
       .stroke({ width: 6, color: WHITE })
-    if (i === 2 && isRobbed) return
+    if (i === 2) return
     if (i % 5 === 0) {
       // A sieve
       shape
@@ -511,7 +511,7 @@ const plan =
 
 /** In this order */
 const ALL: readonly ((salt: number) => Landmark)[] = [
-  () => rack(true),
+  () => rack(),
   dishes,
   plan(0),
   cage,
@@ -521,7 +521,7 @@ const ALL: readonly ((salt: number) => Landmark)[] = [
   mill,
   fish,
   plan(1),
-  () => rack(true),
+  () => rack(),
   dishes,
   plan(2),
   cage,
@@ -531,7 +531,7 @@ const ALL: readonly ((salt: number) => Landmark)[] = [
   mill,
   fish,
   plan(3),
-  () => rack(true),
+  () => rack(),
   dishes,
   plan(4),
   cage,

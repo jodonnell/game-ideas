@@ -1,8 +1,11 @@
 import { CUES } from "../sim/course"
+import { BEATS_PER_BAR } from "../sim/score"
 import { ramp, smooth } from "./shapes"
 
 /** There is time to look back only if nothing else comes for so many beats. */
 const QUIET = 4
+/** From this bar on, they only look at the king. */
+const FACES_HIM = 74
 const TURNS = 0.3
 /** How soon after what they got past, and for how long, in beats */
 const WAITS = 0.7
@@ -11,7 +14,9 @@ const LASTS = 1.7
 /** The beats at which they look back over their shoulder */
 const GLANCES = CUES.slice(1).flatMap((next, i) => {
   const { until } = CUES[i]
-  return next.at - until >= QUIET ? [until + WAITS] : []
+  return next.at - until >= QUIET && next.at < FACES_HIM * BEATS_PER_BAR
+    ? [until + WAITS]
+    : []
 })
 
 /** How far they have turned to look back, from 0 to 1. Nobody must be seen then. */

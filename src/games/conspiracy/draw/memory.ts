@@ -25,8 +25,10 @@ const SIZE = 1.45
 /** Where the whole mountain is in the end: its foot on the left, and its top. */
 const FOOT = { x: 40, y: 740 }
 const TOP = { x: 850, y: 432 }
+/** How high above the stairs a leap is drawn at most */
+const HIGHEST = 165
 /** When whoever was thrown out comes down again, in steps after all was heard */
-const COMES_DOWN = 215
+const COMES_DOWN = 160
 /** How much of the last row its face needs to each side */
 const FACE_ROOM = 165
 const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
@@ -651,7 +653,11 @@ export const createMemory = (
       for (let step = from; step <= to; step += 2) {
         const up =
           action === "jump"
-            ? jumpHeightAt({ from: at, until, isIdle: false }, step) + 34
+            ? 34 +
+              Math.min(
+                jumpHeightAt({ from: at, until, isIdle: false }, step),
+                HIGHEST / SIZE,
+              )
             : 16
         const y = yAt(wayOf(step)) - up * SIZE
         // It gets thinner as it gets older.
@@ -913,7 +919,10 @@ export const createMemory = (
       const size = mix(SIZE, 0.68, out)
       figure.scale.set(size)
       // The highest leap stays on the screen.
-      figure.position.set(place.x, yAt(high) + Math.max(0, height * size - 165))
+      figure.position.set(
+        place.x,
+        yAt(high) + Math.max(0, height * size - HIGHEST),
+      )
 
       if (isGone && figure.visible) {
         // He was only thrown up very high, and has plans already.
@@ -944,7 +953,10 @@ export const createMemory = (
       }
       // From near, one sees who they are.
       band.container.visible = figure.visible && out > 0.3
-      band.container.alpha = ramp(out, 0.3, 0.6)
+      // Whoever fell from the sky is found by his lights once he sits there.
+      band.container.alpha = isGone
+        ? ramp(sinceOver, COMES_DOWN + 40, COMES_DOWN + 70)
+        : ramp(out, 0.3, 0.6)
       band.front.visible = band.container.visible
       band.front.alpha = band.container.alpha
       band.draw(
