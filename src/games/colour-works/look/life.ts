@@ -285,18 +285,21 @@ export const createApples = () =>
     }
   })
 
+/** With no more mixers than that at once, there is little left to save. */
+const FEWEST = 2
+
 /** A brass plate on the frame, for who painted it, and how cleverly. */
 export const createPlate = () => {
   const plate = new Container()
   const back = new Graphics()
-    .roundRect(-124, -13, 248, 28, 6)
+    .roundRect(-146, -13, 292, 28, 6)
     .fill({ color: 0x000000, alpha: 0.3 })
-    .roundRect(-124, -15, 248, 28, 6)
+    .roundRect(-146, -15, 292, 28, 6)
     .fill(0x8a6a2c)
-    .roundRect(-122, -13, 244, 24, 5)
+    .roundRect(-144, -13, 288, 24, 5)
     .fill(0xe2bd63)
-    .circle(-113, -1, 2.5)
-    .circle(113, -1, 2.5)
+    .circle(-135, -1, 2.5)
+    .circle(135, -1, 2.5)
     .fill(0x8a6a2c)
   const text = createWords("", 15)
   text.tint = 0x4a3510
@@ -309,7 +312,7 @@ export const createPlate = () => {
       plate.visible = sinceEnd !== null
       if (sinceEnd === null) return
       const used = mixers === 1 ? "1 mixer" : `${mixers} mixers`
-      text.text = `Mixed by you, with ${used}`
+      text.text = `Mixed by you, with ${used}${mixers > FEWEST ? ". Fewer?" : ""}`
       const share = Math.min(1, sinceEnd / 20)
       plate.scale.set(1 + (1 - share) ** 2 * 1.5)
       plate.alpha = share

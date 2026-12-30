@@ -46,7 +46,10 @@ const freeShore = (things: Factory["things"], shores: readonly Vector[]) =>
 const toInlet = (part: number, { x, y }: Vector): Line => {
   const inlet = centreOf(inletOf(part))
   const end = { x: inlet.x - CELL * 0.4, y: inlet.y }
-  return y === inlet.y ? [{ x, y }, end] : [{ x, y }, { x, y: inlet.y }, end]
+  if (y === inlet.y) return [{ x, y }, end]
+  // Out to the right first, as paint comes in from above and below.
+  const out = Math.min(x + 2 * CELL, end.x - CELL)
+  return [{ x, y }, { x: out, y }, { x: out, y: inlet.y }, end]
 }
 
 /** Into a mixer from above or below, or from the left if it is taken there. */
