@@ -132,6 +132,8 @@ export const createView = (field: Container): View<State> => {
   let music: ReturnType<typeof theMusic> = null
   middle.on("destroyed", () => music?.stop())
 
+  /** The best when this run began. */
+  let toBeat = best
   let isRecord = false
   /** How much larger the time is than usual, as the best is beaten. */
   let swell = 0
@@ -285,7 +287,7 @@ export const createView = (field: Container): View<State> => {
       time.show(now.lasted, STEPS_PER_SECOND)
       time.element.scale.set(1 + 0.18 * swell)
       beaten.visible = isRecord && now.hit === null
-      bestWord.visible = best > 0 && !beaten.visible
+      bestWord.visible = now.hit !== null || (toBeat > 0 && !isRecord)
       bestTime.element.visible = bestWord.visible
       bestTime.show(best, STEPS_PER_SECOND)
       end.visible = now.hit !== null
@@ -300,7 +302,8 @@ export const createView = (field: Container): View<State> => {
         music?.begin()
       }
       swell *= 0.94
-      if (best > 0 && now.lasted > best && !isRecord) {
+      best = Math.max(best, now.lasted)
+      if (toBeat > 0 && now.lasted > toBeat && !isRecord) {
         isRecord = true
         swell = 1
         music?.beat()
@@ -308,9 +311,9 @@ export const createView = (field: Container): View<State> => {
       if (now.hit && !before.hit) {
         onHit(now)
         music?.end()
-        best = Math.max(best, now.lasted)
       }
       if (before.hit && !now.hit) {
+        toBeat = best
         isRecord = false
         swell = 0
         trail = []
