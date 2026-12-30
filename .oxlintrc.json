@@ -7,8 +7,25 @@
   "ignorePatterns": ["dist", "node_modules"],
   "overrides": [
     {
+      // A game can be thrown out, or moved out, without another one noticing.
+      "files": ["src/games/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/src/games/**", "../../*"],
+                "message": "Games know nothing of each other: share it in src/sim/, src/session/ or src/draw/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // The rules of the game are pure. tsconfig.sim.json refuses browser globals there too.
-      "files": ["src/sim/**/*.ts"],
+      "files": ["src/sim/**/*.ts", "src/games/*/sim/**/*.ts"],
       "rules": {
         "no-restricted-globals": [
           "error",
@@ -29,7 +46,7 @@
             "patterns": [
               {
                 "group": ["**", "!./**", "!@/src/sim/**"],
-                "message": "sim/ may import only from sim/."
+                "message": "sim/ may import only from itself and from src/sim/."
               }
             ]
           }
