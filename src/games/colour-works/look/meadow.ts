@@ -68,6 +68,27 @@ const PLANTS: Readonly<Record<PartId, GraphicsContext>> = {
   roof: flower(),
 }
 
+/** A few stones that lean on each other, lit from above. */
+function stones() {
+  const look = new GraphicsContext()
+  for (const [x, y, wide, high] of [
+    [-5, 2, 11, 8],
+    [8, 5, 7, 5],
+    [1, 9, 4, 3],
+  ]) {
+    look
+      .ellipse(x + 1, y + high * 0.6, wide * 1.1, high * 0.55)
+      .fill({ color: 0x000000, alpha: 0.18 })
+      .ellipse(x, y, wide, high)
+      .fill(0x7d8390)
+      .ellipse(x - wide * 0.12, y - high * 0.22, wide * 0.78, high * 0.68)
+      .fill(0xa3a9b5)
+      .ellipse(x - wide * 0.25, y - high * 0.42, wide * 0.4, high * 0.3)
+      .fill(0xc3c8d2)
+  }
+  return look
+}
+
 /** What grows on the ground, in the paint that wakes it up. */
 export const createMeadow = () => {
   const meadow = new Container()
@@ -93,10 +114,29 @@ export const createMeadow = () => {
       return { plant, cell, part, small, delay: far / WAVE_SPEED, room: 1 }
     })
 
+  const grown = new Set(plants.map(({ cell }) => cell))
+  const stoneLook = stones()
+  const rocks = Array.from({ length: CELLS }, (_, cell) => cell)
+    .filter((cell) => isLand(cell) && !lakeBeside(cell) && !grown.has(cell))
+    .filter(() => draw(100) < 5)
+    .map((cell) => {
+      const rock = new Graphics(stoneLook)
+      rock.position.copyFrom(centreOf(cell))
+      const side = draw(2) === 0 ? 1 : -1
+      meadow.addChild(rock)
+      return { rock, cell, side, room: 1 }
+    })
+
   return {
     meadow,
     draw(things: Factory["things"], moment: Moment) {
       const { ages, paints, seconds } = moment
+      for (const each of rocks) {
+        const { rock, cell, side } = each
+        each.room = ease(each.room, things[cell] ? 0 : 1, 0.12, moment)
+        rock.visible = each.room > 0.02
+        rock.scale.set(each.room * side, each.room)
+      }
       for (const each of plants) {
         const { plant, cell, part, small, delay } = each
         // It makes way for what is built, and grows again after.

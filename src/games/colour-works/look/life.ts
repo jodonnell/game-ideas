@@ -32,7 +32,7 @@ export const createCloud = (x: number, y: number, size: number) => {
     /** Once the sky is painted there is wind, and light on them. */
     draw(wind: number) {
       cloud.x = ((x + wind * CLOUD_SPEED + 80) % round) - 80
-      cloud.tint = fade(0xc4c6cc, 0xffffff, Math.min(1, wind))
+      cloud.tint = fade(0xb2bacb, 0xffffff, Math.min(1, wind))
     },
   }
 }

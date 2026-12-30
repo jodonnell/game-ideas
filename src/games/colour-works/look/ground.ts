@@ -19,6 +19,7 @@ import {
 import type { Colour } from "../sim/colour"
 import type { Factory } from "../sim/factory"
 import { createMeadow, WAVE_SPEED } from "./meadow"
+import { createMist, softLight } from "./mist"
 import type { Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { RAINBOW } from "./life"
@@ -26,7 +27,7 @@ import { drawStrokes } from "./strokes"
 
 /** The land before any part of the picture is painted, and after each of them. */
 const LANDS = [
-  0x8f9196, 0x8fa5ad, 0x93b58c, 0x9cc07c, 0xa1c376, 0xa5c876, 0xa9cc78,
+  0x6c727f, 0x7893a3, 0x86ab86, 0x97bb7b, 0xa1c376, 0xa5c876, 0xa9cc78,
 ]
 const SAND = 0xe9dfc4
 /** How long a finished part's colour takes to run over all the ground. */
@@ -133,12 +134,34 @@ const createLake = (paint: Colour) => {
     .ellipse(-34, -26, 26, 7)
     .ellipse(6, -31, 7, 4)
     .fill({ color: 0xffffff, alpha: 0.4 })
+  // It lights up the land around it, and sparks of it rise into the air.
+  const glow = new Graphics(softLight)
+  glow.tint = colour
+  glow.blendMode = "add"
+  const sparks = Array.from({ length: 7 }, () => {
+    const spark = new Graphics(softLight)
+    spark.tint = fade(colour, 0xffffff, 0.45)
+    spark.blendMode = "add"
+    return spark
+  })
   lake.position.copyFrom(middle)
-  lake.addChild(shore, deep, shallow, ...ripples, shine)
+  lake.addChild(glow, shore, deep, shallow, ...ripples, shine, ...sparks)
   return {
     lake,
     /** Lets rings spread over it. */
-    draw(seconds: number) {
+    draw(seconds: number, asleep: number) {
+      const breath = Math.sin(seconds * 0.9 + middle.y)
+      glow.scale.set(2.5 + breath * 0.12, 2 + breath * 0.1)
+      glow.alpha = 0.12 + asleep * (0.5 + breath * 0.07)
+      sparks.forEach((spark, i) => {
+        const age = (seconds / (5 + (i % 3)) + i * 0.618) % 1
+        spark.position.set(
+          Math.cos(i * 2.4) * 80 + Math.sin(seconds * 0.8 + i * 2) * 9,
+          Math.sin(i * 2.4) * 40 + 10 - age * 95,
+        )
+        spark.scale.set(0.075 - age * 0.03)
+        spark.alpha = Math.sin(age * Math.PI) * (0.35 + 0.65 * asleep)
+      })
       ripples.forEach((ripple, i) => {
         const turn = seconds / 5 + i / ripples.length + middle.y / 1000
         const age = turn % 1
@@ -169,16 +192,19 @@ export const createGround = (paints: readonly Colour[]) => {
   const lakes = paints.map(createLake)
   const strokes = drawStrokes(COLUMNS * CELL, ROWS * CELL, 420)
   const meadow = createMeadow()
+  const mist = createMist()
   const ring = new Graphics()
-  ground.addChild(land, strokes, dots, meadow.meadow, ring, bench)
-  ground.addChild(...lakes.map(({ lake }) => lake))
+  ground.addChild(land, mist.mist, strokes, dots, meadow.meadow, ring)
+  ground.addChild(...lakes.map(({ lake }) => lake), bench)
   const spread = new Graphics()
   ground.addChildAt(spread, 1)
   return {
     ground,
     draw(things: Factory["things"], moment: Moment) {
       const { ages, paints, seconds, sinceEnd } = moment
-      for (const lake of lakes) lake.draw(seconds)
+      mist.draw(moment)
+      const asleep = ages.filter((age) => age === null).length / ages.length
+      for (const lake of lakes) lake.draw(seconds, asleep)
       meadow.draw(things, moment)
       const waves = ages
         .flatMap((age, part) => (age === null ? [] : [{ age, part }]))

@@ -68,7 +68,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   sky: {
     top: 0,
     bottom: 480,
-    grey: 0xb3b5bb,
+    grey: 0x949cb1,
     tones: [-0.06, 0.6],
     outline: (g) => g.rect(0, 0, WIDTH, HEIGHT),
     details: (g) => g,
@@ -76,7 +76,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   hill: {
     top: 420,
     bottom: HEIGHT,
-    grey: 0x9d9fa5,
+    grey: 0x82899b,
     tones: [0.32, -0.16],
     outline: (g) =>
       g
@@ -136,7 +136,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   trunk: {
     top: 370,
     bottom: 562,
-    grey: 0x7b7d83,
+    grey: 0x676c7a,
     tones: [-0.2, 0.1],
     outline: (g) =>
       g
@@ -165,7 +165,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   leaves: {
     top: 152,
     bottom: 402,
-    grey: 0x8b8d93,
+    grey: 0x747a8a,
     tones: [0.2, -0.26],
     outline: (g) =>
       LEAVES.reduce((all, [x, y, radius]) => all.circle(x, y, radius), g),
@@ -200,7 +200,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   walls: {
     top: 412,
     bottom: 520,
-    grey: 0xb3b5ba,
+    grey: 0x949cb0,
     tones: [0.14, -0.08],
     outline: (g) => g.rect(218, 408, 116, 112),
     details: (g) =>
@@ -225,7 +225,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   roof: {
     top: 318,
     bottom: 414,
-    grey: 0x7f8187,
+    grey: 0x6a707e,
     tones: [0.14, -0.1],
     outline: (g) =>
       g.poly([

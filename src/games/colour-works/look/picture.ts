@@ -14,6 +14,7 @@ import {
   createSmoke,
   createSun,
 } from "./life"
+import { createHaze } from "./mist"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { drawStrokes } from "./strokes"
@@ -157,6 +158,7 @@ export const createPicture = () => {
   const sheep = createSheep()
   const owl = createOwl()
   const lights = createLights()
+  const haze = createHaze(WIDTH, HEIGHT)
   leaves.part.addChild(...apples.map(({ apple }) => apple))
   canvas.addChild(
     sky.part,
@@ -166,6 +168,7 @@ export const createPicture = () => {
     ...birds.birds,
     hill.part,
     drawStrokes(WIDTH, HEIGHT, 190),
+    haze.haze,
     smoke.smoke,
     ...rest.map(({ part }) => part),
     owl.owl,
@@ -188,6 +191,7 @@ export const createPicture = () => {
       sheep.draw(ageOf("hill", ages))
       owl.draw(ageOf("trunk", ages))
       lights.draw(ageOf("walls", ages))
+      haze.draw(moment)
       sun.draw(sinceEnd, seconds)
       for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)
