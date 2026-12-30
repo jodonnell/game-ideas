@@ -105,18 +105,8 @@ export const createReactions = (
     }
     if (since !== attack.windUp) return
     const y = -height
-    if (act === "light") {
-      if (lights === MOST_LIGHTS) {
-        effects.swoosh(
-          x + facing * 14,
-          y - 70,
-          facing,
-          66,
-          -1.2,
-          0.9,
-          "#fff3d6",
-        )
-      }
+    if (act === "light" && lights === MOST_LIGHTS) {
+      effects.swoosh(x + facing * 14, y - 70, facing, 66, -1.2, 0.9, "#fff3d6")
     }
     if (act === "heavy") {
       effects.swoosh(x, y - 60, facing, 116, 2.6, -0.25, "#ffb27a")
