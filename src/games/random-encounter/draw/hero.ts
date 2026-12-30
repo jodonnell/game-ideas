@@ -141,6 +141,20 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
       footBackX: -30,
     }
   }
+  if (act === "landing") {
+    return {
+      ...STAND,
+      hipY: 24,
+      lean: 0.5,
+      handX: 34,
+      handY: 14,
+      handBackX: -30,
+      handBackY: 46,
+      footX: 24,
+      footBackX: -20,
+      stretch: 0.9,
+    }
+  }
   if (act === "guard") {
     return {
       ...STAND,

@@ -18,6 +18,8 @@ type Act =
   /** Has somebody over their head. */
   | "hold"
   | "held"
+  /** Has just come down from a kick. */
+  | "landing"
   /** Has just thrown somebody. */
   | "letGo"
 
@@ -66,6 +68,7 @@ const GRAVITY = 0.8
 const SLIDE = 0.82
 const DOWN_STEPS = 26
 const LET_GO_STEPS = 14
+const LANDING_STEPS = 13
 /** Nothing hits the player for this long once they are up again. */
 const GRACE = 36
 /** And enemies for only a moment */
@@ -114,6 +117,7 @@ const stepsOf = (fighter: Fighter): number => {
   if (fighter.act === "stunned") return fighter.stun
   // Whoever is beaten stays down.
   if (fighter.act === "down") return fighter.health > 0 ? DOWN_STEPS : Infinity
+  if (fighter.act === "landing") return LANDING_STEPS
   if (fighter.act === "letGo") return LET_GO_STEPS
   return Infinity
 }
@@ -170,6 +174,7 @@ export const moveOn = (current: Fighter): Fighter => {
   const isLanding = fighter.height > 0 && !inAir
   if (isLanding && fighter.act === "flung") return beginAct(moved, "down")
   if (isLanding && fighter.act === "lunge") return recovering(moved)
-  if (isLanding && fighter.act === "kick") return beginAct(moved, "free")
+  if (isLanding && fighter.act === "kick")
+    return beginAct({ ...moved, vx: 0 }, "landing")
   return moved.since >= stepsOf(moved) ? freed(moved) : moved
 }

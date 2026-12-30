@@ -122,6 +122,14 @@ describe("a kick", () => {
     expect(landed.player.height).toBe(0)
     expect(lost(start, landed)).toBe(ATTACKS.kick.damage)
   })
+
+  it("costs a moment after landing, in which nothing else can be done", () => {
+    const isDown = ({ player }: State) => player.height === 0
+    const kicked = until(step(jumping(begin(1)), LIGHT), isDown)
+    expect(step(kicked, push(1)).player.x).toBe(kicked.player.x)
+    const jumped = until(jumping(begin(1)), isDown)
+    expect(step(jumped, push(1)).player.x).not.toBe(jumped.player.x)
+  })
 })
 
 describe("standing in the way", () => {
