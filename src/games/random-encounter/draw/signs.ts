@@ -4,6 +4,12 @@ import { DAZED, SHOT, STEADY } from "../sim/attacks"
 import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import type { Shot } from "../sim/shots"
 
+/**
+ * The colour of all blocks, and of attacks that no blow stops any more: they have
+ * to be blocked. Red would say that they can't be.
+ */
+export const BLOCK_IT = "#38c6ff"
+
 const isEnemyWinding = (fighter: Fighter): boolean => {
   const attack = attackOf(fighter)
   return !!attack && fighter.since < attack.windUp
@@ -54,7 +60,7 @@ export const drawSigns = (
       ])
     arrow(far).fill({ color: "#15121f", alpha: 0.45 })
     arrow(Math.max(14, far * share)).fill({
-      color: isSteady(enemy) ? "#ff4f5e" : "#ffcf5c",
+      color: isSteady(enemy) ? BLOCK_IT : "#ffcf5c",
       alpha: 0.85,
     })
     const jumped = isSteady(enemy)
@@ -63,9 +69,9 @@ export const drawSigns = (
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
     const above = kind === "mage" ? 96 : 62
     const y = -height - BODIES[kind].tall - above + Math.sin(clock * 0.5) * 2
-    // Red from when no blow stops it any more, with another jump
+    // With another jump from when no blow stops it any more
     const isLate = isSteady(enemy)
-    const color = isLate ? "#ff4f5e" : "#ffcf5c"
+    const color = isLate ? BLOCK_IT : "#ffcf5c"
     over
       .roundRect(x - 8 * pop, y - 18 * pop, 16 * pop, 42 * pop, 7)
       .fill("#15121f")
@@ -85,7 +91,7 @@ export const drawGuard = (g: Graphics, fighters: readonly Fighter[]) => {
   const grown = Math.min(1, since / 3)
   for (const [width, color] of [
     [13, "#15121f"],
-    [7, "#9fe8ff"],
+    [7, BLOCK_IT],
   ] as const) {
     const wide = 0.95 * grown
     g.moveTo(

@@ -5,6 +5,7 @@ import { drawKnight, knightPose } from "./knight"
 import { drawMage, magePose } from "./mage"
 import { createPen, type Pen } from "./pen"
 import { mix, STAND, type Mood, type Pose } from "./pose"
+import { BLOCK_IT } from "./signs"
 import { drawSlime, slimePose } from "./slime"
 
 /** How long somebody is drawn white after a blow. Then their pose is to be seen. */
@@ -104,7 +105,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       g.y = middle
       g.clear()
       // Nothing stops them now: that is to be seen on all of them.
-      const edge = isSteady(now) ? "#ff2d46" : undefined
+      const edge = isSteady(now) ? BLOCK_IT : undefined
       const flash = flashing > 0 ? "#ffffff" : ink
       drawBody(createPen(g, flash, edge), pose, now, clock)
       const isBeaten = now.health === 0 && now.act === "down"
