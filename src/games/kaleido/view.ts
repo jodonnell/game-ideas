@@ -196,7 +196,7 @@ export const createView = (field: Container): View<State> => {
     punch = 1
   }
   const onCrack = (state: State, stage: number) => {
-    // It has folded over just on the next beat.
+    // Its pieces are gone just on the next beat.
     const steps = isCalm.matches ? 0 : stageAt(stage).beatSteps
     glass.change(stage, tiltAt(stage), steps)
     bloom(130, 48)

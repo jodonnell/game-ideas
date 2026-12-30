@@ -12,6 +12,7 @@ import {
   type Renderer,
 } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
+import { createPieces } from "./pieces"
 import { LOOKS, type Look } from "./looks"
 import { pointAt } from "./polar"
 import {
@@ -118,22 +119,28 @@ const createGlass = () => {
     uWave: { value: 0, type: "f32" },
     uLight: { value: 1, type: "f32" },
     uBeat: { value: 0, type: "f32" },
-    uOver: { value: new Float32Array(2), type: "vec2<f32>" },
     uSlip: { value: new Float32Array(4), type: "vec4<f32>" },
   })
   const glassShader = new Shader({
     glProgram: GlProgram.from({ vertex: VERTEX, fragment: GLASS_FRAGMENT }),
     resources: { uTrails: trails.source, glassUniforms },
   })
+  /** The last picture before a crack, and its pieces. */
+  const old = newTexture(1)
+  const kept = new Sprite(glass)
+  const pieces = createPieces(old)
+
   const glassMesh = new Mesh({ geometry: wholeField(), shader: glassShader })
 
   let look = lookAt(0)
   let tilt = 0
   /** How far the look has spread from the middle since it changed. */
   let wave = 2000
-  /** How far the picture has folded over since, from 0 to 1. */
-  let over = 1
-  let foldSteps = 1
+  /** How much of the time is over in which the old picture breaks, from 0 to 1. */
+  let broken = 1
+  let breakSteps = 1
+  /** Whether the old picture is still to be kept, for its pieces. */
+  let isToKeep = false
   let light = 1
   let flowedBefore = { inward: 0, along: 0 }
   let flowed = flowedBefore
@@ -154,8 +161,9 @@ const createGlass = () => {
   return {
     texture: glass,
     /**
-     * Changes the look. It folds over along the mirror at `toTilt`, in so many steps. If
-     * that is none, it spreads from the middle outwards.
+     * Changes the look. The old picture breaks into pieces along the mirror at `toTilt`,
+     * and they are gone in so many steps. If that is none, the new look spreads from the
+     * middle outwards instead.
      */
     change(stage: number, toTilt: number, steps: number) {
       setCut(0, look, tilt)
@@ -164,8 +172,10 @@ const createGlass = () => {
       tilt = toTilt
       setCut(1, look, tilt)
       wave = steps > 0 ? 2000 : 0
-      over = steps > 0 ? 0 : 1
-      foldSteps = steps
+      broken = steps > 0 ? 0 : 1
+      breakSteps = steps
+      isToKeep = steps > 0
+      if (isToKeep) pieces.breakAlong(toTilt)
     },
     /** The glass slips along the cracks at these angles. */
     slip(angles: readonly number[], far: number) {
@@ -211,7 +221,7 @@ const createGlass = () => {
         along: flowed.along + DRAWN * look.flow.along * pace,
       }
       wave += SPREADS
-      over = Math.min(1, over + 1 / foldSteps)
+      broken = Math.min(1, broken + 1 / breakSteps)
       light += (brightness - light) * 0.1
     },
     /** `beat` is how much of the beat is over, from 0 to 1. */
@@ -222,6 +232,7 @@ const createGlass = () => {
       )
       if (glass.source.resolution !== sharp) {
         glass.resize(FIELD.width, FIELD.height, sharp)
+        old.resize(FIELD.width, FIELD.height, sharp)
       }
       const { uniforms } = glassUniforms
       const { inward, along } = flowedBefore
@@ -235,11 +246,17 @@ const createGlass = () => {
       uniforms.uWave = wave - SPREADS * (1 - alpha)
       uniforms.uLight = light
       uniforms.uBeat = beat
-      const part = over === 1 ? 0 : over + alpha / foldSteps
-      // It is lifted slowly, and falls.
-      uniforms.uOver.set([tilt, Math.PI * Math.min(1, part) ** 1.7])
       glassShader.resources.uTrails = trails.source
+      if (isToKeep) renderer.render({ container: kept, target: old })
+      isToKeep = false
       renderer.render({ container: glassMesh, target: glass })
+      if (broken === 1) return
+      pieces.show(Math.min(1, broken + (alpha - 1) / breakSteps))
+      renderer.render({
+        container: pieces.element,
+        target: glass,
+        clear: false,
+      })
     },
   }
 }

@@ -139,9 +139,14 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
   }
   if (isBreak && inBar === 0) {
     play.kick(desk.drums, at, 0.7)
-    play.boom(desk.drums, at, 0.4)
+    play.boom(desk.drums, at, 0.55)
   }
-  // The glass has folded over.
+  // The pieces ring as they fall, down through the chord of the new key.
+  if (isBreak && inBar < PER_BEAT + 2) {
+    const falling = [16, 14, 11, 9, 7, 4][inBar]
+    play.ting(desk.voices[inBar % 2], at, note(falling) + 12, 0.09)
+  }
+  // The last pieces are gone.
   if (isBreak && inBar === PER_BEAT) {
     play.kick(desk.drums, at, 0.7)
     play.clap(desk.drums, at, 0.4)
