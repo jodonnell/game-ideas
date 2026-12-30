@@ -3,7 +3,10 @@ import type { Vector } from "@/src/sim/input"
 import {
   BOSS,
   EYE,
+  crouch,
   hasBounced,
+  hasCrashed,
+  hasEntered,
   hasSlammed,
   isAngry,
   isBounding,
@@ -14,6 +17,7 @@ import {
 } from "../sim/boss"
 import { COLORS } from "./colors"
 import { lidShape } from "./lid"
+import { createStone } from "./stone"
 import { between, createSpring, smooth } from "./motion"
 
 const TURN = Math.PI * 2
@@ -21,37 +25,6 @@ const TURN = Math.PI * 2
 export const BREAK_STEPS = 62
 const TEETH = 4
 const MOUTH = { y: 34, width: 62 } as const
-
-const drawStone = () => {
-  const stone = new Graphics()
-    .circle(0, 0, BOSS.reach + 4)
-    .fill(COLORS.outline)
-    .circle(0, 0, BOSS.reach)
-    .fill(COLORS.stoneDark)
-    .circle(0, 0, BOSS.reach - 9)
-    .fill(COLORS.stone)
-  // The furrows of a millstone, curved from the middle to the rim.
-  for (let i = 0; i < 9; i += 1) {
-    const angle = (i / 9) * TURN
-    const at = (out: number, turn: number) =>
-      [Math.cos(angle + turn) * out, Math.sin(angle + turn) * out] as const
-    stone
-      .moveTo(...at(40, 0))
-      .quadraticCurveTo(...at(54, 0.12), ...at(BOSS.reach - 9, 0.5))
-      .stroke({ color: COLORS.stoneDark, width: 5, cap: "round" })
-  }
-  // Chips out of the rim, so that one sees it turn.
-  for (const angle of [0.5, 2.3, 3.3, 5.1]) {
-    stone
-      .circle(
-        Math.cos(angle) * (BOSS.reach + 2),
-        Math.sin(angle) * (BOSS.reach + 2),
-        8,
-      )
-      .fill(COLORS.outline)
-  }
-  return stone
-}
 
 const CRACKS: readonly (readonly (readonly [number, number])[])[] = [
   [
@@ -133,7 +106,7 @@ const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
   if (isBounding(boss) && boss.act !== "rest") {
     // It crouches against the wall, and flies wide awake.
     const isGoing = boss.act === "attack"
-    const squash = isGoing ? -0.1 : 0.3 * smooth(progressOf(boss) * 1.6)
+    const squash = isGoing ? -0.1 : crouch(boss)
     return { lid: 0, frown: 0.5, gape: 1, squash, tremble: isGoing ? 0 : 2 }
   }
   if (boss.attack === "roll" && boss.act !== "rest") {
@@ -147,8 +120,7 @@ const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
     }
   }
   if (boss.attack === "leap" && boss.act === "sign") {
-    const squash = 0.34 * smooth(progressOf(boss) * 1.6)
-    return { lid: 0, frown: 0, gape: 0, squash, tremble: 1 }
+    return { lid: 0, frown: 0, gape: 0, squash: crouch(boss), tremble: 1 }
   }
   if (boss.attack === "leap" && boss.act === "attack") {
     const isFalling = boss.stepsLeft < LEAP_FALL_STEPS
@@ -209,7 +181,9 @@ export const createBossLook = () => {
   const view = new Container()
   /** All that is squashed at once, from where it stands on the floor. */
   const shape = new Container()
+  /** What turns. The face doesn't, so that one can always read it. */
   const wheel = new Container()
+  const stone = createStone()
   const cracks = new Graphics()
   const face = new Graphics()
   const shade = new Graphics()
@@ -217,9 +191,9 @@ export const createBossLook = () => {
     .quadraticCurveTo(0, BOSS.reach * 0.95, Math.cos(0.2) * BOSS.reach, 14)
     .fill({ color: COLORS.outline, alpha: 0.28 })
   const rays = new Graphics()
-  const flash = new Graphics().circle(0, 0, BOSS.reach + 2).fill(COLORS.white)
-  wheel.addChild(drawStone(), cracks, face)
-  shape.addChild(wheel, shade, flash)
+  wheel.addChild(stone.view, cracks)
+  stone.flash.alpha = 0
+  shape.addChild(wheel, shade, face, stone.flash)
   view.addChild(rays, shape)
 
   const lid = createSpring(1)
@@ -256,6 +230,8 @@ export const createBossLook = () => {
 
   return {
     view,
+    /** Breaks a bit off where it was hit, seen from its middle. */
+    chip: ({ x, y }: Vector) => stone.chip(Math.atan2(y, x) - turn.at(1)),
     onStep(before: Boss, now: Boss, eyed: Vector | null, time: number) {
       const mood = moodOf(now, eyed === null, time)
       lid.goTo(mood.lid, 0.25)
@@ -263,11 +239,7 @@ export const createBossLook = () => {
       gape.goTo(mood.gape, 0.35)
       squash.goTo(mood.squash, 0.3)
       tremble = mood.tremble
-      const hasLanded =
-        hasSlammed(before, now) ||
-        (before.y < now.y &&
-          now.act === "enter" &&
-          now.stepsLeft === LANDED_STEPS)
+      const hasLanded = hasEntered(before, now) || hasSlammed(before, now)
       if (hasLanded || hasBounced(before)) squash.set(0.42)
       lit.goTo(0, 0.35)
       const damage = before.health - now.health
@@ -279,11 +251,7 @@ export const createBossLook = () => {
         squash.set(-0.12)
       }
       dizzy = Math.max(0, dizzy - 1)
-      const hasCrashed =
-        before.act === "attack" &&
-        before.attack === "roll" &&
-        now.act !== "attack"
-      if (hasCrashed) {
+      if (hasCrashed(before, now)) {
         dizzy = now.act === "rest" ? 46 : 14
         squash.set(-0.22)
       }
@@ -319,7 +287,8 @@ export const createBossLook = () => {
       shape.position.y = -BOSS.reach * (1 - squashed)
       const turned = turn.at(alpha)
       wheel.rotation = turned
-      flash.alpha = lit.at(alpha)
+      stone.flash.rotation = turned
+      stone.flash.alpha = lit.at(alpha)
 
       const angry = isAngry(now)
       const hurt = 1 - now.health / BOSS.health
@@ -345,14 +314,15 @@ export const createBossLook = () => {
           y: Math.sin(angle + side * wide) * out,
         })
         // Fainter and fainter further out.
-        for (let part = 1; part <= 6; part += 1) {
-          const far = part * (60 + 190 * breaking)
-          rays
-            .poly([{ x: 0, y: 0 }, at(-1, far), at(1, far)])
-            .fill({ color: COLORS.dangerLight, alpha: 0.06 + 0.12 * breaking })
+        for (let part = 1; part <= 24; part += 1) {
+          const far = part * (15 + 48 * breaking)
+          rays.poly([{ x: 0, y: 0 }, at(-1, far), at(1, far)]).fill({
+            color: COLORS.dangerLight,
+            alpha: 0.018 + 0.032 * breaking,
+          })
         }
       }
-      if (breaking > 0) flash.alpha = breaking ** 3 * 0.9
+      if (breaking > 0) stone.flash.alpha = breaking ** 3 * 0.9
 
       const open = gape.at(alpha)
       face.clear()
@@ -363,13 +333,10 @@ export const createBossLook = () => {
         .fill(COLORS.outline)
         .circle(0, EYE.y, EYE.reach)
         .fill(angry ? COLORS.dangerLight : COLORS.eye)
-      // It looks at the player, however it is turned.
       const seenX = lookX.at(alpha)
       const seenY = lookY.at(alpha)
-      const cos = Math.cos(-turned)
-      const sin = Math.sin(-turned)
-      const pupilX = (seenX * cos - seenY * sin) * 12
-      const pupilY = EYE.y + (seenX * sin + seenY * cos) * 12
+      const pupilX = seenX * 12
+      const pupilY = EYE.y + seenY * 12
       face
         .circle(pupilX, pupilY, angry ? 8 : 11)
         .fill(COLORS.outline)

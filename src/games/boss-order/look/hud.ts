@@ -5,7 +5,12 @@ import { PLAYER } from "../sim/player"
 import { outcome, type State } from "../sim/rules"
 import { COLORS } from "./colors"
 
-const BAR = { x: FIELD.width / 2 - 300, y: 34, width: 600, height: 16 } as const
+const BAR = {
+  x: FIELD.width / 2 - 300,
+  y: 664,
+  width: 600,
+  height: 13,
+} as const
 
 /** The health of both. */
 export const createHud = () => {
@@ -26,8 +31,8 @@ export const createHud = () => {
   band.alpha = 0
   const status = new Container()
   status.addChild(bars, name)
-  name.anchor.set(0.5, 1)
-  name.position.set(FIELD.width / 2, BAR.y - 4)
+  name.anchor.set(0, 0.5)
+  name.position.set(BAR.x + BAR.width + 20, BAR.y + BAR.height / 2)
   view.addChild(band, status)
   /** What was just lost is seen for a moment. */
   let lost: number = BOSS.health
@@ -63,10 +68,11 @@ export const createHud = () => {
           .fill(COLORS.outline)
       }
       for (let i = 0; i < PLAYER.health; i += 1) {
-        const x = 40 + i * 34
-        bars.circle(x, 40, 14).fill(COLORS.outline)
+        const x = BAR.x - 150 + i * 34
+        const y = BAR.y + BAR.height / 2
+        bars.circle(x, y, 14).fill(COLORS.outline)
         bars
-          .circle(x, 40, 10)
+          .circle(x, y, 10)
           .fill(i < player.health ? COLORS.player : COLORS.wallLight)
       }
     },

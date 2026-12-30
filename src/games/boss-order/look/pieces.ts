@@ -45,51 +45,86 @@ const drawPiece = (from: number, to: number) => {
     .stroke({ color: COLORS.stoneDark, width: 5, cap: "round" })
 }
 
-/** What is left of the boss: pieces of stone, and an eye that rolls away. */
+/** A bit of the rim. */
+const drawBit = () => {
+  const size = 9 + Math.random() * 4
+  return new Graphics()
+    .poly([
+      { x: -size, y: -size * 0.3 },
+      { x: -size * 0.2, y: -size },
+      { x: size, y: -size * 0.5 },
+      { x: size * 0.7, y: size * 0.7 },
+      { x: -size * 0.6, y: size * 0.8 },
+    ])
+    .fill(COLORS.stoneDark)
+    .stroke({ color: COLORS.outline, width: 4, join: "round" })
+}
+
+type Flight = Readonly<{ speedX: number; speedY: number; spin: number }>
+
+/** What breaks off the boss: bits, and in the end all of it, and its eye. */
 export const createPieces = () => {
   const view = new Container()
   const eye = new Graphics()
   const pupil = new Graphics()
   let pieces: Piece[] = []
-  let age = 0
+  /** How long ago the boss broke, if it did. */
+  let age: number | null = null
+
+  const add = (
+    shape: Graphics,
+    reach: number,
+    from: Vector,
+    flight: Flight,
+  ) => {
+    view.addChild(shape)
+    const at = { x: from.x, y: from.y, turn: 0 }
+    pieces.push({ shape, reach, ...at, ...flight, before: at })
+  }
 
   return {
     view,
+    breakOff(from: Vector, direction: 1 | -1) {
+      add(drawBit(), 7, from, {
+        speedX: -direction * (3 + Math.random() * 5),
+        speedY: -7 - Math.random() * 5,
+        spin: (Math.random() - 0.5) * 0.6,
+      })
+    },
+    /** All that lies on the floor hops, as something heavy comes down. */
+    shakeUp() {
+      for (const piece of pieces) {
+        if (piece.y < FLOOR - piece.reach - 1) continue
+        piece.speedY = -3 - Math.random() * 5
+        piece.speedX = (Math.random() - 0.5) * 3
+        piece.spin = (Math.random() - 0.5) * 0.3
+      }
+    },
     breakUp({ x, y }: Vector) {
-      const add = (shape: Graphics, reach: number, angle: number): Piece => {
-        view.addChild(shape)
+      age = 0
+      for (let i = 0; i < PIECES; i += 1) {
+        const from = (i / PIECES) * Math.PI * 2
+        const to = ((i + 1) / PIECES) * Math.PI * 2
+        const angle = (from + to) / 2
         const speed = 7 + Math.random() * 9
         const at = {
           x: x + Math.cos(angle) * 45,
           y: y + Math.sin(angle) * 45,
-          turn: 0,
         }
-        return {
-          shape,
-          reach,
-          ...at,
-          before: at,
+        add(drawPiece(from, to), 17, at, {
           speedX: Math.cos(angle) * speed,
           speedY: Math.sin(angle) * speed - 7,
           spin: (Math.random() - 0.5) * 0.5,
-        }
+        })
       }
-      pieces = Array.from({ length: PIECES }, (_, i) => {
-        const from = (i / PIECES) * Math.PI * 2
-        const to = ((i + 1) / PIECES) * Math.PI * 2
-        return add(drawPiece(from, to), 17, (from + to) / 2)
-      })
-      const ball = add(eye, EYE_REACH, -Math.PI / 2)
       // The eye goes the way where there is most room.
-      ball.speedX = x < FIELD.width / 2 ? 5 : -5
-      ball.speedY = -17
-      ball.spin = ball.speedX / EYE_REACH
-      pieces.push(ball)
+      const speedX = x < FIELD.width / 2 ? 5 : -5
+      const spin = speedX / EYE_REACH
+      add(eye, EYE_REACH, { x, y: y - 45 }, { speedX, speedY: -17, spin })
       view.addChild(pupil)
     },
     step() {
-      if (pieces.length === 0) return
-      age += 1
+      if (age !== null) age += 1
       for (const piece of pieces) {
         piece.before = { x: piece.x, y: piece.y, turn: piece.turn }
         piece.x += piece.speedX
@@ -118,7 +153,7 @@ export const createPieces = () => {
         )
         shape.rotation = between(before.turn, turn, alpha)
       }
-      if (pieces.length === 0) return
+      if (age === null) return
       // The eye looks at who did it, until it falls shut.
       const { x, y } = eye.position
       const shut = Math.max(0, Math.min(1, (age - 120) / 40))

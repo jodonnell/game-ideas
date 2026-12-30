@@ -56,6 +56,23 @@ const drawBounds = (
 ) => {
   const marks = boundMarks(boss)
   const length = marks[1] - marks[0]
+  const heightAt = (progress: number) =>
+    FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress)
+  if (boss.act === "sign") {
+    // All that it passes through, platforms too.
+    signs.moveTo(marks[0] - length, heightAt(0))
+    for (const mark of marks) {
+      for (let i = 1; i <= 12; i += 1) {
+        signs.lineTo(mark - length * (1 - i / 12), heightAt(i / 12))
+      }
+    }
+    signs.stroke({
+      ...danger(0.12 * shown),
+      width: 2 * BOSS.reach,
+      cap: "round",
+      join: "round",
+    })
+  }
   for (const mark of marks) {
     const isPast = boss.act === "attack" && (boss.x - mark) * boss.facing > -1
     if (isPast) continue
@@ -63,9 +80,8 @@ const drawBounds = (
     if (boss.act === "attack") continue
     for (let i = 0; i < 9; i += 1) {
       const progress = (i + ((time * 0.08) % 1)) / 9
-      const high = BOUND_HEIGHT * 4 * progress * (1 - progress)
       signs
-        .circle(mark - length * (1 - progress), FLOOR - BOSS.reach - high, 6)
+        .circle(mark - length * (1 - progress), heightAt(progress), 6)
         .fill(danger(0.8 * shown))
     }
   }

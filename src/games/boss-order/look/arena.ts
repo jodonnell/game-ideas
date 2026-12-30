@@ -1,7 +1,9 @@
-import { Container, Graphics } from "pixi.js"
+import { Container, Graphics, Sprite, Texture } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
+import type { Vector } from "@/src/sim/input"
 import { FLOOR, PLATFORMS } from "../sim/arena"
 import { COLORS } from "./colors"
+import { createSpring } from "./motion"
 
 /** It is drawn wider than the field, so that no edge shows as it shakes. */
 const MARGIN = 60
@@ -84,49 +86,77 @@ const drawMoonlight = () => {
     .fill({ color: COLORS.moon, alpha: 0.05 })
 }
 
-const drawFront = () => {
-  const front = new Graphics()
-  for (const { x, y, width } of PLATFORMS) {
-    for (const rope of [x + 16, x + width - 16]) {
-      front
-        .moveTo(rope, -MARGIN)
-        .lineTo(rope, y + 4)
-        .stroke({ color: COLORS.woodDark, width: 4 })
-        .circle(rope, y + 5, 7)
-        .fill(COLORS.woodDark)
-    }
-    front
-      .roundRect(x - 3, y - 1, width + 6, 24, 5)
-      .fill(COLORS.outline)
-      .roundRect(x, y, width, 18, 4)
+/** Hung on two ropes, from its own place at the top. */
+const drawPlatform = (width: number, y: number) => {
+  const platform = new Graphics()
+  for (const rope of [16, width - 16]) {
+    platform
+      .moveTo(rope, -MARGIN)
+      .lineTo(rope, y + 4)
+      .stroke({ color: COLORS.woodDark, width: 4 })
+      .circle(rope, y + 5, 7)
       .fill(COLORS.woodDark)
-      .roundRect(x, y, width, 9, 4)
-      .fill(COLORS.wood)
   }
-  front
+  return platform
+    .roundRect(-3, y - 1, width + 6, 24, 5)
+    .fill(COLORS.outline)
+    .roundRect(0, y, width, 18, 4)
+    .fill(COLORS.woodDark)
+    .roundRect(0, y, width, 9, 4)
+    .fill(COLORS.wood)
+}
+
+const drawFloor = () => {
+  const floor = new Graphics()
     .rect(-MARGIN, FLOOR, WIDE, 200)
     .fill(COLORS.floor)
     .rect(-MARGIN, FLOOR, WIDE, 6)
     .fill(COLORS.floorTop)
   for (let i = -1; i < 14; i += 1) {
-    front
+    floor
       .moveTo(i * 100 + 40, FLOOR + 6)
       .lineTo(i * 100 + 30, FLOOR + 140)
       .stroke({ color: COLORS.floorDark, width: 3 })
   }
-  return front
+  return floor
 }
 
 /** From a fire below, which is lit once the boss is angry. */
 const drawGlow = () => {
   const glow = new Graphics()
-  for (let i = 0; i < 9; i += 1) {
-    const height = 640 - i * 62
+  const parts = 40
+  for (let i = 0; i < parts; i += 1) {
+    const height = 640 * (1 - i / parts)
     glow
       .rect(-MARGIN, FLOOR - height, WIDE, height)
-      .fill({ color: COLORS.danger, alpha: 0.032 })
+      .fill({ color: COLORS.danger, alpha: 0.0075 })
   }
   return glow
+}
+
+/** Flour, that hangs in the air. */
+const createMotes = () => {
+  const view = new Container()
+  const motes = Array.from({ length: 46 }, (_, i) => {
+    const mote = new Sprite(Texture.WHITE)
+    mote.scale.set(2 + (i % 3))
+    mote.alpha = 0.1 + (i % 4) * 0.06
+    mote.tint = COLORS.moon
+    view.addChild(mote)
+    return { mote, x: (i * 487) % FIELD.width, y: (i * 233) % FLOOR }
+  })
+  return {
+    view,
+    draw(time: number) {
+      motes.forEach(({ mote, x, y }, i) => {
+        const across = x + Math.sin(time * 0.006 + i) * 40 + time * 0.12
+        mote.position.set(
+          across % FIELD.width,
+          (y + time * (0.1 + (i % 5) * 0.03)) % FLOOR,
+        )
+      })
+    },
+  }
 }
 
 /** An old mill, seen from the side. What is only behind stays dim. */
@@ -141,6 +171,12 @@ export const createArena = () => {
   small.position.set(large.x + 330, 230)
   const glow = drawGlow()
   glow.alpha = 0
+  const motes = createMotes()
+  const platforms = PLATFORMS.map((place) => {
+    const shape = drawPlatform(place.width, place.y)
+    shape.x = place.x
+    return { place, shape, sunk: createSpring(0), speed: 0 }
+  })
   view.addChild(
     wall,
     drawBricks(),
@@ -148,8 +184,10 @@ export const createArena = () => {
     large,
     small,
     drawMoonlight(),
+    motes.view,
     glow,
-    drawFront(),
+    ...platforms.map(({ shape }) => shape),
+    drawFloor(),
   )
   let turn = 0
   let speed = 0
@@ -157,16 +195,35 @@ export const createArena = () => {
 
   return {
     view,
+    /** A platform gives a little as one lands on it. */
+    land({ x, y }: Vector) {
+      for (const platform of platforms) {
+        const { place } = platform
+        const isOn = y === place.y && x > place.x - 20
+        if (isOn && x < place.x + place.width + 20) platform.speed = 2.4
+      }
+    },
+    /** All of them swing as something heavy comes down. */
+    shakeUp(amount: number) {
+      for (const platform of platforms) platform.speed = 5 * amount
+    },
     /** The mill runs faster once the boss is angry, and stops with it. */
     onStep(isAngry: boolean, isBroken: boolean) {
       speed += ((isBroken ? 0 : isAngry ? 5 : 1) - speed) * 0.03
       turn += speed
+      for (const platform of platforms) {
+        const down = platform.sunk.at(1)
+        platform.speed = (platform.speed - down * 0.16) * 0.88
+        platform.sunk.goTo(down + platform.speed, 1)
+      }
       heat += ((isAngry && !isBroken ? 1 : 0) - heat) * 0.04
     },
     draw(alpha: number, time: number) {
       const turned = turn - speed * (1 - alpha)
       large.rotation = turned * 0.0015
       small.rotation = -turned * 0.0027
+      motes.draw(time)
+      for (const { shape, sunk } of platforms) shape.y = sunk.at(alpha)
       glow.alpha = heat * (0.85 + 0.15 * Math.sin(time * 0.13))
     },
   }

@@ -14,18 +14,21 @@ import { createSparks } from "./look/sparks"
 import { FLOOR, PLATFORMS } from "./sim/arena"
 import {
   BOSS,
-  EYE,
+  eyeHeight,
   hasBounced,
+  hasCrashed,
+  hasEntered,
   hasSlammed,
   isAngry,
   hitsEye,
-  isInBoss,
   LANDED_STEPS,
 } from "./sim/boss"
-import { flyOn } from "./sim/bullets"
 import { FIRE_STEPS } from "./sim/player"
-import type { State } from "./sim/rules"
+import { hitsOn, type State } from "./sim/rules"
 import { STONE } from "./sim/stones"
+
+/** A bit of the boss breaks off each time it lost this much. */
+const CHIP_HEALTH = 15
 
 const UP = -Math.PI / 2
 
@@ -92,14 +95,13 @@ export const createView = (field: Container): View<State> => {
     if (now.player.untilShot === FIRE_STEPS && before.stopped === 0) {
       sounds.play("shoot")
     }
-    for (const bullet of flyOn(before.bullets)) {
-      if (before.stopped > 0 || !isInBoss(bullet, now.boss)) continue
-      if (now.boss.health === before.boss.health) continue
+    if (now.boss.health === before.boss.health) return
+    for (const bullet of hitsOn(now.boss, before.bullets)) {
       const { x, y, direction } = bullet
       const isInEye = hitsEye(bullet, now.boss)
       sounds.play(isInEye ? "eyeHit" : "hit")
       if (isInEye) {
-        const eye = { x: now.boss.x, y: now.boss.y + EYE.y }
+        const eye = { x: now.boss.x, y: eyeHeight(now.boss) }
         shakeBy(0.4)
         sparks.burst({
           ...eye,
@@ -118,6 +120,13 @@ export const createView = (field: Container): View<State> => {
         })
       }
       const angle = direction > 0 ? Math.PI : 0
+      const lost = (health: number) => Math.floor(health / CHIP_HEALTH)
+      if (lost(now.boss.health) < lost(before.boss.health)) {
+        boss.chip({ x: x - now.boss.x, y: y - now.boss.y })
+        pieces.breakOff({ x, y }, direction)
+        chips(x, y, 10, 10)
+        sounds.play("chip")
+      }
       sparks.burst({
         x,
         y,
@@ -191,6 +200,7 @@ export const createView = (field: Container): View<State> => {
       dust(x, y, 5, UP, 3)
     }
     if (!before.player.isStanding && now.player.isStanding) {
+      arena.land(now.player)
       sounds.play("land")
       dust(x - 8, y, 4, Math.PI, 3)
       dust(x + 8, y, 4, 0, 3)
@@ -200,6 +210,8 @@ export const createView = (field: Container): View<State> => {
   const slam = (x: number, amount: number) => {
     sounds.play("slam")
     shakeBy(amount)
+    pieces.shakeUp()
+    arena.shakeUp(amount)
     dust(x - 40, FLOOR, 16, Math.PI + 0.4, 11)
     dust(x + 40, FLOOR, 16, -0.4, 11)
     chips(x, FLOOR, 12, 11)
@@ -266,13 +278,8 @@ export const createView = (field: Container): View<State> => {
       }
       return
     }
-    if (
-      next.act === "enter" &&
-      last.stepsLeft > LANDED_STEPS &&
-      next.stepsLeft === LANDED_STEPS
-    ) {
-      slam(x, 1)
-    }
+    if (before.stopped > 0) return
+    if (hasEntered(last, next)) slam(x, 1)
     if (next.act === "enter" && next.stepsLeft > LANDED_STEPS) {
       // Something heavy is above.
       if (time === 4) sounds.play("coming")
@@ -297,11 +304,7 @@ export const createView = (field: Container): View<State> => {
         width: 26,
       })
     }
-    if (
-      last.act === "attack" &&
-      last.attack === "roll" &&
-      next.act !== "attack"
-    ) {
+    if (hasCrashed(last, next)) {
       sounds.play("crash")
       shakeBy(0.7)
       chips(x + last.facing * BOSS.reach, y, 16, 10)
