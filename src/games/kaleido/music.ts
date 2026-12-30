@@ -22,10 +22,19 @@ const createRunSound = (
   const pumped = audio.createGain()
   pumped.connect(all)
   pumped.connect(hall)
+  // The voices echo after three sixteenths, from side to side.
+  const echo = audio.createDelay(1)
+  const again = audio.createGain()
+  again.gain.value = 0.36
+  const heard = audio.createGain()
+  heard.gain.value = 0.32
+  echo.connect(again).connect(echo)
+  echo.connect(heard).connect(all)
   const pans = Array.from({ length: SELVES }, () => {
     const pan = audio.createStereoPanner()
     pan.connect(all)
     pan.connect(hall)
+    pan.connect(echo)
     return pan
   })
   const desk: Desk = {
@@ -37,7 +46,7 @@ const createRunSound = (
     },
     voices: pans,
   }
-  return { desk, pans, all, muffle }
+  return { desk, pans, all, muffle, echo }
 }
 
 export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
@@ -93,6 +102,7 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
         const at = timeOf(stepOf(next))
         const length =
           stageAt(next.stage).beatSteps / PER_BEAT / STEPS_PER_SECOND
+        sound.echo.delayTime.setTargetAtTime(length * 3, now, 0.05)
         // What is long gone, after a stall, is left out.
         if (at > now - 0.05) {
           const moment = { ...next, at: Math.max(at, now), length, run }
@@ -118,6 +128,10 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
         playArrival(play, sound.desk.voices[0], moment, stones)
       }
       arrivedUpTo = Math.max(arrivedUpTo, upTo)
+    },
+    /** A stone has only just missed. */
+    graze() {
+      play.ting(sound.all, audio.currentTime, 0.06)
     },
     crack() {
       play.shatter(sound.all, audio.currentTime, 0.3)

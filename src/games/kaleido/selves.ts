@@ -79,3 +79,29 @@ export const drawTies = (
       .fill({ color: "#ffffff", alpha })
   }
 }
+
+/** The way that each self has just come, thinner the longer ago. */
+export const drawWakes = (
+  graphics: Graphics,
+  /** Where all selves were, step by step. The last is where they are. */
+  wakes: readonly (readonly number[])[],
+) => {
+  for (let i = 1; i < wakes.length; i += 1) {
+    const fresh = i / wakes.length
+    for (const [self, place] of wakes[i].entries()) {
+      const last = wakes[i - 1][self]
+      if (distance(last, place) < 0.01) continue
+      const from = pointAt(angleOf(last), ORBIT)
+      const to = pointAt(angleOf(place), ORBIT)
+      graphics
+        .moveTo(from.x, from.y)
+        .lineTo(to.x, to.y)
+        .stroke({
+          width: 9 * fresh,
+          color: "#8fe9ff",
+          alpha: fresh,
+          cap: "round",
+        })
+    }
+  }
+}

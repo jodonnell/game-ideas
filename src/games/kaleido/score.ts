@@ -107,6 +107,10 @@ export const playMoment = (
     if (left <= 8 && (left <= 4 || inBeat % 2 === 0)) {
       play.clap(desk.drums, at, 0.4 - left * 0.035)
     }
+    // From the sixth stage on, the drum stumbles forward.
+    if (stage > 4 && (inBar === 7 || inBar === 11 || inBar === 14)) {
+      play.kick(desk.drums, at, 0.4)
+    }
     const isBass = stage === 0 ? inBeat === 2 : inBeat !== 0
     if (isBass && left > 4) {
       const jump = stage > 0 && inBeat === 3 ? 12 : 0
@@ -125,6 +129,7 @@ export const playMoment = (
     if (stage > 1) {
       play.pluck(desk.voices[2], at, note(mirrored(degree) + 7), 0.13)
     }
+    if (stage > 3) play.pluck(desk.voices[0], at, note(degree), 0.16)
   }
   if (stage > 1 && !isBreak) {
     const steps = [0, 2, 4, 7, 9, 7, 4, 2]

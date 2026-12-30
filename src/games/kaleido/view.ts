@@ -7,8 +7,8 @@ import { drawShape } from "./danger"
 import { createFigures, createWords } from "./figures"
 import { theGlass } from "./glass"
 import { angleOf, pointAt } from "./polar"
-import { createMark, createStars, drawTies } from "./selves"
-import { ORBIT, TURN } from "./sim/circle"
+import { createMark, createStars, drawTies, drawWakes } from "./selves"
+import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
 import type { Shape } from "./sim/shapes"
@@ -24,6 +24,12 @@ const ANNOUNCED_BEATS = 4
 
 /** For how long after a crack light ties the player to their reflections. */
 const TIED_BEATS = 4
+
+/** For how many steps a self leaves a wake. */
+const WAKE_STEPS = 12
+
+/** How many places a stone may be off to have missed only just. */
+const CLOSE = 2
 
 /** After so many steps, someone who doesn't begin again is told how. */
 const HINT_AFTER = 50
@@ -59,6 +65,7 @@ export const createView = (field: Container): View<State> => {
     .stroke({ width: 1.5, color: "#a9c4f2", alpha: 0.6 })
   const danger = new Graphics()
   const ties = new Graphics()
+  const wakes = new Graphics()
   const mark = createMark()
   const ghosts = createStars(false)
   const selves = createStars(true)
@@ -84,6 +91,7 @@ export const createView = (field: Container): View<State> => {
       cracks,
       orbit,
       ties,
+      wakes,
       danger,
       mark,
       ghosts.element,
@@ -113,6 +121,8 @@ export const createView = (field: Container): View<State> => {
   }
   let sinceLeft = 100
   let isRecord = false
+  /** Where the player was in the last steps. */
+  let trail: number[] = []
   /** How hard the picture is hit, from 1 down to 0. */
   let punch = 0
 
@@ -129,6 +139,21 @@ export const createView = (field: Container): View<State> => {
         const width = radius * (hasMoved ? 0.14 : 0.05)
         glass.paint({ from, to, radius, width, color, alpha: 1 })
       }
+    }
+  }
+
+  /** Sparks fly where a stone has only just missed a self. */
+  const sparkle = ({ shapes, place, lasted }: State, stage: number) => {
+    const arriving = shapes.filter(({ arrives }) => arrives === lasted - 2)
+    for (const self of selvesAt(place, stage)) {
+      const isClose = arriving.some((shape) => {
+        const edge = (shape.stones * SECTOR) / 2
+        return distance(shape.place, self) <= edge + CLOSE
+      })
+      if (!isClose) continue
+      const at = pointAt(angleOf(self), ORBIT + 8)
+      splinters.burst({ at, count: 9, speed: 6, size: 6, color: "#ffffff" })
+      music?.graze()
     }
   }
 
@@ -195,6 +220,14 @@ export const createView = (field: Container): View<State> => {
       ghosts.show(announced > 0 ? next.slice(1) : [])
       mark.visible = stage > 0 && now.hit?.self !== 0
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
+      wakes.clear()
+      if (!now.hit) {
+        const way = [...trail.slice(0, -1), place]
+        drawWakes(
+          wakes,
+          way.map((each) => selvesAt(each, stage)),
+        )
+      }
       ties.clear()
       if (!now.hit && announced > 0) drawTies(ties, next, { beat, alpha: 1 })
       else if (!now.hit && beat < TIED_BEATS) {
@@ -250,6 +283,7 @@ export const createView = (field: Container): View<State> => {
         best = Math.max(best, now.lasted)
       }
       if (before.hit && !now.hit) {
+        trail = []
         leaving = { shapes: before.shapes, time: before.lasted }
         sinceLeft = 0
         glass.change(0, 0)
@@ -264,6 +298,8 @@ export const createView = (field: Container): View<State> => {
 
       if (now.hit === null) {
         paint(before, now, stage)
+        trail = [...trail.slice(-WAKE_STEPS), now.place]
+        sparkle(now, stage)
         if (Number.isInteger(beat) && !isCalm.matches) {
           let inABeat = 0
           const { beatSteps } = stageAt(stage)

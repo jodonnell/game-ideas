@@ -168,6 +168,13 @@ export const createInstruments = (audio: BaseAudioContext) => {
           .connect(to)
       }
     },
+    ting(to: AudioNode, at: number, volume: number) {
+      for (const frequency of [3520, 5290]) {
+        tone("sine", frequency, at, 0.25)
+          .connect(fading(at, volume, 0.22))
+          .connect(to)
+      }
+    },
     boom(to: AudioNode, at: number, volume: number) {
       const body = tone("sine", 120, at, 0.9)
       body.frequency.exponentialRampToValueAtTime(30, at + 0.6)
