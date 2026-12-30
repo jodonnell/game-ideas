@@ -347,15 +347,13 @@ export const drawHero = (
   const wind = hero.vx * hero.facing * -2.2 - hero.rise * 0.2
   const wave = (n: number) => Math.sin(clock * 0.14 - n) * (3 + n * 2)
   pen.shape(
-    [
-      [neck.x - 4, neck.y + 9],
-      [neck.x - 24 + wind * 0.6, neck.y + 7 + wave(1)],
-      [neck.x - 48 + wind, neck.y - 2 + wave(2) - hero.rise],
-      [neck.x - 44 + wind, neck.y - 14 + wave(2) - hero.rise],
-      [neck.x - 20 + wind * 0.6, neck.y - 5 + wave(1)],
-      [neck.x - 4, neck.y - 4],
-    ],
     SCARF,
+    [neck.x - 4, neck.y + 9],
+    [neck.x - 24 + wind * 0.6, neck.y + 7 + wave(1)],
+    [neck.x - 48 + wind, neck.y - 2 + wave(2) - hero.rise],
+    [neck.x - 44 + wind, neck.y - 14 + wave(2) - hero.rise],
+    [neck.x - 20 + wind * 0.6, neck.y - 5 + wave(1)],
+    [neck.x - 4, neck.y - 4],
   )
 
   const leg = (x: number, y: number, color: string) => {
@@ -367,35 +365,24 @@ export const drawHero = (
       width: 12,
       color,
     })
-    pen.bar(
-      [
-        [x - 2, y + 5],
-        [x + 8, y + 4],
-      ],
-      9,
-      HAIR,
-    )
+    pen.bar(9, HAIR, [x - 2, y + 5], [x + 8, y + 4])
   }
   leg(pose.footBackX, pose.footBackY, LEGS_BACK)
   leg(pose.footX, pose.footY, LEGS)
 
   const side = { x: Math.cos(pose.lean), y: -Math.sin(pose.lean) }
   pen.shape(
-    [
-      [hip.x - side.x * 13, hip.y - side.y * 13 - 6],
-      [neck.x - side.x * 14, neck.y - side.y * 14],
-      [neck.x + side.x * 14, neck.y + side.y * 14],
-      [hip.x + side.x * 14, hip.y + side.y * 14 - 6],
-    ],
     TUNIC,
+    [hip.x - side.x * 13, hip.y - side.y * 13 - 6],
+    [neck.x - side.x * 14, neck.y - side.y * 14],
+    [neck.x + side.x * 14, neck.y + side.y * 14],
+    [hip.x + side.x * 14, hip.y + side.y * 14 - 6],
   )
   pen.mark(
-    [
-      [hip.x - side.x * 11, hip.y - side.y * 11 + 3],
-      [hip.x + side.x * 12, hip.y + side.y * 12 + 3],
-    ],
     6,
     HAIR,
+    [hip.x - side.x * 11, hip.y - side.y * 11 + 3],
+    [hip.x + side.x * 12, hip.y + side.y * 12 + 3],
   )
 
   pen.ball(head.x, head.y, 18, SKIN)
@@ -405,40 +392,31 @@ export const drawHero = (
     head.y + y * Math.cos(nod) - x * Math.sin(nod),
   ]
   pen.shape(
-    [
-      turn(17, 6),
-      turn(24, 20),
-      turn(8, 18),
-      turn(6, 30),
-      turn(-6, 20),
-      turn(-18, 25),
-      turn(-19, 8),
-      turn(-24, -4),
-      turn(-13, -8),
-      turn(-9, 7),
-    ],
     HAIR,
+    turn(17, 6),
+    turn(24, 20),
+    turn(8, 18),
+    turn(6, 30),
+    turn(-6, 20),
+    turn(-18, 25),
+    turn(-19, 8),
+    turn(-24, -4),
+    turn(-13, -8),
+    turn(-9, 7),
   )
   const [eyeX, eyeY] = turn(9, 0)
   if (isHurt) {
-    pen.mark([turn(5, 3), turn(11, 0), turn(5, -4)], 3, "#15121f")
+    pen.mark(3, "#15121f", turn(5, 3), turn(11, 0), turn(5, -4))
   } else {
     pen.dot(eyeX, eyeY, 3.6, "#15121f")
-    pen.mark([turn(4, 7), turn(14, 4)], 3, "#15121f")
+    pen.mark(3, "#15121f", turn(4, 7), turn(14, 4))
   }
   // Gritted teeth, a shout, or a groan
   const isShouting = hero.act === "heavy" || hero.act === "letGo"
   if (isShouting || isHurt) pen.dot(...turn(11, -9), 4.5, "#7a2a2e")
-  else pen.mark([turn(8, -9), turn(14, -8)], 2.5, "#8a5a44")
+  else pen.mark(2.5, "#8a5a44", turn(8, -9), turn(14, -8))
   // The scarf again, around the neck
-  pen.bar(
-    [
-      [neck.x - 9, neck.y + 3],
-      [neck.x + 10, neck.y + 1],
-    ],
-    9,
-    SCARF,
-  )
+  pen.bar(9, SCARF, [neck.x - 9, neck.y + 3], [neck.x + 10, neck.y + 1])
 
   drawLimb(pen, {
     from: { x: neck.x, y: neck.y - 6 },
@@ -450,13 +428,6 @@ export const drawHero = (
   })
   const isLit = hero.act === "heavy" || hero.act === "light"
   pen.ball(hand.x, hand.y, isLit ? 14 : 12, GLOVE)
-  pen.mark(
-    [
-      [hand.x + 1, hand.y + 5],
-      [hand.x + 7, hand.y - 1],
-    ],
-    4,
-    GLOVE_BACK,
-  )
+  pen.mark(4, GLOVE_BACK, [hand.x + 1, hand.y + 5], [hand.x + 7, hand.y - 1])
   if (hero.act === "heavy") pen.ball(handBack.x, handBack.y, 15, GLOVE)
 }

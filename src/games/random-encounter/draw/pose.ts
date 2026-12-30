@@ -101,15 +101,13 @@ export const drawLimb = (
   const length = Math.max(1, Math.hypot(x, y))
   const out = Math.sqrt(Math.max(0, half * half - (length * length) / 4))
   pen.bar(
-    [
-      [from.x, from.y],
-      [
-        from.x + x / 2 + (-y / length) * out * bend,
-        from.y + y / 2 + (x / length) * out * bend,
-      ],
-      [to.x, to.y],
-    ],
     width,
     color,
+    [from.x, from.y],
+    [
+      from.x + x / 2 + (-y / length) * out * bend,
+      from.y + y / 2 + (x / length) * out * bend,
+    ],
+    [to.x, to.y],
   )
 }

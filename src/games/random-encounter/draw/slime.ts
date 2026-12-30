@@ -77,9 +77,9 @@ export const drawSlime = (pen: Pen, pose: Pose, slime: Fighter): void => {
     const up = Math.sin(angle)
     return at(across * (1 - 0.12 * up), up)
   })
-  pen.shape(outline, GOO)
-  pen.mark([at(-0.8, 0.1), at(0, 0.05), at(0.8, 0.1)], 6, GOO_DARK)
-  pen.mark([at(-0.55, 0.62), at(-0.36, 0.82)], 7, GOO_LIGHT)
+  pen.shape(GOO, ...outline)
+  pen.mark(6, GOO_DARK, at(-0.8, 0.1), at(0, 0.05), at(0.8, 0.1))
+  pen.mark(7, GOO_LIGHT, at(-0.55, 0.62), at(-0.36, 0.82))
 
   const isLying = act === "down" && health === 0
   const isHurt = isLying || ["stunned", "flung", "held"].includes(act)
@@ -91,33 +91,17 @@ export const drawSlime = (pen: Pen, pose: Pose, slime: Fighter): void => {
       // Squeezed shut, at each other
       const inwards = eye < 0.3 ? 1 : -1
       pen.mark(
-        [
-          [x - 6 * inwards, y + 6],
-          [x + 5 * inwards, y],
-          [x - 6 * inwards, y - 6],
-        ],
         4,
         "#15121f",
+        [x - 6 * inwards, y + 6],
+        [x + 5 * inwards, y],
+        [x - 6 * inwards, y - 6],
       )
       continue
     }
     if (isLying) {
-      pen.mark(
-        [
-          [x - 5, y - 5],
-          [x + 5, y + 5],
-        ],
-        3.5,
-        "#15121f",
-      )
-      pen.mark(
-        [
-          [x - 5, y + 5],
-          [x + 5, y - 5],
-        ],
-        3.5,
-        "#15121f",
-      )
+      pen.mark(3.5, "#15121f", [x - 5, y - 5], [x + 5, y + 5])
+      pen.mark(3.5, "#15121f", [x - 5, y + 5], [x + 5, y - 5])
       continue
     }
     pen.dot(x, y, 8, "#ffffff")
@@ -125,14 +109,7 @@ export const drawSlime = (pen: Pen, pose: Pose, slime: Fighter): void => {
     if (act === "lunge") {
       const inner = eye < 0.3 ? 9 : 4
       const outer = eye < 0.3 ? 4 : 9
-      pen.mark(
-        [
-          [x - 8, y + inner + 3],
-          [x + 8, y + outer - 1],
-        ],
-        4,
-        "#15121f",
-      )
+      pen.mark(4, "#15121f", [x - 8, y + inner + 3], [x + 8, y + outer - 1])
     }
   }
   const [mouthX, mouthY] = at(0.4, 0.24)
@@ -141,13 +118,11 @@ export const drawSlime = (pen: Pen, pose: Pose, slime: Fighter): void => {
     pen.dot(mouthX + 1, mouthY - 3, 5, "#ff7a8a")
   } else {
     pen.mark(
-      [
-        [mouthX - 9, mouthY + (isHurt ? -2 : 2)],
-        [mouthX, mouthY + (isHurt ? 2 : -2)],
-        [mouthX + 9, mouthY + (isHurt ? -2 : 2)],
-      ],
       3.5,
       "#15121f",
+      [mouthX - 9, mouthY + (isHurt ? -2 : 2)],
+      [mouthX, mouthY + (isHurt ? 2 : -2)],
+      [mouthX + 9, mouthY + (isHurt ? -2 : 2)],
     )
   }
 }

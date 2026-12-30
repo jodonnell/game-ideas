@@ -125,27 +125,18 @@ export const drawMage = (
   pen.ball(pose.handBackX, pose.handBackY, 7, "#2b2140")
 
   pen.shape(
-    [
-      [top.x - 13, top.y],
-      [top.x + 13, top.y],
-      [x + 19, y + 24],
-      [x + 28 + sway, y],
-      [x + 14 + sway, y + 6],
-      [x + sway, y - 2],
-      [x - 14 + sway, y + 6],
-      [x - 30 + sway, y],
-      [x - 20, y + 24],
-    ],
     ROBE,
+    [top.x - 13, top.y],
+    [top.x + 13, top.y],
+    [x + 19, y + 24],
+    [x + 28 + sway, y],
+    [x + 14 + sway, y + 6],
+    [x + sway, y - 2],
+    [x - 14 + sway, y + 6],
+    [x - 30 + sway, y],
+    [x - 20, y + 24],
   )
-  pen.mark(
-    [
-      [top.x + 2, top.y - 12],
-      [x + 4, y + 14],
-    ],
-    5,
-    TRIM,
-  )
+  pen.mark(5, TRIM, [top.x + 2, top.y - 12], [x + 4, y + 14])
 
   // Nothing is seen under the hat but two eyes.
   const head = { x: top.x + Math.sin(lean) * 12, y: top.y + 11 }
@@ -154,36 +145,25 @@ export const drawMage = (
   for (const eye of [2, 11]) {
     if (isHurt) {
       pen.mark(
-        [
-          [head.x + eye - 2, head.y - 2],
-          [head.x + eye + 2, head.y + 3],
-        ],
         2.5,
         EYES,
+        [head.x + eye - 2, head.y - 2],
+        [head.x + eye + 2, head.y + 3],
       )
     } else pen.dot(head.x + eye, head.y, 3.4, EYES)
   }
   const tip = Math.sin(clock * 0.06 + 1) * 4 - mage.vx * mage.facing * 3
   pen.shape(
-    [
-      [head.x - 34, head.y + 5],
-      [head.x + 34, head.y + 9],
-      [head.x + 15, head.y + 17],
-      [head.x + 2, head.y + 42],
-      [head.x - 22 + tip, head.y + 54],
-      [head.x - 13, head.y + 34],
-      [head.x - 17, head.y + 14],
-    ],
     ROBE_DARK,
+    [head.x - 34, head.y + 5],
+    [head.x + 34, head.y + 9],
+    [head.x + 15, head.y + 17],
+    [head.x + 2, head.y + 42],
+    [head.x - 22 + tip, head.y + 54],
+    [head.x - 13, head.y + 34],
+    [head.x - 17, head.y + 14],
   )
-  pen.mark(
-    [
-      [head.x - 14, head.y + 17],
-      [head.x + 14, head.y + 19],
-    ],
-    5,
-    TRIM,
-  )
+  pen.mark(5, TRIM, [head.x - 14, head.y + 17], [head.x + 14, head.y + 19])
 
   const along = { x: Math.cos(pose.tool), y: Math.sin(pose.tool) }
   const end = {
@@ -191,12 +171,10 @@ export const drawMage = (
     y: pose.handY + along.y * 42,
   }
   pen.bar(
-    [
-      [pose.handX - along.x * 44, pose.handY - along.y * 44],
-      [end.x, end.y],
-    ],
     6,
     WOOD,
+    [pose.handX - along.x * 44, pose.handY - along.y * 44],
+    [end.x, end.y],
   )
   const { windUp } = ATTACKS.cast
   const isCasting = mage.act === "cast" && mage.since < windUp

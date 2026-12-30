@@ -198,10 +198,10 @@ const drawSword = (pen: Pen, x: number, y: number, tool: number) => {
     x + along.x * far - along.y * aside,
     y + along.y * far + along.x * aside,
   ]
-  pen.shape([at(8, -7), at(66, -7), at(82, 0), at(66, 7), at(8, 7)], BLADE)
-  pen.mark([at(14, -2), at(64, -2)], 3, STEEL)
-  pen.bar([at(8, -14), at(8, 14)], 6, SHIELD)
-  pen.bar([at(-10, 0), at(2, 0)], 6, CLOTH)
+  pen.shape(BLADE, at(8, -7), at(66, -7), at(82, 0), at(66, 7), at(8, 7))
+  pen.mark(3, STEEL, at(14, -2), at(64, -2))
+  pen.bar(6, SHIELD, at(8, -14), at(8, 14))
+  pen.bar(6, CLOTH, at(-10, 0), at(2, 0))
 }
 
 export const drawKnight = (pen: Pen, pose: Pose, knight: Fighter): void => {
@@ -226,59 +226,50 @@ export const drawKnight = (pen: Pen, pose: Pose, knight: Fighter): void => {
       width: 14,
       color,
     })
-    pen.bar(
-      [
-        [x - 3, y + 6],
-        [x + 10, y + 5],
-      ],
-      11,
-      STEEL_DARK,
-    )
+    pen.bar(11, STEEL_DARK, [x - 3, y + 6], [x + 10, y + 5])
   }
   leg(pose.footBackX, pose.footBackY, CLOTH)
   leg(pose.footX, pose.footY, CLOTH)
 
   const side = { x: Math.cos(pose.lean), y: -Math.sin(pose.lean) }
   pen.shape(
-    [
-      [hip.x - side.x * 17, hip.y - side.y * 17 - 9],
-      [neck.x - side.x * 24, neck.y - side.y * 24 - 4],
-      [neck.x, neck.y + 6],
-      [neck.x + side.x * 24, neck.y + side.y * 24 - 4],
-      [hip.x + side.x * 19, hip.y + side.y * 19 - 9],
-    ],
     STEEL,
+    [hip.x - side.x * 17, hip.y - side.y * 17 - 9],
+    [neck.x - side.x * 24, neck.y - side.y * 24 - 4],
+    [neck.x, neck.y + 6],
+    [neck.x + side.x * 24, neck.y + side.y * 24 - 4],
+    [hip.x + side.x * 19, hip.y + side.y * 19 - 9],
   )
   pen.mark(
-    [
-      [hip.x - side.x * 14, hip.y - side.y * 14 + 4],
-      [hip.x + side.x * 16, hip.y + side.y * 16 + 4],
-    ],
     7,
     CLOTH,
+    [hip.x - side.x * 14, hip.y - side.y * 14 + 4],
+    [hip.x + side.x * 16, hip.y + side.y * 16 + 4],
   )
 
   // A bucket of a helmet, with a slit and a plume
   pen.shape(
-    [turn(-6, 20), turn(-34, 26), turn(-40, 8), turn(-26, 12), turn(-14, 10)],
     PLUME,
+    turn(-6, 20),
+    turn(-34, 26),
+    turn(-40, 8),
+    turn(-26, 12),
+    turn(-14, 10),
   )
   pen.shape(
-    [
-      turn(-18, -14),
-      turn(-19, 12),
-      turn(-8, 22),
-      turn(10, 21),
-      turn(20, 10),
-      turn(23, -14),
-    ],
     STEEL,
+    turn(-18, -14),
+    turn(-19, 12),
+    turn(-8, 22),
+    turn(10, 21),
+    turn(20, 10),
+    turn(23, -14),
   )
   const isAngry = !knight.hasShield && knight.health > 0
-  pen.mark([turn(2, 4), turn(20, isAngry ? 0 : 4)], 6, "#15121f")
+  pen.mark(6, "#15121f", turn(2, 4), turn(20, isAngry ? 0 : 4))
   pen.dot(...turn(12, isAngry ? 2 : 4), 2.6, isAngry ? "#ff5a4a" : "#ffe9a8")
-  pen.mark([turn(8, -6), turn(8, -11)], 3, STEEL_DARK)
-  pen.mark([turn(15, -6), turn(15, -11)], 3, STEEL_DARK)
+  pen.mark(3, STEEL_DARK, turn(8, -6), turn(8, -11))
+  pen.mark(3, STEEL_DARK, turn(15, -6), turn(15, -11))
 
   drawLimb(pen, {
     from: { x: neck.x + 6, y: neck.y - 10 },
@@ -308,30 +299,14 @@ export const drawKnight = (pen: Pen, pose: Pose, knight: Fighter): void => {
 /** Seen a little from the side, tall enough to hide behind. */
 const drawShield = (pen: Pen, x: number, y: number): void => {
   pen.shape(
-    [
-      [x - 13, y + 36],
-      [x + 5, y + 42],
-      [x + 17, y + 34],
-      [x + 18, y - 10],
-      [x + 5, y - 44],
-      [x - 12, y - 14],
-    ],
     SHIELD,
+    [x - 13, y + 36],
+    [x + 5, y + 42],
+    [x + 17, y + 34],
+    [x + 18, y - 10],
+    [x + 5, y - 44],
+    [x - 12, y - 14],
   )
-  pen.mark(
-    [
-      [x + 5, y + 28],
-      [x + 5, y - 26],
-    ],
-    5,
-    SHIELD_MARK,
-  )
-  pen.mark(
-    [
-      [x - 6, y + 10],
-      [x + 13, y + 10],
-    ],
-    5,
-    SHIELD_MARK,
-  )
+  pen.mark(5, SHIELD_MARK, [x + 5, y + 28], [x + 5, y - 26])
+  pen.mark(5, SHIELD_MARK, [x - 6, y + 10], [x + 13, y + 10])
 }
