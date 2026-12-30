@@ -31,8 +31,6 @@ const SHRINKS = 34
 type Drawing = Readonly<{
   /** In steps. It may be between two of them. */
   time: number
-  /** Only what is solid can hit. The rest is an outline, as with the selves. */
-  isReal: boolean
   /** Whether it is the one that ended the run. */
   hasHit: boolean
 }>
@@ -49,9 +47,9 @@ const drawStone = (
   graphics: Graphics,
   angle: number,
   { from, to, cut, grown }: Row,
-  { isReal, hasHit }: Drawing,
+  { hasHit }: Drawing,
 ) => {
-  const half = (angleOf(SECTOR) / 2) * grown
+  const half = angleOf(SECTOR) / 2
   const middle = (from + to) / 2
   const long = ((to - from) / 2) * grown
   const [near, far] = [middle - long, middle + long]
@@ -73,14 +71,6 @@ const drawStone = (
     left.far,
     left.near,
   ]
-  if (!isReal) {
-    graphics
-      .poly(outline)
-      .stroke({ width: 5, color: DARK, alpha: 0.6 })
-      .poly(outline)
-      .stroke({ width: 1.5, color: NEAR[1], alpha: 0.8 })
-    return
-  }
   graphics.poly(outline).stroke({
     width: hasHit ? 13 : 8,
     color: hasHit ? "#ffffff" : DARK,

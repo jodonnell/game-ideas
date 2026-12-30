@@ -189,13 +189,6 @@ export const createView = (field: Container): View<State> => {
       const at = pointAt(angleOf(place), ORBIT)
       splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#5cc8f0" })
     }
-    // Out of the way of the selves
-    for (const mirror of mirrorsAt(stage)) {
-      for (const i of [-8, -7, -6, -5, -4, 4, 5, 6, 7, 8]) {
-        const at = pointAt(angleOf(mirror), i * 60)
-        splinters.burst({ at, count: 5, speed: 8, size: 12, color: "#6f8ad0" })
-      }
-    }
     punch = 0.7
   }
 
@@ -270,8 +263,10 @@ export const createView = (field: Container): View<State> => {
       if (!now.hit) drawTargets(danger, now.shapes, at)
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
-        const isReal = now.hit === null || hasHit
-        drawShape(danger, shape, { time: at, isReal, hasHit })
+        // At the end only what ended it is left.
+        if (now.hit === null || hasHit) {
+          drawShape(danger, shape, { time: at, hasHit })
+        }
       })
       splinters.draw(alpha)
 
