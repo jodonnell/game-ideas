@@ -170,26 +170,16 @@ export const createEffects = () => {
 const SHIELD = [-17, -30, 0, -38, 17, -30, 17, 6, 0, 40, -17, 6]
 
 const drawLooseShield = (g: Graphics, bit: Bit, alpha: number) => {
-  const { x, y, from: angle } = bit
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-  const points = SHIELD.map((_, i) => {
-    const [across, down] = [SHIELD[i - (i % 2)], SHIELD[i - (i % 2) + 1]]
-    return i % 2 === 0
-      ? x + across * cos - down * sin
-      : y + across * sin + down * cos
-  })
-  g.poly(points).stroke({ width: 10, color: "#15121f", alpha, join: "round" })
-  g.poly(points).fill({ color: "#e0a83a", alpha })
+  g.save().rotateTransform(bit.from).translateTransform(bit.x, bit.y)
+  g.poly(SHIELD).stroke({ width: 10, color: "#15121f", alpha, join: "round" })
+  g.poly(SHIELD).fill({ color: "#e0a83a", alpha })
   // The same cross as on his arm
-  for (const [across, down] of [
-    [0, 26],
-    [11, 0],
-  ]) {
-    const [dx, dy] = [across * cos - down * sin, across * sin + down * cos]
-    g.moveTo(x - dx, y - dy)
-      .lineTo(x + dx, y + dy)
-      .stroke({ width: 5, color: "#fff0c2", alpha, cap: "round" })
-  }
+  g.moveTo(0, -26)
+    .lineTo(0, 26)
+    .moveTo(-11, 0)
+    .lineTo(11, 0)
+    .stroke({ width: 5, color: "#fff0c2", alpha, cap: "round" })
+  g.restore()
 }
 
 const TURNS = 12
