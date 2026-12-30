@@ -115,8 +115,10 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       const flash = isWhite ? "#ffffff" : ink
       drawBody(createPen(g, flash, edge), pose, now, clock)
       const isBeaten = now.health === 0 && now.act === "down"
-      // Whoever is about to hit is in front of everybody.
-      const isAttacking = now.kind !== "player" && attackOf(now) !== null
+      // Whoever is about to hit is in front of everybody, but for the mage:
+      // it is his shot that hits.
+      const isAttacking =
+        now.kind !== "player" && now.kind !== "mage" && attackOf(now) !== null
       turning.zIndex = isBeaten ? 0 : isAttacking ? 2000 : depth
       const isBlinking =
         now.kind === "player" && now.grace > 0 && now.act !== "letGo" && !ink

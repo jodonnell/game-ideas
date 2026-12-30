@@ -25,7 +25,8 @@ export const createAdvice = () => {
     )
     const attacker = enemies.find((each) => isComing(each, player))
     if (attacker && !hasBlocked) {
-      return `Hold ${attacker.facing < 0 ? "A" : "D"} to block!`
+      // The mark says when, by its colour.
+      return `Blue: hold ${attacker.facing < 0 ? "A" : "D"} to block!`
     }
     const isShielded = enemies.some(
       ({ hasShield, x }) =>

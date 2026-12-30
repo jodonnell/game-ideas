@@ -128,7 +128,10 @@ export const createReactions = (
       // Aside, on the way the blow went, so that no mark is hidden by it
       const way = Math.sign(now.vx) || -now.facing
       const x = now.x + way * 62
-      numbers.lost(now.id, lost, x, y, color)
+      // It didn't stop them, so it isn't celebrated with the row it ends.
+      if (now.kind !== "player" && isSteady(now)) {
+        numbers.say(String(lost), x, y, "#b3a9cc", 0.65)
+      } else numbers.lost(now.id, lost, x, y, color)
     }
     if (was.height > 0 && now.height === 0) {
       const isFall = now.act === "down"

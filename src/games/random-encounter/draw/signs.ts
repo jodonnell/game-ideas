@@ -1,5 +1,4 @@
 import type { Graphics } from "pixi.js"
-import { FIELD } from "@/src/sim/field"
 import { DAZED, SHOT, STEADY } from "../sim/attacks"
 import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import type { Shot } from "../sim/shots"
@@ -31,7 +30,12 @@ export const drawSigns = (
   alpha: number,
   clock: number,
 ) => {
-  for (const enemy of fighters) {
+  const player = fighters.find(({ kind }) => kind === "player")
+  // Over all others, those that have to be blocked now
+  const inTurn = fighters.toSorted(
+    (one, other) => Number(isSteady(one)) - Number(isSteady(other)),
+  )
+  for (const enemy of inTurn) {
     if (enemy.kind === "player") continue
     if (enemy.act === "stunned" && enemy.stun === DAZED) drawDaze(over, enemy)
     const attack = attackOf(enemy)
@@ -43,7 +47,7 @@ export const drawSigns = (
     const { half } = BODIES.player
     const far =
       enemy.act === "cast"
-        ? FIELD.width
+        ? Math.abs((player?.x ?? 0) - x)
         : attack.reach + half + attack.dash * attack.active
     const arrow = (length: number) =>
       floor.poly([
@@ -120,7 +124,9 @@ const drawDaze = (g: Graphics, { x, height, kind, since }: Fighter) => {
 /** The health of each enemy who has lost some, over their head. */
 export const drawBars = (g: Graphics, fighters: readonly Fighter[]) => {
   for (const { x, height, kind, health, act } of fighters) {
-    if (kind === "player" || health <= 0 || act === "held") continue
+    if (kind === "player" || health <= 0) continue
+    // Nobody can hit them now, and they are among others.
+    if (act === "held" || act === "down") continue
     const { tall, health: full } = BODIES[kind]
     if (health === full) continue
     const y = -height - tall - (kind === "mage" ? 60 : 28)
