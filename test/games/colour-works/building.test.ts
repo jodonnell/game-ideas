@@ -481,6 +481,14 @@ describe("a drag over other belts", () => {
     expect(read(state, at(12, 5))).toBe("belt right")
   })
 
+  it("splits a line towards a side where a belt led into it", () => {
+    const line = drag(START, at(8, 4), at(16, 4))
+    const joined = drag(line, at(12, 9), at(12, 4))
+    const state = drag(joined, at(12, 4), at(12, 9))
+    expect(read(state, at(12, 4))).toBe("belt right/down")
+    expect(read(state, at(12, 6))).toBe("belt down")
+  })
+
   it("doesn't hook around a line to go against it", () => {
     const other = drag(START, at(12, 14), at(12, 5))
     // Diagonally into it, and on the way that it comes from.
@@ -816,6 +824,24 @@ describe("a line that is laid backwards", () => {
     const split = drag(other, beside, at(15, rowOf(sky)), at(15, 6))
     expect(read(split, at(15, 6))).toBe("belt right/up")
     expect(goesTo(split, at(15, 5))).toBe(sky)
+  })
+
+  it("fetches paint from another line for a mixer that has none yet", () => {
+    const line = drag(START, shore, sky)
+    const mixed = click(line, at(12, 6))
+    const state = drag(mixed, at(12, 6), middle)
+    expect(read(state, middle)).toBe("belt right/down")
+    expect(read(state, at(12, 5))).toBe("belt down")
+    expect(read(state, at(12, 6))).toBe("mixer right")
+  })
+
+  it("leads out of a mixer that has its paints", () => {
+    const line = drag(START, shore, sky)
+    const low = at(12, 6)
+    const fed = drag(drag(click(line, low), at(9, 6), low), at(12, 9), low)
+    const state = drag(fed, low, middle)
+    expect(read(state, at(12, 5))).toBe("belt up")
+    expect(read(state, middle)).toBe("belt right")
   })
 
   it("isn't begun by a click on an inlet", () => {

@@ -108,7 +108,9 @@ export const aimBelt = (
     kind: "belt",
     lanes: [leadBy({ ...lane, blobs }, way)],
   })
-  const isFree = !feedsOf(things, cell).includes(to)
+  // What comes in from there is turned around, but there may be more.
+  const isFed = feedsOf(things, cell).some((feed) => feed !== to)
+  const isFree = isFed || !feedsOf(things, cell).includes(to)
   const isSplit = isFree && isTaken(things, cell, lane.to)
   return isSplit ? forked(aimed(lane.to), to) : aimed(to)
 }

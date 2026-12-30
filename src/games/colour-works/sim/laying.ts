@@ -256,7 +256,8 @@ const wayToInlet = ({ things, drag }: Laid): readonly Side[] | null => {
 
 /**
  * A new line was laid backwards if it ends at a lake, where no paint can go, or
- * began right before an inlet, where none comes from. Null if it wasn't.
+ * began right before an inlet or at an empty mixer, where none comes from. Null if
+ * it wasn't.
  */
 const turnedAround = ({ things, drag }: Laid): Things | null => {
   const { path } = drag
@@ -270,7 +271,11 @@ const turnedAround = ({ things, drag }: Laid): Things | null => {
   const besideInlet = SIDES.find((side) =>
     isInlet(neighbour(first.cell, side) ?? first.cell),
   )
-  if (!isAtLake && (old || !besideInlet)) return null
+  // A mixer that can't mix yet has nothing to lead into another line.
+  const isEmpty =
+    old?.kind === "mixer" && feedsOf(things, first.cell).length < 2
+  const isFetched = isEmpty && last.was?.kind === "belt"
+  if (!isAtLake && !isFetched && (old || !besideInlet)) return null
 
   const back = path
     .slice(1)
