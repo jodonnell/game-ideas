@@ -1,4 +1,4 @@
-import { ATTACKS } from "../sim/attacks"
+import { ATTACKS, MOST_LIGHTS } from "../sim/attacks"
 import type { Fighter } from "../sim/fighter"
 import type { Pen } from "./pen"
 import {
@@ -41,6 +41,18 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
     if (since < windUp) {
       return { ...STAND, ...feet, hipX: -2, lean: -0.12, handX: -8, handY: 58 }
     }
+    // The last of a row goes up, but through whoever is before them.
+    if (since === windUp && lights === MOST_LIGHTS) {
+      return {
+        ...STAND,
+        ...feet,
+        ...pose,
+        handX: 78,
+        handY: 60,
+        hipY: 34,
+        lean: 0.2,
+      }
+    }
     if (since < windUp + active + 7) return { ...STAND, ...feet, ...pose }
     return {
       ...STAND,
@@ -60,10 +72,10 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
         hipY: 28,
         lean: -0.45,
         nod: 0.4,
-        handX: 26,
-        handY: 58,
-        handBackX: -52,
-        handBackY: 62,
+        handX: 2,
+        handY: 52,
+        handBackX: -54,
+        handBackY: 88,
         footX: 26,
         footBackX: -32,
         stretch: 0.94,

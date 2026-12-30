@@ -47,7 +47,9 @@ const drawBody = (pen: Pen, pose: Pose, fighter: Fighter, clock: number) => {
 /** How much nearer to its pose a body gets in a step. A blow snaps. */
 const quicknessOf = (fighter: Fighter): number => {
   const attack = attackOf(fighter)
-  if (attack) return fighter.since >= attack.windUp ? 0.7 : 0.4
+  // All stops as a blow lands, so it has to be nearly there in its first step.
+  if (attack && fighter.since === attack.windUp) return 0.83
+  if (attack) return fighter.since > attack.windUp ? 0.7 : 0.4
   return fighter.act === "stunned" || fighter.act === "guard" ? 0.6 : 0.3
 }
 
@@ -101,8 +103,10 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       turning.position.set(now.x + tremble, -now.height - middle)
       turning.rotation = -pose.roll * now.facing
       const lying = Math.min(1, Math.abs(pose.roll) / 1.5)
-      // Lying down, their back is on the floor.
-      if (now.act === "down") turning.y += (middle - 34) * lying
+      // Lying down, their back is on the floor, and nearly so as they fall.
+      const isFalling = now.act === "flung" || now.act === "down"
+      const low = isFalling ? Math.max(0, 1 - now.height / 60) : 0
+      turning.y += (middle - 34) * lying * low
       turning.scale.set(now.facing / Math.sqrt(pose.stretch), pose.stretch)
       if (now.kind === "slime") turning.scale.set(now.facing, 1)
       else turning.y += middle * (1 - pose.stretch) * (1 - lying)

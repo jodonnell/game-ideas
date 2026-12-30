@@ -1,4 +1,4 @@
-import { ATTACKS } from "../sim/attacks"
+import { ATTACKS, SHOT } from "../sim/attacks"
 import type { Fighter } from "../sim/fighter"
 import type { Pen } from "./pen"
 import { drawLimb, STAND, type Mood, type Pose } from "./pose"
@@ -46,12 +46,14 @@ export const magePose = (mage: Fighter, mood: Mood): Pose => {
         stretch: 1 + 0.08 * share,
       }
     }
+    // The staff pushes the shot out: its end stays with it until the arm is straight
+    const out = Math.min(56, -13 + (since - windUp) * SHOT.speed)
     return {
       ...hover,
       hipX: 8,
       lean: 0.42,
-      handX: 56,
-      handY: 54,
+      handX: out,
+      handY: 40,
       handBackX: -34,
       handBackY: 48,
       tool: 0.5,

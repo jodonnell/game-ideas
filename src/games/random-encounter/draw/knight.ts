@@ -55,6 +55,36 @@ export const knightPose = (knight: Fighter, mood: Mood): Pose => {
       }
     }
     const isStuck = since >= windUp + active
+    // A block throws the sword back.
+    if (knight.isBlocked && since < windUp + active + 7) {
+      return {
+        ...READY,
+        hipX: 6,
+        lean: -0.1,
+        handX: -14,
+        handY: 44,
+        handBackX: 22,
+        handBackY: 92,
+        footX: 42,
+        footBackX: -32,
+        tool: 1.1,
+      }
+    }
+    if (knight.isBlocked) {
+      return {
+        ...READY,
+        hipX: 8,
+        hipY: 32,
+        lean: 0.4,
+        handX: -14,
+        handY: 44,
+        handBackX: 30,
+        handBackY: 62,
+        footX: 42,
+        footBackX: -32,
+        tool: -0.9,
+      }
+    }
     return {
       ...READY,
       hipX: 18,
@@ -75,8 +105,8 @@ export const knightPose = (knight: Fighter, mood: Mood): Pose => {
       hipX: -8,
       lean: -0.42,
       nod: -0.4,
-      handX: 40,
-      handY: 74,
+      handX: 4,
+      handY: 98,
       handBackX: -44,
       handBackY: 40,
       tool: 2.8,
