@@ -13,8 +13,10 @@ const SPOILS = [
   "You found his lunch, too.",
   "You found 3 gold.",
 ]
-/** How long it is to be read who appears */
+/** How long it is to be read who appears, and who has hit whom */
 const READ = 74
+/** What they say who have hit a friend, the first time and later */
+const SORRY = ["Sorry!", "Sorry again!", "It gets awkward."]
 /** The last blow is to be seen first. */
 const WAIT = 6
 /** And who has won before what they got for it. */
@@ -27,11 +29,30 @@ export const STARTLED = AFTERWARDS - INTO - 16
 export const createSaying = () => {
   const adviceFor = createAdvice()
   let beatenBy: number | undefined
+  let sorry = { words: "", until: 0 }
+  let mishaps = 0
 
   return (state: State, since: number): string | null => {
-    const { player, enemies, fight, decided, landed } = state
+    const { player, enemies, fight, decided, landed, time } = state
     const advice = adviceFor(state)
-    if (decided === 0) return advice ?? (since < READ ? APPEARS[fight] : null)
+    const kindOf = (who: number) => enemies.find(({ id }) => id === who)?.kind
+    const oops = landed.find(
+      ({ by, on, how }) => by !== 0 && on !== 0 && how !== "body",
+    )
+    if (oops) {
+      const words = `The ${kindOf(oops.by)} hits the ${kindOf(oops.on)}.\n${SORRY[Math.min(mishaps, 2)]}`
+      sorry = { words, until: time + READ }
+      mishaps += 1
+    }
+    if (decided === 0) {
+      if (advice) {
+        // It would be late to come back to it.
+        sorry.until = 0
+        return advice
+      }
+      if (time < sorry.until) return sorry.words
+      return since < READ ? APPEARS[fight] : null
+    }
     // The picture stands still in this step, but the blow lands only once.
     if (decided === 1 && landed.length > 0) {
       beatenBy = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)?.by
