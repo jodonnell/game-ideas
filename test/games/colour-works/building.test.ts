@@ -10,6 +10,7 @@ import {
   lakeAt,
   lakeBeside,
   neighbour,
+  opposite,
   rowOf,
   SIDES,
   type Side,
@@ -197,6 +198,11 @@ describe("a drag", () => {
     expect(count(state)).toBe(1)
   })
 
+  it("lays nothing if it begins on the wall", () => {
+    const outside = drag(START, inletOf(1), at(17, 4))
+    expect(count(outside)).toBe(0)
+  })
+
   it("stops at a lake", () => {
     const state = drag(START, at(5, 5), at(5, 8))
     expect(read(state, at(5, 6))).toBe("belt down")
@@ -227,6 +233,18 @@ describe("a drag over other belts", () => {
   it("crosses a belt that it goes straight over", () => {
     const state = drag(row, at(11, 3), at(11, 7))
     expect(read(state, middle)).toBe("belt right+down")
+  })
+
+  it("leaves no paint on a corner that it crosses", () => {
+    const corner = drag(START, SHORE, at(9, 2), at(9, 5))
+    const full = play(corner, ...Array(20 * BELT_STEPS).fill({}))
+    const crossed = drag(full, at(7, 2), at(12, 2))
+    const thing = crossed.factory.things[at(9, 2)]
+    const lanes = thing?.kind === "belt" ? thing.lanes : []
+    expect(lanes.length).toBe(2)
+    for (const { to, blobs } of lanes) {
+      expect(blobs.every(({ from }) => from === opposite(to))).toBe(true)
+    }
   })
 
   it("joins a belt that it stops at", () => {

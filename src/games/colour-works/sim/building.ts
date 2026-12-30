@@ -76,15 +76,17 @@ const aimBelt = (
     typeof beyond === "number" && (things[beyond] !== null || isInlet(beyond))
   if (cameBy === to && other && leadsOn) {
     const own = lanes.find((lane) => !isAcross(lane))
+    // It goes straight on now, so what came round a corner has no place on it.
+    const blobs = other.blobs.filter(({ from }) => from === opposite(other.to))
     return {
       kind: "belt",
-      lanes: [other, own?.to === to ? own : { to, blobs: [] }],
+      lanes: [{ ...other, blobs }, own?.to === to ? own : { to, blobs: [] }],
     }
   }
-  const blobs = lanes.length === 1 ? lanes[0].blobs : []
+  const kept = lanes.length === 1 ? lanes[0].blobs : []
   return {
     kind: "belt",
-    lanes: [{ to, blobs: blobs.filter(({ from }) => from !== to) }],
+    lanes: [{ to, blobs: kept.filter(({ from }) => from !== to) }],
   }
 }
 
@@ -119,10 +121,14 @@ const receive = (things: Things, cell: number, way: Side): Thing => {
     : thing
 }
 
-export const beginDrag = (cell: number): Drag => ({
+const lineFrom = (cell: number, hasMoved: boolean): Drag => ({
   path: [{ cell, was: null, wasLeft: null }],
-  hasMoved: false,
+  hasMoved,
 })
+
+/** A line can begin on land or in a lake, but not on the wall. */
+export const beginDrag = (cell: number): Drag | null =>
+  isLand(cell) || lakeAt(cell) ? lineFrom(cell, false) : null
 
 const endOf = ({ path }: Drag): number => path[path.length - 1].cell
 
@@ -179,7 +185,7 @@ const goOne = ({ things, drag }: Laid, way: Side): Laid => {
     const isShore = isLand(to) && !things[to]
     return {
       things: isShore ? put(things, to, pump(lake, way)) : things,
-      drag: { ...beginDrag(to), hasMoved: true },
+      drag: lineFrom(to, true),
     }
   }
   const left = put(things, from, aim(things, from, way, wayOf(drag)))
