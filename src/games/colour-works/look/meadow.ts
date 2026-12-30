@@ -36,13 +36,25 @@ function grass() {
     .quadraticCurveTo(5, -5, 9, -8)
     .stroke({ width: 2.6, color: 0xffffff, cap: "round" })
 }
+/** A few of them together, the first the biggest. */
 function flower() {
   const look = new GraphicsContext()
-  for (let petal = 0; petal < 5; petal += 1) {
-    const angle = (petal / 5) * 2 * Math.PI
-    look.circle(Math.cos(angle) * 4, Math.sin(angle) * 4, 3.1)
+  for (const [x, y, size] of [
+    [0, 0, 1],
+    [11, 5, 0.65],
+    [-7, 9, 0.5],
+  ]) {
+    for (let petal = 0; petal < 5; petal += 1) {
+      const angle = (petal / 5) * 2 * Math.PI
+      const [far, wide] = [4 * size, 3.1 * size]
+      look.circle(x + Math.cos(angle) * far, y + Math.sin(angle) * far, wide)
+    }
+    look
+      .fill(0xffffff)
+      .circle(x, y, 2.4 * size)
+      .fill(0xa8a8a8)
   }
-  return look.fill(0xffffff).circle(0, 0, 2.4).fill(0xa8a8a8)
+  return look
 }
 
 /** What grows on the ground. It is grey until the colour of a part reaches it. */

@@ -13,6 +13,7 @@ import {
 } from "./life"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
+import { drawStrokes } from "./strokes"
 import { fillOf, HEIGHT, SHAPES, WIDTH, type PartId } from "./shapes"
 
 /** Where the picture hangs. */
@@ -117,26 +118,6 @@ const createPart = (id: PartId) => {
   }
 }
 
-/** Strokes of a brush all over it. */
-const drawStrokes = () => {
-  const strokes = new Graphics()
-  for (let i = 0; i < 190; i += 1) {
-    const x = ((i * 137.5) % (WIDTH + 120)) - 80
-    const y = (i * 61.8) % HEIGHT
-    const width = 50 + ((i * 31) % 90)
-    strokes
-      .moveTo(x, y)
-      .quadraticCurveTo(x + width / 2, y - 7, x + width, y + 2)
-      .stroke({
-        width: 2 + (i % 4),
-        color: i % 2 === 0 ? 0xffffff : 0x000000,
-        alpha: 0.05,
-        cap: "round",
-      })
-  }
-  return strokes
-}
-
 export const createPicture = () => {
   const picture = new Container()
   picture.position.copyFrom(PLACE)
@@ -174,7 +155,7 @@ export const createPicture = () => {
     ...clouds.map(({ cloud }) => cloud),
     ...birds.birds,
     hill.part,
-    drawStrokes(),
+    drawStrokes(WIDTH, HEIGHT, 190),
     smoke.smoke,
     ...rest.map(({ part }) => part),
   )

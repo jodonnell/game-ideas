@@ -21,10 +21,11 @@ import { createMeadow, WAVE_SPEED } from "./meadow"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { RAINBOW } from "./life"
+import { drawStrokes } from "./strokes"
 
 const LAND = 0x8f9196
-const AWAKE = 0x95ab84
-const SHORE = 0x000000
+const AWAKE = 0x9abb7e
+const SAND = 0xe9dfc4
 /** How long a finished part's colour takes to run over all the ground. */
 const RING_STEPS = (FIELD.width * 0.8) / WAVE_SPEED
 const BENCH = 0x2a2a30
@@ -117,7 +118,9 @@ const createLake = (paint: Colour) => {
   shallow.y = 3
   const shore = new Graphics()
     .poly([...line], true)
-    .stroke({ width: 16, color: SHORE, alpha: 0.14, join: "round" })
+    .stroke({ width: 20, color: SAND, alpha: 0.35, join: "round" })
+    .poly([...line], true)
+    .stroke({ width: 11, color: SAND, alpha: 0.7, join: "round" })
   const ripples = [0, 1, 2].map(() =>
     new Graphics()
       .ellipse(0, 0, 40, 17)
@@ -166,17 +169,10 @@ export const createGround = (paints: readonly Colour[]) => {
   }
   dots.fill({ color: 0xffffff, alpha: 0.28 })
   const lakes = paints.map(createLake)
-  // Hardly seen, so that the land isn't all one flat grey.
-  const patches = new Graphics()
-  for (let i = 0; i < 16; i += 1) {
-    const [x, y] = [(i * 331) % 860, (i * 217) % 690]
-    patches
-      .ellipse(x, y, 90 + ((i * 47) % 80), 40 + ((i * 29) % 36))
-      .fill({ color: i % 2 === 0 ? 0xffffff : 0x000000, alpha: 0.035 })
-  }
+  const strokes = drawStrokes(COLUMNS * CELL, ROWS * CELL, 420)
   const meadow = createMeadow()
   const ring = new Graphics()
-  ground.addChild(land, patches, dots, meadow.meadow, ring, bench)
+  ground.addChild(land, strokes, dots, meadow.meadow, ring, bench)
   ground.addChild(...lakes.map(({ lake }) => lake))
   let awake = 0
   return {
