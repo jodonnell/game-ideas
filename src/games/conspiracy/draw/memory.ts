@@ -178,8 +178,12 @@ const createSky = () => {
         cloud.y =
           mix(-500, 640, climbed * 1.5 - 0.25 * scatter(i, 21)) +
           70 * scatter(i, 20)
-        cloud.tint = mixColors(sky.low, 0xffffff, 0.25)
-        cloud.alpha = 0.5 * (1 - out)
+        cloud.tint = mixColors(
+          mixColors(sky.high, sky.low, 0.7),
+          0xffffff,
+          0.16,
+        )
+        cloud.scale.set(1 - out)
       })
     },
   }
