@@ -18,6 +18,7 @@ import { pointAt } from "./polar"
 import {
   GLASS_FRAGMENT,
   TILINGS,
+  TRAILS,
   TRAILS_FRAGMENT,
   VERTEX,
   WONDERS,
@@ -35,7 +36,7 @@ type Stroke = Readonly<{
 /** How one look becomes the next. */
 type Change = "breaks" | "joins" | "spreads"
 
-const HALF = { width: FIELD.width / 2, height: FIELD.height / 2 }
+const WHOLE_TRAILS = { width: TRAILS, height: TRAILS }
 /** Trails only light whole panes, so few pixels are enough. */
 const TRAILS_RESOLUTION = 0.5
 /** The glass is as sharp as the screen, up to this. */
@@ -46,31 +47,28 @@ const DRAWN = 0.011
 const SPREADS = 20
 /** Further out than the corners: the new look is everywhere. */
 const ALL = 2000
-/** Out here is where the rings of the beat begin. */
-const RIM = 660
+/** The rings of the beat begin between these. */
+const RIM = TRAILS / 2
 const CORE = 20
 
 /** Red and green in the trails say how much there is of each of a look's paints. */
 const AMOUNTS = ["#ff0000", "#00ff00"] as const
 
-const wholeField = () =>
+const wholeOf = ({ width, height }: typeof WHOLE_TRAILS) =>
   new MeshGeometry({
-    positions: new Float32Array([
-      0,
-      0,
-      FIELD.width,
-      0,
-      FIELD.width,
-      FIELD.height,
-      0,
-      FIELD.height,
-    ]),
+    positions: new Float32Array([0, 0, width, 0, width, height, 0, height]),
     uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
   })
 
-const newTexture = (resolution: number, antialias = false) =>
-  RenderTexture.create({ ...FIELD, resolution, antialias })
+const newTexture = () => RenderTexture.create({ ...FIELD })
+
+const newTrails = (antialias = false) =>
+  RenderTexture.create({
+    ...WHOLE_TRAILS,
+    resolution: TRAILS_RESOLUTION,
+    antialias,
+  })
 
 const rgb = (color: string): number[] => [...new Color(color).toRgbArray(), 1]
 
@@ -87,13 +85,13 @@ const foldAngle = (angle: number, tilt: number, folds: number) => {
  * goes on in what the last one painted.
  */
 const createGlass = () => {
-  let trails = newTexture(TRAILS_RESOLUTION)
-  let nextTrails = newTexture(TRAILS_RESOLUTION)
-  const fresh = newTexture(TRAILS_RESOLUTION, true)
-  const glass = newTexture(1)
+  let trails = newTrails()
+  let nextTrails = newTrails()
+  const fresh = newTrails(true)
+  const glass = newTexture()
   const brush = new Graphics()
   const brushes = new Container({ children: [brush] })
-  brush.position.set(HALF.width, HALF.height)
+  brush.position.set(TRAILS / 2)
 
   const trailUniforms = new UniformGroup({
     uFold: { value: new Float32Array([5, 0]), type: "vec2<f32>" },
@@ -109,7 +107,10 @@ const createGlass = () => {
       trailUniforms,
     },
   })
-  const trailMesh = new Mesh({ geometry: wholeField(), shader: trailShader })
+  const trailMesh = new Mesh({
+    geometry: wholeOf(WHOLE_TRAILS),
+    shader: trailShader,
+  })
 
   const glassUniforms = new UniformGroup({
     uPaints: { value: new Float32Array(16), type: "vec4<f32>", size: 4 },
@@ -130,11 +131,11 @@ const createGlass = () => {
     resources: { uTrails: trails.source, glassUniforms },
   })
   /** What the pieces show: the last picture before a crack, or the next one. */
-  const old = newTexture(1)
+  const old = newTexture()
   const kept = new Sprite(glass)
   const pieces = createPieces(old)
 
-  const glassMesh = new Mesh({ geometry: wholeField(), shader: glassShader })
+  const glassMesh = new Mesh({ geometry: wholeOf(FIELD), shader: glassShader })
 
   let look = lookAt(0)
   let tilt = 0
@@ -204,13 +205,14 @@ const createGlass = () => {
         .stroke({ width, color: AMOUNTS[color], cap: "round" })
     },
     /**
-     * Paints a ring at the rim, or in the middle if all flows out. It is drawn in with everything else, and gets to a
-     * radius after a whole number of beats, so it is there just on a beat.
+     * Paints a ring at the rim, or in the middle if all flows out. It moves with
+     * everything else, and would get to a radius just on a beat, but it has faded a lot
+     * by then.
      */
     paintRing(radius: number, inwardInABeat: number) {
       const part = Math.exp(DRAWN * look.flow.inward * inwardInABeat)
       let from = radius
-      while (from < RIM && from > CORE) from *= part
+      while (from * part < RIM && from * part > CORE) from *= part
       brush
         .circle(0, 0, from)
         .stroke({ width: from * 0.035, color: AMOUNTS[1], alpha: 0.75 })

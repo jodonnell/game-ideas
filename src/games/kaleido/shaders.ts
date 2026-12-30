@@ -34,12 +34,19 @@ void main() {
 }
 `
 
+/**
+ * How wide and high the trails are. They reach as far as the corners of the field in each
+ * direction, as any part of them may be the one that is folded over all.
+ */
+export const TRAILS = 1480
+
 /** Angles are clockwise from the top, as on the circle that the player goes round. */
 const COMMON = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vUV;
 out vec4 finalColor;
 const vec2 FIELD = vec2(1280.0, 720.0);
+const float TRAILS = ${TRAILS}.0;
 const float TURN = 6.2831853;
 
 float foldAngle(float angle, float tilt, float folds) {
@@ -47,8 +54,9 @@ float foldAngle(float angle, float tilt, float folds) {
   float from = mod(angle - tilt, part);
   return min(from, part - from);
 }
+// Where an angle and a radius are in the trails.
 vec2 uvAt(float angle, float radius) {
-  return 0.5 + radius * vec2(sin(angle), -cos(angle)) / FIELD;
+  return 0.5 + radius * vec2(sin(angle), -cos(angle)) / TRAILS;
 }
 `
 
@@ -62,7 +70,7 @@ uniform float uSwirl;
 uniform float uKeep;
 
 void main() {
-  vec2 p = (vUV - 0.5) * FIELD;
+  vec2 p = (vUV - 0.5) * TRAILS;
   float radius = length(p);
   float angle = foldAngle(atan(p.x, -p.y), uFold.y, uFold.x) + uFold.y;
   vec3 old = texture(uTrails, uvAt(angle + uSwirl, radius * uZoom)).rgb;
