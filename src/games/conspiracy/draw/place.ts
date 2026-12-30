@@ -15,6 +15,8 @@ export const REACH = 95 * RUNNER_SIZE
 export const CHEST = GROUND - 70 * RUNNER_SIZE
 /** The only things in this colour are those to look out for. */
 export const DANGER = 0xfff3d8
+/** What the crockery of the mountain is made of. */
+export const POTS = [0xc8643c, 0x4f8f8a, 0xa98bd0]
 /** What is drawn beyond the edges of the field, for when it shakes. */
 export const MARGIN = 90
 export const RIGHT = FIELD.width + MARGIN

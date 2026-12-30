@@ -1,9 +1,21 @@
 import { Container, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { CUES, type Cue } from "../sim/course"
-import type { State } from "../sim/rules"
 import { beatAt } from "../sim/tempo"
 import { SPAT_AT } from "../sound/arrangement"
+import {
+  answeredAt,
+  DARK,
+  isWithFriends,
+  type Obstacle,
+  OUTLINE,
+} from "./obstacle"
+import { createBats } from "./bats"
+import { createFork } from "./fork"
+import { createHand } from "./hand"
+import { createRoller } from "./roller"
+import { createSleeper } from "./sleeper"
+import { createWall } from "./wall"
 import { mixColors, type paletteAt } from "./palette"
 import {
   BEAT_WIDTH,
@@ -13,6 +25,7 @@ import {
   GROUND,
   MARGIN,
   MET_AT,
+  POTS,
   REACH,
   RUNNER_X,
 } from "./place"
@@ -28,37 +41,9 @@ import {
 } from "./shapes"
 import { createTroll } from "./troll"
 
-type Palette = ReturnType<typeof paletteAt>
-
-type Moment = Readonly<{
-  beat: number
-  camera: number
-  palette: Palette
-  state: State
-}>
-
-export type Obstacle = Readonly<{
-  container: Container
-  draw: (moment: Moment) => void
-}>
-
-const DARK = 0x0c0710
 const WHITE = 0xffffff
 const TONGUE = 0xd8364a
 const GUMS = 0x7a1230
-/** How thick the outline is of whatever can hurt. */
-const OUTLINE = 6
-
-/** The beat at which a cue was answered, or null if it wasn't. */
-const answeredAt = ({ dodges }: State, index: number): number | null => {
-  const dodge = dodges[index]
-  return dodge && !dodge.isHit ? beatAt(dodge.at) : null
-}
-
-/** They look at each other for a while, before they look at the runner. */
-const isWithFriends = (beat: number, until: number) =>
-  beat < until && beat % 4 < 2.5
-
 /** The ground yawns. It snaps shut as the runner lands on the other side. */
 const createMouth = (cue: Cue, index: number): Obstacle => {
   const container = new Container()
@@ -196,7 +181,7 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
   const from = (MET_AT[index] + 0.16) * BEAT_WIDTH
   const to = (cue.until - 0.12) * BEAT_WIDTH
   const width = Math.max(110, to - from)
-  const isFist = cue.until - cue.at < 2
+  const isFist = cue.kind === "fist"
   const tall = GROUND - CLEARANCE + MARGIN + 60
 
   const rock = new Graphics()
@@ -345,8 +330,6 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
   }
 }
 
-const POTS = [0xc8643c, 0x4f8f8a, 0xa98bd0]
-
 /** What is thrown: crockery, and small things that would rather not be. */
 const drawMissile = (index: number, radius: number, isRock: boolean) => {
   const graphics = new Graphics()
@@ -483,7 +466,7 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
     .rect(-61, -24, 122, 13)
     .fill(0xb9793f)
     .stroke({ width: 4, color: DARK })
-  const missile = createMissile(index, 40, index % 3 === 2)
+  const missile = createMissile(index, 40, false)
   const gondola = new Container()
   troll.container.scale.set(0.82)
   gondola.addChild(rope, troll.container, bucket)
@@ -652,7 +635,7 @@ export const createBank = () => {
   container.addChild(rock, rim)
   return {
     container,
-    draw(camera: number, palette: Palette) {
+    draw(camera: number, palette: ReturnType<typeof paletteAt>) {
       container.x = -camera
       container.visible = from - camera < FIELD.width + MARGIN
       rock.tint = palette.ground
@@ -661,19 +644,25 @@ export const createBank = () => {
   }
 }
 
-/** What a cue looks like, or null if it is something of its own. */
-export const createObstacle = (index: number): Obstacle | null => {
-  const cue = CUES[index]
-  switch (cue.kind) {
-    case "king":
-      return null
-    case "chasm":
-      return createChasm(cue, index)
-    case "boulder":
-      return createBoulder(cue, index)
-    default:
-  }
-  if (cue.action === "jump") return createMouth(cue, index)
-  if (cue.action === "slide") return createBrow(cue, index)
-  return createThrower(cue, index)
+const LOOKS: Readonly<
+  Record<Cue["kind"], ((cue: Cue, index: number) => Obstacle) | null>
+> = {
+  mouth: createMouth,
+  sleeper: createSleeper,
+  hand: createHand,
+  roller: createRoller,
+  chasm: createChasm,
+  brow: createBrow,
+  fist: createBrow,
+  bats: createBats,
+  fork: createFork,
+  wall: createWall,
+  pot: createThrower,
+  boulder: createBoulder,
+  // The last blow is for the king himself, who is there all the time.
+  king: null,
 }
+
+/** What a cue looks like, or null if it is something of its own. */
+export const createObstacle = (index: number): Obstacle | null =>
+  LOOKS[CUES[index].kind]?.(CUES[index], index) ?? null
