@@ -63,6 +63,12 @@ export const createAdvice = () => {
 
     if (player.act === "hold") reading = 0
     if (reading > 0) return "Only a block stops blue!"
+    // A throw takes the nearest one of those who can be thrown just now.
+    const [nearest] = enemies
+      .filter(({ health, grace }) => health > 0 && grace === 0)
+      .filter(({ act }) => act !== "flung" && act !== "down")
+      .filter((each) => !isSteady(each) && far(each) > 0 && far(each) < NEAR)
+      .toSorted((one, other) => far(one) - far(other))
     const [attacker] = enemies
       .filter((each) => isComing(each, player))
       .toSorted((one, other) => comesIn(one) - comesIn(other))
@@ -71,8 +77,7 @@ export const createAdvice = () => {
       if (isSteady(attacker)) return blue
       if (!attacker.hasShield) return `Hit yellow! ${blue}`
       // Only this stops him, and only now.
-      const isNear = far(attacker) > 0 && far(attacker) < NEAR
-      return isNear ? THROW_HIM : blue
+      return attacker === nearest ? THROW_HIM : blue
     }
     if (attacker) return null
     const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
@@ -94,11 +99,6 @@ export const createAdvice = () => {
       return "In the air, light is a kick!"
     }
     if (hasThrown) return null
-    // A throw takes the nearest one of those who can be thrown just now.
-    const [nearest] = enemies
-      .filter(({ health, grace }) => health > 0 && grace === 0)
-      .filter((each) => !isSteady(each) && far(each) > 0 && far(each) < NEAR)
-      .toSorted((one, other) => far(one) - far(other))
     return nearest?.hasShield ? THROW_HIM : null
   }
 }
