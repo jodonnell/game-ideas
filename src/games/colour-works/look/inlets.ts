@@ -24,7 +24,7 @@ const NOT_QUITE = 0.85
 /** How long a bubble stays when no more of the wrong colour comes. */
 const STAY_SECONDS = 7
 /** How long a player can look at a new mix before being told what it lacks. */
-const LOOK_SECONDS = 4
+const LOOK_SECONDS = 3
 /** Colours that are off by less are hard to tell apart by eye. */
 const NEAR = 0.2
 
