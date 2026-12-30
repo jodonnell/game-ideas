@@ -46,9 +46,11 @@ describe("a knight", () => {
       ({ enemies }) => enemies[0].act === "free",
     )
     expect(lost(start, thrown)).toBeGreaterThan(0)
-    const [knight] = thrown.enemies
+    // Once the moment is over in which nothing hits them
+    const [knight] = thrown.enemies.map((each) => ({ ...each, grace: 0 }))
     const again = {
       ...thrown,
+      enemies: [knight],
       player: { ...thrown.player, x: knight.x - CLOSE },
     }
     expect(lost(again, doMove(again, LIGHT))).toBe(ATTACKS.light.damage)

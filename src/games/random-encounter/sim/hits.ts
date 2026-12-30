@@ -11,6 +11,7 @@ import {
   attackOf,
   beginAct,
   BODIES,
+  isSteady,
   recovering,
   type Fighter,
   type Side,
@@ -105,6 +106,9 @@ const landing = (
 /** Somebody after a blow that drives them the given way. */
 export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => {
   const health = Math.max(0, target.health - blow.damage)
+  if (health > 0 && blow.lift === 0 && isSteady(target)) {
+    return { ...target, health }
+  }
   // The last blow knocks anybody off their feet.
   const lift = health > 0 ? blow.lift : Math.max(LAST_LIFT, blow.lift)
   return {

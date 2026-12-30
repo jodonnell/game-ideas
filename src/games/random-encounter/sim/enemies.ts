@@ -26,7 +26,7 @@ export const HABITS: Readonly<Record<Enemy, Habit>> = {
     near: 120,
     far: 200,
     range: 215,
-    rest: 45,
+    rest: 18,
   },
   knight: {
     attack: "swing",
@@ -34,10 +34,10 @@ export const HABITS: Readonly<Record<Enemy, Habit>> = {
     near: 60,
     far: 115,
     range: 120,
-    rest: 45,
+    rest: 24,
   },
   // Anywhere
-  mage: { attack: "cast", walk: 2, near: 420, far: 560, range: 1280, rest: 60 },
+  mage: { attack: "cast", walk: 2, near: 420, far: 560, range: 1280, rest: 40 },
 }
 
 const habitOf = ({ kind }: Fighter): Habit => HABITS[kind as Enemy]

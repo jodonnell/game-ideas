@@ -18,7 +18,7 @@ export const AFTERWARDS = 110
 /** Everything stops for longer as the last blow of a fight lands. */
 const LAST_STOP = 26
 /** How much health is given back between two fights. */
-const GIVEN_BACK = 25
+const GIVEN_BACK = 30
 
 export type State = Readonly<{
   player: Fighter

@@ -1,5 +1,5 @@
 import { FIELD } from "@/src/sim/field"
-import { ATTACKS, type AttackName } from "./attacks"
+import { ATTACKS, STEADY, type AttackName } from "./attacks"
 
 export type Side = -1 | 1
 export type Kind = "player" | "slime" | "knight" | "mage"
@@ -54,9 +54,9 @@ export const BODIES: Readonly<
   Record<Kind, Readonly<{ health: number; half: number; tall: number }>>
 > = {
   player: { health: 100, half: 24, tall: 100 },
-  slime: { health: 60, half: 34, tall: 56 },
-  knight: { health: 55, half: 30, tall: 116 },
-  mage: { health: 30, half: 24, tall: 104 },
+  slime: { health: 92, half: 34, tall: 56 },
+  knight: { health: 64, half: 30, tall: 116 },
+  mage: { health: 36, half: 24, tall: 104 },
 }
 
 /** How close to the walls anyone can get. */
@@ -68,6 +68,8 @@ const DOWN_STEPS = 26
 const LET_GO_STEPS = 14
 /** Nothing hits the player for this long once they are up again. */
 const GRACE = 36
+/** And enemies for only a moment */
+const GET_UP = 10
 /** How much of their speed is left to those who fly into a wall. */
 const BOUNCE = -0.4
 
@@ -126,8 +128,19 @@ export const recovering = (fighter: Fighter): Fighter => {
 
 const freed = (fighter: Fighter): Fighter => {
   const wasHurt = fighter.act === "stunned" || fighter.act === "down"
-  const isSafe = wasHurt && fighter.kind === "player"
-  return { ...beginAct(fighter, "free"), grace: isSafe ? GRACE : fighter.grace }
+  const free = beginAct(fighter, "free")
+  if (fighter.kind === "player" && wasHurt) return { ...free, grace: GRACE }
+  // Whoever gets up again wants to get even.
+  return fighter.act === "down" ? { ...free, grace: GET_UP, rest: 0 } : free
+}
+
+/** Whether an enemy goes through with their attack, whatever light blow lands. */
+export const isSteady = (fighter: Fighter): boolean => {
+  const attack = attackOf(fighter)
+  if (!attack || fighter.kind === "player") return false
+  const { windUp, active } = attack
+  const { since } = fighter
+  return since >= windUp - STEADY && since < windUp + active
 }
 
 /** Leaps, if that is how their attack is done and it is wound up. */
