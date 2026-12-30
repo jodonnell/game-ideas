@@ -1,3 +1,4 @@
+import type { Vector } from "@/src/sim/input"
 import type { Pen } from "./pen"
 
 /** Where the parts of a body are, from between the feet, facing right. */
@@ -80,21 +81,22 @@ export const shoulderOf = ({ hipX, hipY, lean }: Pose, back: number) => ({
   y: hipY + Math.cos(lean) * back,
 })
 
+/** How an arm or a leg is made. */
 type Limb = Readonly<{
-  from: Readonly<{ x: number; y: number }>
-  to: Readonly<{ x: number; y: number }>
   /** How long each half of it is. */
   half: number
   /** Which way it bends: 1 or -1. */
   bend: number
   width: number
-  color: string
 }>
 
 /** An arm or a leg, bent as much as it must be to get there. */
 export const drawLimb = (
   pen: Pen,
-  { from, to, half, bend, width, color }: Limb,
+  from: Vector,
+  to: Vector,
+  { half, bend, width }: Limb,
+  color: string,
 ): void => {
   const x = to.x - from.x
   const y = to.y - from.y

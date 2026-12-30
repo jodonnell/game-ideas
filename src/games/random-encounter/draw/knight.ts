@@ -18,6 +18,9 @@ const SHIELD_MARK = "#fff0c2"
 const BLADE = "#eef4ff"
 const PLUME = "#5b7bff"
 const BACK = 40
+const ARM = { half: 24, bend: -1, width: 12 }
+const ARM_BACK = { half: 28, bend: -1, width: 12 }
+const LEG = { half: 22, bend: 1, width: 14 }
 
 /** The hand is on the shield, and the one behind has the sword. */
 const READY: Pose = {
@@ -207,6 +210,8 @@ const drawSword = (pen: Pen, x: number, y: number, tool: number) => {
 export const drawKnight = (pen: Pen, pose: Pose, knight: Fighter): void => {
   const hip = { x: pose.hipX, y: pose.hipY }
   const neck = shoulderOf(pose, BACK)
+  const hand = { x: pose.handX, y: pose.handY }
+  const handBack = { x: pose.handBackX, y: pose.handBackY }
   const nod = pose.lean + pose.nod
   const head = {
     x: neck.x + Math.sin(nod) * 18,
@@ -218,14 +223,7 @@ export const drawKnight = (pen: Pen, pose: Pose, knight: Fighter): void => {
   ]
 
   const leg = (x: number, y: number, color: string) => {
-    drawLimb(pen, {
-      from: hip,
-      to: { x, y: y + 6 },
-      half: 22,
-      bend: 1,
-      width: 14,
-      color,
-    })
+    drawLimb(pen, hip, { x, y: y + 6 }, LEG, color)
     pen.bar(11, STEEL_DARK, [x - 3, y + 6], [x + 10, y + 5])
   }
   leg(pose.footBackX, pose.footBackY, CLOTH)
@@ -271,29 +269,16 @@ export const drawKnight = (pen: Pen, pose: Pose, knight: Fighter): void => {
   pen.mark(3, STEEL_DARK, turn(8, -6), turn(8, -11))
   pen.mark(3, STEEL_DARK, turn(15, -6), turn(15, -11))
 
-  drawLimb(pen, {
-    from: { x: neck.x + 6, y: neck.y - 10 },
-    to: { x: pose.handX, y: pose.handY },
-    half: 24,
-    bend: -1,
-    width: 12,
-    color: STEEL_DARK,
-  })
-  if (!knight.hasShield) pen.ball(pose.handX, pose.handY, 10, STEEL)
+  drawLimb(pen, { x: neck.x + 6, y: neck.y - 10 }, hand, ARM, STEEL_DARK)
+  if (!knight.hasShield) pen.ball(hand.x, hand.y, 10, STEEL)
 
-  drawSword(pen, pose.handBackX, pose.handBackY, pose.tool)
-  drawLimb(pen, {
-    from: { x: neck.x - 14, y: neck.y - 10 },
-    to: { x: pose.handBackX, y: pose.handBackY },
-    half: 28,
-    bend: -1,
-    width: 12,
-    color: STEEL_DARK,
-  })
-  pen.ball(pose.handBackX, pose.handBackY, 10, STEEL)
+  drawSword(pen, handBack.x, handBack.y, pose.tool)
+  const shoulder = { x: neck.x - 14, y: neck.y - 10 }
+  drawLimb(pen, shoulder, handBack, ARM_BACK, STEEL_DARK)
+  pen.ball(handBack.x, handBack.y, 10, STEEL)
   pen.ball(neck.x - 14, neck.y - 8, 12, STEEL)
 
-  if (knight.hasShield) drawShield(pen, pose.handX + 8, pose.handY)
+  if (knight.hasShield) drawShield(pen, hand.x + 8, hand.y)
 }
 
 /** Seen a little from the side, tall enough to hide behind. */

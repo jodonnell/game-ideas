@@ -9,6 +9,7 @@ const TRIM = "#ffcf5c"
 const WOOD = "#8a5a3c"
 const GLOW = "#ff6fd0"
 const EYES = "#ffe45c"
+const ARM = { half: 24, bend: -1, width: 13 }
 
 /** The hand has the staff, and the one behind waves. The feet are the hem. */
 const READY: Pose = {
@@ -112,17 +113,12 @@ export const drawMage = (
 ): void => {
   const { hipX: x, hipY: y, lean } = pose
   const top = { x: x + Math.sin(lean) * 58, y: y + Math.cos(lean) * 58 }
+  const hand = { x: pose.handX, y: pose.handY }
+  const handBack = { x: pose.handBackX, y: pose.handBackY }
   const sway = Math.sin(clock * 0.1) * 3 - mage.vx * mage.facing * 3
 
-  drawLimb(pen, {
-    from: { x: top.x - 6, y: top.y - 6 },
-    to: { x: pose.handBackX, y: pose.handBackY },
-    half: 24,
-    bend: -1,
-    width: 13,
-    color: ROBE_DARK,
-  })
-  pen.ball(pose.handBackX, pose.handBackY, 7, "#2b2140")
+  drawLimb(pen, { x: top.x - 6, y: top.y - 6 }, handBack, ARM, ROBE_DARK)
+  pen.ball(handBack.x, handBack.y, 7, "#2b2140")
 
   pen.shape(
     ROBE,
@@ -166,14 +162,11 @@ export const drawMage = (
   pen.mark(5, TRIM, [head.x - 14, head.y + 17], [head.x + 14, head.y + 19])
 
   const along = { x: Math.cos(pose.tool), y: Math.sin(pose.tool) }
-  const end = {
-    x: pose.handX + along.x * 42,
-    y: pose.handY + along.y * 42,
-  }
+  const end = { x: hand.x + along.x * 42, y: hand.y + along.y * 42 }
   pen.bar(
     6,
     WOOD,
-    [pose.handX - along.x * 44, pose.handY - along.y * 44],
+    [hand.x - along.x * 44, hand.y - along.y * 44],
     [end.x, end.y],
   )
   const { windUp } = ATTACKS.cast
@@ -184,13 +177,6 @@ export const drawMage = (
     pen.dot(end.x, end.y, 12 + charge * 14 + pulse, "#ff6fd055")
   }
   pen.ball(end.x, end.y, 7 + charge * 9, charge > 0.75 ? "#ffffff" : GLOW)
-  drawLimb(pen, {
-    from: { x: top.x + 6, y: top.y - 8 },
-    to: { x: pose.handX, y: pose.handY },
-    half: 24,
-    bend: -1,
-    width: 13,
-    color: ROBE,
-  })
-  pen.ball(pose.handX, pose.handY, 7, "#2b2140")
+  drawLimb(pen, { x: top.x + 6, y: top.y - 8 }, hand, ARM, ROBE)
+  pen.ball(hand.x, hand.y, 7, "#2b2140")
 }

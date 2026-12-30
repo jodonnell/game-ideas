@@ -20,6 +20,8 @@ const GLOVE_BACK = "#cf5526"
 const HAIR = "#6b3a2e"
 const SCARF = "#ff4f5e"
 const BACK = 32
+const ARM = { half: 25, bend: -1, width: 11 }
+const LEG = { half: 22, bend: 1, width: 12 }
 
 /** Which of the light blows it is: they change hands, and the last one rises. */
 const LIGHTS: readonly Partial<Pose>[] = [
@@ -333,14 +335,7 @@ export const drawHero = (
 
   const hand = { x: pose.handX, y: pose.handY }
   const handBack = { x: pose.handBackX, y: pose.handBackY }
-  drawLimb(pen, {
-    from: { x: neck.x, y: neck.y - 5 },
-    to: handBack,
-    half: 25,
-    bend: -1,
-    width: 11,
-    color: TUNIC_SHADE,
-  })
+  drawLimb(pen, { x: neck.x, y: neck.y - 5 }, handBack, ARM, TUNIC_SHADE)
   pen.ball(handBack.x, handBack.y, 11, GLOVE_BACK)
 
   // The scarf trails after them.
@@ -357,14 +352,7 @@ export const drawHero = (
   )
 
   const leg = (x: number, y: number, color: string) => {
-    drawLimb(pen, {
-      from: hip,
-      to: { x, y: y + 6 },
-      half: 22,
-      bend: 1,
-      width: 12,
-      color,
-    })
+    drawLimb(pen, hip, { x, y: y + 6 }, LEG, color)
     pen.bar(9, HAIR, [x - 2, y + 5], [x + 8, y + 4])
   }
   leg(pose.footBackX, pose.footBackY, LEGS_BACK)
@@ -418,14 +406,7 @@ export const drawHero = (
   // The scarf again, around the neck
   pen.bar(9, SCARF, [neck.x - 9, neck.y + 3], [neck.x + 10, neck.y + 1])
 
-  drawLimb(pen, {
-    from: { x: neck.x, y: neck.y - 6 },
-    to: hand,
-    half: 25,
-    bend: -1,
-    width: 11,
-    color: TUNIC,
-  })
+  drawLimb(pen, { x: neck.x, y: neck.y - 6 }, hand, ARM, TUNIC)
   const isLit = hero.act === "heavy" || hero.act === "light"
   pen.ball(hand.x, hand.y, isLit ? 14 : 12, GLOVE)
   pen.mark(4, GLOVE_BACK, [hand.x + 1, hand.y + 5], [hand.x + 7, hand.y - 1])
