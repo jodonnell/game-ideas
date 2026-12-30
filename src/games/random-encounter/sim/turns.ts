@@ -17,20 +17,6 @@ const dangerOf = ({ act, since, x }: Fighter, player: Fighter): Danger => {
   }
 }
 
-const dangers = (
-  enemies: readonly Fighter[],
-  shots: readonly Shot[],
-  player: Fighter,
-): Danger[] => [
-  ...enemies
-    .filter((each) => attackOf(each))
-    .map((each) => dangerOf(each, player)),
-  ...shots.map(({ x, way }) => {
-    const arrival = ((player.x - x) * way) / SHOT.speed
-    return { first: arrival, last: arrival }
-  }),
-]
-
 /** Whether an attack that begins now leaves the player time for all others. */
 export const isTheirTurn = (
   attacker: Fighter,
@@ -39,7 +25,14 @@ export const isTheirTurn = (
   player: Fighter,
 ): boolean => {
   const own = dangerOf(attacker, player)
-  return dangers(enemies, shots, player).every(
+  const others = [
+    ...enemies.filter(attackOf).map((each) => dangerOf(each, player)),
+    ...shots.map(({ x, way }) => {
+      const arrival = ((player.x - x) * way) / SHOT.speed
+      return { first: arrival, last: arrival }
+    }),
+  ]
+  return others.every(
     ({ first, last }) => own.first - last > GAP || first - own.last > GAP,
   )
 }
