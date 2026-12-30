@@ -1,0 +1,18 @@
+/** When something is drawn. */
+export type Moment = Readonly<{
+  /** Steps since the game began, with the share of the next one. */
+  time: number
+  seconds: number
+  /** How much of `time` went by since the last drawing. */
+  elapsed: number
+  /** For each part, how many steps ago it was finished, or null. */
+  ages: readonly (number | null)[]
+}>
+
+/** Goes a share of the way to a goal in each step, on any screen. */
+export const ease = (
+  from: number,
+  to: number,
+  share: number,
+  { elapsed }: Moment,
+): number => to + (from - to) * (1 - share) ** elapsed

@@ -6,11 +6,16 @@ import { createGround } from "./look/ground"
 import { createHints } from "./look/hints"
 import { createInlets } from "./look/inlets"
 import { createMachines } from "./look/machines"
-import { createPicture } from "./look/picture"
+import type { Moment } from "./look/moment"
+import { paintOf } from "./look/paint"
+import { createPicture, middleOf } from "./look/picture"
+import { createSparks } from "./look/sparks"
 import { createSounds } from "./look/sounds"
 import { clicked } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
+import { isPainted } from "./sim/factory"
+import { PARTS } from "./sim/picture"
 import type { State } from "./sim/rules"
 
 /** Marks the cell that the player points at, and shows what a click does there. */
@@ -53,6 +58,7 @@ export const createView = (field: Container): View<State> => {
   const inlets = createInlets()
   const hints = createHints()
   const cursor = createCursor()
+  const sparks = createSparks()
   const playSounds = createSounds()
   field.addChild(
     ground.ground,
@@ -61,26 +67,42 @@ export const createView = (field: Container): View<State> => {
     picture.picture,
     inlets.inlets,
     hints.hints,
+    sparks.sparks,
     cursor.cursor,
   )
+  /** When each part was finished, in steps, or null. */
+  const finished: (number | null)[] = PARTS.map(() => null)
   /** Counted on when the picture is painted, too, as the lakes don't stop. */
   let steps = 0
+  let drawnAt = 0
 
   return {
     draw(_before, now, alpha) {
       const time = steps - 1 + alpha
-      const seconds = time / STEPS_PER_SECOND
-      ground.draw(seconds)
+      const moment: Moment = {
+        time,
+        seconds: time / STEPS_PER_SECOND,
+        elapsed: Math.max(0, time - drawnAt),
+        ages: finished.map((step) => step && Math.max(0, time - step)),
+      }
+      drawnAt = time
+      ground.draw(moment)
       belts.draw(now.factory, time, alpha)
       machines.draw(now.factory, time, alpha)
-      picture.draw(now.factory, seconds)
-      inlets.draw(now.factory)
-      hints.draw(now, seconds)
+      picture.draw(now.factory, moment)
+      sparks.draw(time)
+      inlets.draw(now.factory, moment)
+      hints.draw(now, moment)
       cursor.draw(now, time)
     },
     onStep(before, now) {
       steps += 1
       playSounds(before, now)
+      PARTS.forEach(({ id, wants }, part) => {
+        if (finished[part] || !isPainted(now.factory, part)) return
+        finished[part] = steps
+        sparks.splash(middleOf(id), paintOf(wants), 50, steps)
+      })
     },
   }
 }

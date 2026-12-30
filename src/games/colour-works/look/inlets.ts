@@ -4,6 +4,7 @@ import { isPainted, type Factory } from "../sim/factory"
 import { CELL, centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
 import { blobLook } from "./belts"
+import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
 import { drawIcon } from "./picture"
 
@@ -40,8 +41,8 @@ const createAdvice = () => {
   let out = 0
   return {
     tray,
-    draw(wrong: Colour | null, wants: Colour) {
-      out += ((wrong ? 1 : 0) - out) * 0.15
+    draw(wrong: Colour | null, wants: Colour, moment: Moment) {
+      out = ease(out, wrong ? 1 : 0, 0.15, moment)
       tray.visible = out > 0.02
       tray.y = -26 - out * 33
       if (!wrong) return
@@ -79,12 +80,11 @@ const createInlet = (part: number) => {
   inlet.addChild(advice.tray, plate, icon, tick)
   return {
     inlet,
-    draw(factory: Factory) {
+    draw(factory: Factory, moment: Moment) {
       const { wrong } = factory.parts[part]
       const isDone = isPainted(factory, part)
-      advice.draw(wrong, wants)
+      advice.draw(wrong, wants, moment)
       tick.visible = isDone
-      icon.alpha = isDone ? 0.35 : 1
     },
   }
 }
@@ -95,6 +95,7 @@ export const createInlets = () => {
   inlets.addChild(...all.map(({ inlet }) => inlet))
   return {
     inlets,
-    draw: (factory: Factory) => all.forEach((inlet) => inlet.draw(factory)),
+    draw: (factory: Factory, moment: Moment) =>
+      all.forEach((inlet) => inlet.draw(factory, moment)),
   }
 }

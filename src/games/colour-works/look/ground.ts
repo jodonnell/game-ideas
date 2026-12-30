@@ -4,8 +4,10 @@ import type { Vector } from "@/src/sim/input"
 import {
   CELL,
   CELLS,
+  centreOf,
   columnOf,
   COLUMNS,
+  inletOf,
   isLand,
   lakeAt,
   neighbour,
@@ -15,10 +17,16 @@ import {
   type Side,
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
+import { PARTS } from "../sim/picture"
+import { createMeadow, WAVE_SPEED } from "./meadow"
+import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 
 const LAND = 0x8f9196
-const SHORE = 0x7b7d83
+const AWAKE = 0x95ab84
+const SHORE = 0x000000
+/** How long a finished part's colour takes to run over all the ground. */
+const RING_STEPS = (FIELD.width * 0.8) / WAVE_SPEED
 const BENCH = 0x2a2a30
 
 const corner = (column: number, row: number): Vector => ({
@@ -98,7 +106,7 @@ const createLake = (paint: Colour) => {
   shallow.y = 3
   const shore = new Graphics()
     .poly([...line], true)
-    .stroke({ width: 16, color: SHORE, join: "round" })
+    .stroke({ width: 16, color: SHORE, alpha: 0.14, join: "round" })
   const ripples = [0, 1, 2].map(() =>
     new Graphics()
       .ellipse(0, 0, 40, 17)
@@ -131,7 +139,8 @@ export const createGround = (paints: readonly Colour[]) => {
   const ground = new Container()
   const land = new Graphics()
     .rect(0, 0, FIELD.width, FIELD.height)
-    .fill(LAND)
+    .fill(0xffffff)
+  const bench = new Graphics()
     .rect(0, ROWS * CELL, FIELD.width, FIELD.height)
     .fill(BENCH)
   const dots = new Graphics()
@@ -146,9 +155,31 @@ export const createGround = (paints: readonly Colour[]) => {
   }
   dots.fill({ color: 0xffffff, alpha: 0.28 })
   const lakes = paints.map(createLake)
-  ground.addChild(land, dots, ...lakes.map(({ lake }) => lake))
+  const meadow = createMeadow()
+  const ring = new Graphics()
+  ground.addChild(land, dots, meadow.meadow, ring, bench)
+  ground.addChild(...lakes.map(({ lake }) => lake))
+  let awake = 0
   return {
     ground,
-    draw: (seconds: number) => lakes.forEach((lake) => lake.draw(seconds)),
+    draw(moment: Moment) {
+      const { ages, seconds } = moment
+      for (const lake of lakes) lake.draw(seconds)
+      meadow.draw(moment)
+      const share = ages.filter((age) => age !== null).length / ages.length
+      awake = ease(awake, share, 0.02, moment)
+      land.tint = fade(LAND, AWAKE, awake)
+
+      ring.clear()
+      ages.forEach((age, part) => {
+        if (age === null || age > RING_STEPS) return
+        const { x, y } = centreOf(inletOf(part))
+        ring.circle(x, y, 1 + age * WAVE_SPEED).stroke({
+          width: 60,
+          color: paintOf(PARTS[part].wants),
+          alpha: 0.45 * (1 - age / RING_STEPS),
+        })
+      })
+    },
   }
 }

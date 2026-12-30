@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { CELL } from "../sim/ground"
+import { ease, type Moment } from "./moment"
 import type { State } from "../sim/rules"
 
 type Hint = Readonly<{
@@ -97,11 +98,11 @@ const drawHint = ({ words, at, lines, click }: Hint) => {
   return {
     hint,
     /** A wave runs along the line, the way it is to be laid. */
-    draw(isDue: boolean, seconds: number) {
-      hint.alpha += ((isDue ? 1 : 0) - hint.alpha) * 0.06
+    draw(isDue: boolean, moment: Moment) {
+      hint.alpha = ease(hint.alpha, isDue ? 1 : 0, 0.06, moment)
       hint.visible = hint.alpha > 0.02
       for (const { dot, i } of dots) {
-        const wave = (seconds * 1.4 - i / 24) % 1
+        const wave = (moment.seconds * 1.2 + 9 - (i % 24) / 24) % 1
         dot.scale.set(0.55 + 0.75 * Math.max(0, 1 - wave * 4))
       }
     },
@@ -115,9 +116,9 @@ export const createHints = () => {
   hints.addChild(...all.map(({ hint }) => hint))
   return {
     hints,
-    draw(state: State, seconds: number) {
+    draw(state: State, moment: Moment) {
       const due = all.find(({ isDue }) => isDue(state))
-      for (const each of all) each.draw(each === due, seconds)
+      for (const each of all) each.draw(each === due, moment)
     },
   }
 }
