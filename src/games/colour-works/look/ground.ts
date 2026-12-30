@@ -20,7 +20,7 @@ import type { Colour } from "../sim/colour"
 import { createMeadow, WAVE_SPEED } from "./meadow"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
-import { RAINBOW } from "./picture"
+import { RAINBOW } from "./life"
 
 const LAND = 0x8f9196
 const AWAKE = 0x95ab84
