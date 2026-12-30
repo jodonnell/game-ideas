@@ -47,10 +47,10 @@ type Answer = "look" | "lacks" | "mixed" | "right"
 const createHalves = (wants: Colour) => {
   const halves = new Container()
   const half = (from: number) =>
-    new Graphics().arc(0, 0, 14, from, from + Math.PI).fill(0xffffff)
+    new Graphics().arc(0, 0, 11, from, from + Math.PI).fill(0xffffff)
   const [left, right] = [half(Math.PI / 2), half(-Math.PI / 2)]
   right.tint = paintOf(wants)
-  const rim = new Graphics().circle(0, 0, 17).fill(0xf0ede6)
+  const rim = new Graphics().circle(0, 0, 13.5).fill(0xf0ede6)
   halves.addChild(rim, left, right)
   return { halves, show: (got: Colour) => (left.tint = paintOf(got)) }
 }
