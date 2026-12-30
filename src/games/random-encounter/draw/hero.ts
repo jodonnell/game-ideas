@@ -392,6 +392,10 @@ export const drawHero = (
     pen.dot(eyeX, eyeY, 3.6, "#15121f")
     pen.mark([turn(4, 7), turn(14, 4)], 3, "#15121f")
   }
+  // Gritted teeth, a shout, or a groan
+  const isShouting = hero.act === "heavy" || hero.act === "letGo"
+  if (isShouting || isHurt) pen.dot(...turn(11, -9), 4.5, "#7a2a2e")
+  else pen.mark([turn(8, -9), turn(14, -8)], 2.5, "#8a5a44")
   // The scarf again, around the neck
   pen.bar(
     [

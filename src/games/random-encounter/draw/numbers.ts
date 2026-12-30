@@ -2,16 +2,27 @@ import { Text, type Container } from "pixi.js"
 
 const MOST = 8
 const LIFE = 44
+/** Blows that follow within this time are added up. */
+const ROW = 40
 
-type Number = { text: Text; age: number; x: number; y: number; size: number }
+type Note = {
+  text: Text
+  /** Whom it is about */
+  who: number
+  sum: number
+  age: number
+  x: number
+  y: number
+  size: number
+}
 
-/** How much a blow took, hopping off whoever it hit. */
+/** How much was taken from somebody, over their head. A row of blows adds up. */
 export const createNumbers = (parent: Container) => {
-  const pool: Number[] = Array.from({ length: MOST }, () => {
+  const notes: Note[] = Array.from({ length: MOST }, () => {
     const text = new Text({
       text: "",
       style: {
-        fontFamily: "Open Sans, sans-serif",
+        fontFamily: "Open Sans",
         fontSize: 34,
         fontWeight: "bold",
         fill: "#ffffff",
@@ -21,26 +32,43 @@ export const createNumbers = (parent: Container) => {
     text.anchor.set(0.5)
     text.visible = false
     parent.addChild(text)
-    return { text, age: LIFE, x: 0, y: 0, size: 1 }
+    return { text, who: -1, sum: 0, age: LIFE, x: 0, y: 0, size: 1 }
   })
   let next = 0
 
+  const show = (
+    note: Note,
+    words: string,
+    color: string,
+    change: Partial<Note>,
+  ) => {
+    note.text.text = words
+    note.text.tint = color
+    Object.assign(note, { age: 0, ...change })
+  }
+  const newest = (): Note => {
+    next = (next + 1) % MOST
+    return notes[next]
+  }
+
   return {
-    show(words: string, x: number, y: number, color: string, size: number) {
-      const number = pool[next]
-      next = (next + 1) % MOST
-      number.text.text = words
-      number.text.tint = color
-      Object.assign(number, { age: 0, x, y, size })
+    lost(who: number, amount: number, x: number, y: number, color: string) {
+      const known = notes.find((each) => each.who === who && each.age < ROW)
+      const sum = (known?.sum ?? 0) + amount
+      const size = Math.min(1.5, 0.6 + sum / 40)
+      show(known ?? newest(), String(sum), color, { who, sum, x, y, size })
+    },
+    say(words: string, x: number, y: number, color: string) {
+      show(newest(), words, color, { who: -1, sum: 0, x, y, size: 0.8 })
     },
     step() {
-      for (const number of pool) number.age = Math.min(LIFE, number.age + 1)
+      for (const note of notes) note.age = Math.min(LIFE, note.age + 1)
     },
     draw() {
-      for (const { text, age, x, y, size } of pool) {
+      for (const { text, age, x, y, size } of notes) {
         text.visible = age < LIFE
         const up = Math.min(1, age / 12)
-        const pop = 1 + Math.max(0, 1 - age / 7) * 0.8
+        const pop = 1 + Math.max(0, 1 - age / 7) * 0.6
         text.position.set(x, y - Math.sin((up * Math.PI) / 2) * 34)
         text.scale.set(size * pop)
         text.alpha = Math.min(1, (LIFE - age) / 10)
