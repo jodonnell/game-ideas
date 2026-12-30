@@ -17,10 +17,10 @@ import {
   type Side,
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
-import type { Factory } from "../sim/factory"
+import type { Things } from "../sim/factory"
 import { createMeadow, WAVE_SPEED } from "./meadow"
 import { createMist, softLight } from "./mist"
-import type { Moment } from "./moment"
+import { asleepAt, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { RAINBOW } from "./life"
 import { drawStrokes } from "./strokes"
@@ -200,10 +200,10 @@ export const createGround = (paints: readonly Colour[]) => {
   ground.addChildAt(spread, 1)
   return {
     ground,
-    draw(things: Factory["things"], moment: Moment) {
+    draw(things: Things, moment: Moment) {
       const { ages, paints, seconds, sinceEnd } = moment
       mist.draw(moment)
-      const asleep = ages.filter((age) => age === null).length / ages.length
+      const asleep = asleepAt(moment)
       for (const lake of lakes) lake.draw(seconds, asleep)
       meadow.draw(things, moment)
       const waves = ages

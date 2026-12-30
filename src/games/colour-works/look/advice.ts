@@ -1,6 +1,12 @@
 import type { Vector } from "@/src/sim/input"
 import { BLUE, isClose, YELLOW, type Colour } from "../sim/colour"
-import { feedsOf, isPainted, isTaken, type Factory } from "../sim/factory"
+import {
+  feedsOf,
+  isPainted,
+  isTaken,
+  type Factory,
+  type Things,
+} from "../sim/factory"
 import {
   CELL,
   cellNear,
@@ -46,7 +52,7 @@ const [BLUE_SHORES, YELLOW_SHORES] = [BLUE, YELLOW].map(shoresOf)
 const SKY = centreOf(inletOf(0))
 const SKY_SHORE = BLUE_SHORES.find(({ y }) => y === SKY.y) ?? BLUE_SHORES[0]
 /** Where to draw a paint from: the first that no belt runs along. */
-const freeShore = (things: Factory["things"], shores: readonly Vector[]) =>
+const freeShore = (things: Things, shores: readonly Vector[]) =>
   shores.find(({ x, y }) => {
     const cell = cellNear({ x: x + 3 * CELL, y })
     const thing = things[cell]
@@ -64,11 +70,7 @@ const toInlet = (part: number, { x, y }: Vector): Line => {
 }
 
 /** Into a mixer from above or below, or from the left if it is taken there. */
-const intoMixer = (
-  things: Factory["things"],
-  mixer: number,
-  shore: Vector,
-): Line => {
+const intoMixer = (things: Things, mixer: number, shore: Vector): Line => {
   const middle = centreOf(mixer)
   const side: Side = shore.y < middle.y ? "up" : "down"
   const thing = things[mixer]
@@ -81,11 +83,7 @@ const intoMixer = (
 }
 
 /** The pump or mixer that a line of belts comes from, into a cell. */
-const sourceOf = (
-  things: Factory["things"],
-  start: number,
-  into: Side,
-): number | null => {
+const sourceOf = (things: Things, start: number, into: Side): number | null => {
   let back = into
   let cell = neighbour(start, back)
   for (let far = 0; far < things.length && cell !== null; far += 1) {
@@ -103,7 +101,7 @@ const sourceOf = (
 
 /** The paint that a line of belts brings into a cell. */
 const paintInto = (
-  things: Factory["things"],
+  things: Things,
   start: number,
   into: Side,
 ): Colour | null => {

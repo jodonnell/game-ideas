@@ -4,8 +4,9 @@ import { click, isSameFactory, restore } from "./building"
 import { beginDrag, dragTo, endDrag, joinOf } from "./laying"
 import type { Drag } from "./turning"
 import { clear, clearLine } from "./clearing"
-import { EMPTY, flow, isAllPainted, type Factory } from "./factory"
+import { EMPTY, flow, isAllPainted, type Factory, type Things } from "./factory"
 import {
+  CELL,
   cellAt,
   cellNear,
   CELLS,
@@ -44,7 +45,7 @@ export type State = Readonly<{
   /** Where the cursor was if it is removing things, and if it left its cell. */
   sweep: Readonly<{ cursor: Vector; hasMoved: boolean }> | null
   /** What stood there before each thing the player did, to undo it. */
-  past: readonly Factory["things"][]
+  past: readonly Things[]
   /** Whether what they are doing now is among it already. */
   isKept: boolean
   /** How long it took so far, until the picture is painted. */
@@ -91,8 +92,7 @@ const point = (state: State, { pointer, move }: GameInput): State => {
     steps === 0 ||
     (steps >= FIRST_REPEAT && (steps - FIRST_REPEAT) % NEXT_REPEAT === 0)
   const here = centreOf(cellNear(cursor))
-  const size = 2 * centreOf(0).x
-  const there = cellNear({ x: here.x + x * size, y: here.y + y * size })
+  const there = cellNear({ x: here.x + x * CELL, y: here.y + y * CELL })
   return {
     ...state,
     cursor: isDue ? centreOf(there) : cursor,
@@ -103,7 +103,7 @@ const point = (state: State, { pointer, move }: GameInput): State => {
 /** The cell that a line is pulled to. It takes a pull to leave its row or column. */
 const pulledTo = (drag: Drag, cursor: Vector): number => {
   const end = centreOf(drag.path[drag.path.length - 1].cell)
-  const reach = centreOf(0).x * (1 + 2 * PULL)
+  const reach = CELL * (0.5 + PULL)
   const pull = (from: number, to: number) =>
     Math.abs(to - from) < reach ? from : to
   return cellNear({ x: pull(end.x, cursor.x), y: pull(end.y, cursor.y) })
@@ -130,8 +130,7 @@ const lay = (state: State, { primary }: GameInput): State => {
   }
   const far = Math.hypot(cursor.x - pressedAt.x, cursor.y - pressedAt.y)
   // A short line is still one, even if it was never pulled out of its cell.
-  const isClick =
-    isInInlet || (!laid.drag.hasMoved && far < 2 * centreOf(0).x * TREMBLE)
+  const isClick = isInInlet || (!laid.drag.hasMoved && far < CELL * TREMBLE)
   const done = isClick ? laid : dragTo(laid, cellNear(cursor))
   const built = isClick ? click(things, start) : endDrag(done)
   return {
@@ -160,7 +159,7 @@ const sweep = (state: State, { secondary }: GameInput): State => {
 
   let { hasMoved } = from
   const far = Math.hypot(cursor.x - from.cursor.x, cursor.y - from.cursor.y)
-  const stops = Math.ceil(far / (centreOf(0).x / 2))
+  const stops = Math.ceil(far / (CELL / 4))
   let last = cellNear(from.cursor)
   let wasOver = cellAt(from.cursor) !== null
   for (let stop = 1; stop <= stops; stop += 1) {

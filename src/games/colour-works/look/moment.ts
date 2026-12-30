@@ -20,3 +20,7 @@ export const ease = (
   share: number,
   { elapsed }: Moment,
 ): number => to + (from - to) * (1 - share) ** elapsed
+
+/** How much of the land sleeps still, from 1 down to 0. */
+export const asleepAt = ({ ages }: Moment): number =>
+  ages.filter((age) => age === null).length / ages.length

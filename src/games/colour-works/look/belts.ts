@@ -7,6 +7,7 @@ import {
   type Factory,
   type Lane,
   type Thing,
+  type Things,
 } from "../sim/factory"
 import {
   CELL,
@@ -113,7 +114,7 @@ const NEAR = BLOB_RADIUS / CELL
 
 /** Whether a blob is under a bridge, if only by its edge. */
 const isUnderBridge = (
-  things: Factory["things"],
+  things: Things,
   cell: number,
   lane: Lane,
   { from, to }: Readonly<{ from: Side; to: Side }>,

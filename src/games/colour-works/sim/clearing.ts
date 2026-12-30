@@ -5,12 +5,10 @@ import {
   laneFrom,
   reached,
   type Belt,
-  type Factory,
   type Lane,
+  type Things,
 } from "./factory"
 import { neighbour, opposite, SIDES, type Side } from "./ground"
-
-type Things = Factory["things"]
 
 /** Mends what led into a cell that is empty now. */
 const mendAround = (things: Things, cell: number): Things =>

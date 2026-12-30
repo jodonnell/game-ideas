@@ -10,6 +10,7 @@ import {
   type Factory,
   type Mixer,
   type Thing,
+  type Things,
 } from "../sim/factory"
 import {
   centreOf,
@@ -98,11 +99,7 @@ const pop = (share: number) => {
 }
 
 /** The paint that comes into a cell by a side, if any is there. */
-const incoming = (
-  things: Factory["things"],
-  cell: number,
-  side: Side,
-): Colour | null => {
+const incoming = (things: Things, cell: number, side: Side): Colour | null => {
   const beside = neighbour(cell, side)
   const thing = beside === null ? null : things[beside]
   if (thing?.kind !== "belt") return thing?.colour ?? null
@@ -137,7 +134,7 @@ const createMixing = (paint: Graphics, since: number) => {
   let contentAt = since
 
   const drawMixer = (
-    things: Factory["things"],
+    things: Things,
     cell: number,
     { to, fork, colour }: Mixer,
     wait: number,
@@ -216,7 +213,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     kind,
     machine,
     draw(
-      things: Factory["things"],
+      things: Things,
       thing: Machine,
       time: number,
       alpha: number,

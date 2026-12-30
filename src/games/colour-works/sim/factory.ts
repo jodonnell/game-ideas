@@ -78,9 +78,10 @@ type PartState = Readonly<{
   paint: Colour
 }>
 
+/** What stands in each cell. */
+export type Things = readonly (Thing | null)[]
 export type Factory = Readonly<{
-  /** What stands in each cell. */
-  things: readonly (Thing | null)[]
+  things: Things
   /** In the order of `PARTS`. */
   parts: readonly PartState[]
 }>
@@ -143,17 +144,13 @@ export const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
 
 const isRoomBehind = (blob: Blob | undefined) => !blob || blob.at >= GAP
 
-const next = (
-  things: Factory["things"],
-  cell: number,
-  side: Side,
-): Thing | null => {
+const next = (things: Things, cell: number, side: Side): Thing | null => {
   const beside = neighbour(cell, side)
   return beside === null ? null : things[beside]
 }
 
 /** How far the first blob that goes out by a side can go, to touch none ahead. */
-const endOf = (things: Factory["things"], cell: number, to: Side) => {
+const endOf = (things: Things, cell: number, to: Side) => {
   const ahead = next(things, cell, to)
   const last =
     ahead?.kind === "belt" && laneFrom(ahead, opposite(to))?.blobs.at(-1)
@@ -161,7 +158,7 @@ const endOf = (things: Factory["things"], cell: number, to: Side) => {
 }
 
 const moveBlobs = (
-  things: Factory["things"],
+  things: Things,
   cell: number,
   { blobs }: Lane,
 ): readonly Blob[] => {
@@ -187,7 +184,7 @@ const mapLanes = ({ lanes }: Belt, change: (lane: Lane) => Lane): Belt => ({
 
 /** What a thing does by itself in a step. */
 const work = (
-  things: Factory["things"],
+  things: Things,
   thing: Thing | null,
   cell: number,
 ): Thing | null => {
@@ -208,14 +205,11 @@ const hasExit = (thing: Thing | null, side: Side): boolean =>
       : thing?.to === side
 
 /** The sides by which paint can come into a cell. */
-export const feedsOf = (
-  things: Factory["things"],
-  cell: number,
-): readonly Side[] =>
+export const feedsOf = (things: Things, cell: number): readonly Side[] =>
   SIDES.filter((side) => hasExit(next(things, cell, side), opposite(side)))
 
 /** The lanes that paint can get to from a pump, as things stand. */
-export const reached = (things: Factory["things"]): ReadonlySet<Lane> => {
+export const reached = (things: Things): ReadonlySet<Lane> => {
   const lanes = new Set<Lane>()
   /** How many sides of each mixer get paint. */
   const fed = new Map<number, number>()
@@ -248,18 +242,11 @@ export const reached = (things: Factory["things"]): ReadonlySet<Lane> => {
 }
 
 /** The sides by which a mixer gets paint: those that aren't its own exits. */
-export const inputsOf = (
-  things: Factory["things"],
-  cell: number,
-): readonly Side[] =>
+export const inputsOf = (things: Things, cell: number): readonly Side[] =>
   feedsOf(things, cell).filter((side) => !hasExit(things[cell], side))
 
 /** Whether anything takes the paint that leaves a cell by a side. */
-export const isTaken = (
-  things: Factory["things"],
-  cell: number,
-  side: Side,
-): boolean => {
+export const isTaken = (things: Things, cell: number, side: Side): boolean => {
   const ahead = neighbour(cell, side)
   const thing = next(things, cell, side)
   if (thing?.kind === "belt") return laneFrom(thing, opposite(side)) != null

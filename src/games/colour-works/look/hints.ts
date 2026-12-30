@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
-import type { Factory } from "../sim/factory"
+import type { Factory, Things } from "../sim/factory"
 import { CELL, COLUMNS } from "../sim/ground"
 import type { State } from "../sim/rules"
 import { hintFor, nudgeFor, place, type Hint, type Line } from "./advice"
@@ -14,7 +14,7 @@ const QUIET_SECONDS = 12
 /** Rows for the words, the nearest to what they are about first. */
 const ROWS_FOR_WORDS = [3, 5.5, 9, 11, 14.5]
 /** Where words hide nothing that was built, and no line or place to click. */
-const placeForWords = (things: Factory["things"], hint: Hint): Vector => {
+const placeForWords = (things: Things, hint: Hint): Vector => {
   const columns = [8, 9, 10, 11, 12, 13, 14, 15, 16]
   const [left, right] = [place(8, 0).x, place(16, 0).x]
   const isCrossed = (top: number, bottom: number) =>

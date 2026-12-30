@@ -8,6 +8,7 @@ import {
   type Lane,
   type Mixer,
   type Thing,
+  type Things,
 } from "./factory"
 import {
   centreOf,
@@ -20,7 +21,7 @@ import {
   SIDES,
   type Side,
 } from "./ground"
-import { put, freeSide, type Things } from "./turning"
+import { freeSide } from "./turning"
 
 /** Where a click on a cell builds: in a lake, that is on the nearest free shore. */
 export const spotFor = (things: Things, cell: number): number | null => {
@@ -59,7 +60,7 @@ export const clicked = (things: Things, cell: number): Thing => {
 
 export const click = (things: Things, cell: number): Things => {
   const spot = spotFor(things, cell)
-  return spot === null ? things : put(things, spot, clicked(things, spot))
+  return spot === null ? things : things.with(spot, clicked(things, spot))
 }
 
 /** The ways out of a thing. A belt has one or two for each of its lanes. */

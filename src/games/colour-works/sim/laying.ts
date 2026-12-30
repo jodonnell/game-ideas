@@ -1,4 +1,4 @@
-import { belt, feedsOf, hasWay, isTaken, pump } from "./factory"
+import { belt, feedsOf, hasWay, isTaken, pump, type Things } from "./factory"
 import {
   clockwise,
   columnOf,
@@ -13,12 +13,10 @@ import {
   type Side,
 } from "./ground"
 import {
-  put,
   aimBelt,
   isJoined,
   aim,
   receive,
-  type Things,
   type Drag,
   type Laid,
 } from "./turning"
@@ -179,7 +177,7 @@ const goOne = (laid: Laid, way: Side): Laid => {
   const last = path[path.length - 1]
   if (path.length > 1 && path[path.length - 2].cell === to) {
     return {
-      things: put(put(things, from, last.was), to, last.wasLeft),
+      things: things.with(from, last.was).with(to, last.wasLeft),
       drag: { path: path.slice(0, -1), hasMoved: true },
     }
   }
@@ -187,15 +185,15 @@ const goOne = (laid: Laid, way: Side): Laid => {
   if (lake) {
     const isShore = isLand(to) && !things[to]
     return {
-      things: isShore ? put(things, to, pump(lake, way)) : things,
+      things: isShore ? things.with(to, pump(lake, way)) : things,
       drag: lineFrom(to, true),
     }
   }
-  const left = put(things, from, aim(laid, from, way, wayOf(drag)))
+  const left = things.with(from, aim(laid, from, way, wayOf(drag)))
   if (!isLand(to)) return { things: left, drag: { path, hasMoved: true } }
   const visit = { cell: to, was: things[to], wasLeft: things[from] }
   return {
-    things: put(left, to, receive(left, to, way)),
+    things: left.with(to, receive(left, to, way)),
     drag: { path: [...path, visit], hasMoved: true },
   }
 }
@@ -332,7 +330,7 @@ export const endDrag = ({ things, drag }: Laid): Things => {
     things[across]?.kind === "mixer" &&
     !hasWay(things[across], opposite(way))
   if (isAtMixer && canLeave({ things, drag }, cell, way, way)) {
-    return put(things, cell, aimBelt(things, cell, thing, way, way))
+    return things.with(cell, aimBelt(things, cell, thing, way, way))
   }
   const ahead = neighbour(cell, thing.lanes[0].to)
   if (ahead !== null && (things[ahead] || isInlet(ahead))) return things
@@ -343,7 +341,7 @@ export const endDrag = ({ things, drag }: Laid): Things => {
     const isMixer = next?.kind === "mixer" && !hasWay(next, opposite(each))
     return isMixer || isInlet(beside)
   })
-  if (side) return put(things, cell, aimBelt(things, cell, thing, side, null))
+  if (side) return things.with(cell, aimBelt(things, cell, thing, side, null))
   const rest = wayToInlet({ things, drag })
   return rest ? rest.reduce(goOne, { things, drag }).things : things
 }

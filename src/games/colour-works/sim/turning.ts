@@ -8,10 +8,10 @@ import {
   pump,
   type Belt,
   type Blob,
-  type Factory,
   type Lane,
   type Mixer,
   type Thing,
+  type Things,
 } from "./factory"
 import {
   clockwise,
@@ -21,8 +21,6 @@ import {
   opposite,
   type Side,
 } from "./ground"
-
-export type Things = Factory["things"]
 
 type Visit = Readonly<{
   cell: number
@@ -38,12 +36,6 @@ export type Drag = Readonly<{
   hasMoved: boolean
 }>
 export type Laid = Readonly<{ things: Things; drag: Drag }>
-
-export const put = (
-  things: Things,
-  cell: number,
-  thing: Thing | null,
-): Things => things.with(cell, thing)
 
 /** Where an exit does no harm: not into a lake, or against what comes in. */
 export const freeSide = (

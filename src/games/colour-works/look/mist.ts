@@ -1,6 +1,6 @@
 import { Container, FillGradient, Graphics, GraphicsContext } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
-import { ease, type Moment } from "./moment"
+import { asleepAt, ease, type Moment } from "./moment"
 
 /** A round light that is gone at its edge, of white, to be tinted. */
 export const softLight = new GraphicsContext().circle(0, 0, 100).fill(
@@ -63,8 +63,8 @@ export const createHaze = (width: number, height: number) => {
   return {
     haze,
     draw(moment: Moment) {
-      const { ages, seconds } = moment
-      const asleep = ages.filter((age) => age === null).length / ages.length
+      const { seconds } = moment
+      const asleep = asleepAt(moment)
       left = ease(left, asleep, 0.02, moment)
       haze.visible = left > 0.01
       haze.alpha = left * 0.42
@@ -90,8 +90,8 @@ export const createMist = () => {
   return {
     mist,
     draw(moment: Moment) {
-      const { ages, seconds } = moment
-      const asleep = ages.filter((age) => age === null).length / ages.length
+      const { seconds } = moment
+      const asleep = asleepAt(moment)
       left = ease(left, asleep, 0.02, moment)
       mist.alpha = left
       mist.visible = left > 0.01

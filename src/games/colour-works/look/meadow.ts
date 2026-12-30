@@ -1,7 +1,7 @@
 import { Container, Graphics, GraphicsContext } from "pixi.js"
 import { randomBelow, seedRandom } from "@/src/sim/random"
 import { CELLS, centreOf, inletOf, isLand, lakeBeside } from "../sim/ground"
-import type { Factory } from "../sim/factory"
+import type { Things } from "../sim/factory"
 import { PARTS } from "../sim/picture"
 import type { PartId } from "./shapes"
 import { ease, type Moment } from "./moment"
@@ -137,7 +137,7 @@ export const createMeadow = () => {
 
   return {
     meadow,
-    draw(things: Factory["things"], moment: Moment) {
+    draw(things: Things, moment: Moment) {
       const { ages, paints, seconds } = moment
       for (const each of rocks) {
         const { rock, cell, side } = each
