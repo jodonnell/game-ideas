@@ -112,7 +112,7 @@ const aimBelt = (
 
 /** What a cell becomes when a line leaves it by a side. */
 const aim = (
-  things: Things,
+  { things, drag }: Laid,
   cell: number,
   to: Side,
   cameBy: Side | null,
@@ -129,6 +129,14 @@ const aim = (
     return isSplit ? forked(thing, to) : { ...thing, to, fork: null }
   }
   if (thing.kind === "pump") return { ...thing, to }
+  // What this line has just laid here turns. Only what stood here splits.
+  const { was } = drag.path[drag.path.length - 1]
+  const [lane] = thing.lanes
+  const isNew =
+    cameBy !== null &&
+    thing.lanes.length === 1 &&
+    !(was?.kind === "belt" && was.lanes.some((old) => hasWay(old, lane.to)))
+  if (isNew) return belt(to)
   // A line that begins at a bridge goes on along it.
   const isBridge = thing.lanes.length > 1
   return aimBelt(things, cell, thing, to, isBridge ? (cameBy ?? to) : cameBy)
@@ -303,7 +311,7 @@ const goOne = (laid: Laid, way: Side): Laid => {
       drag: lineFrom(to, true),
     }
   }
-  const left = put(things, from, aim(things, from, way, wayOf(drag)))
+  const left = put(things, from, aim(laid, from, way, wayOf(drag)))
   if (!isLand(to)) return { things: left, drag: { path, hasMoved: true } }
   const visit = { cell: to, was: things[to], wasLeft: things[from] }
   return {

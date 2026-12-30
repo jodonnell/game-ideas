@@ -412,6 +412,19 @@ describe("a drag over other belts", () => {
     expect(read(drag(click(START, A), A, at(10, 8)), A)).toBe("mixer down")
   })
 
+  it("doesn't split a new line that turns right before another", () => {
+    const turn = at(11, 4)
+    const state = drag(row, at(11, 2), turn, at(12, 4), at(12, 3))
+    expect(read(state, turn)).toBe("belt right")
+    expect(read(state, middle)).toBe("belt right")
+  })
+
+  it("doesn't split a line that it turns round", () => {
+    const line = drag(row, at(11, 8), at(11, 6), at(12, 6))
+    const state = drag(line, at(13, 6), at(12, 6), at(11, 6), at(11, 7))
+    expect(read(state, at(11, 6))).not.toContain("/")
+  })
+
   it("joins a split that a line comes to, and lays no bridge there", () => {
     const state = drag(row, middle, at(11, 8))
     const crossed = drag(state, at(11, 3), middle, at(11, 7))
