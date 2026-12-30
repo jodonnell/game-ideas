@@ -43,9 +43,8 @@ export const playWell = (state: State): GameInput => {
   const [target] = standing
     .filter(({ act }) => act !== "down" && act !== "flung" && act !== "held")
     .toSorted((a, b) => away(a) - away(b))
-  const other = standing.find((each) => each !== target && away(each) > 0)
   // They are thrown at somebody, if there is somebody else.
-  if (player.act === "hold") return toward(other ? other.x - player.x : 1)
+  if (player.act === "hold") return toward(target ? target.x - player.x : 1)
   if (!target) return NO_INPUT
 
   const side = target.x - player.x
