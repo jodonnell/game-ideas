@@ -64,7 +64,7 @@ export const drawSpoils = (
   // It is dropped as the next battle breaks in.
   const fall = fight < LAST_FIGHT ? Math.max(0, decided - STARTLED) : 0
   const x = hero.x + hero.facing * (36 + pump * 8 + fall * 3)
-  const y = -138 - pump * 24 - fall * 5 + fall * fall * 0.55
+  const y = -hero.height - 138 - pump * 24 - fall * 5 + fall * fall * 0.55
   if (y > -14) return
   if (fall === 0) {
     for (let i = 0; i < 8; i += 1) {

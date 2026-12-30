@@ -128,9 +128,10 @@ export const createView = (field: Container): View<State> => {
       // In a new fight, nobody comes from where they were in the last one.
       const from = all(before.fight === now.fight ? before : now)
       const isLost = now.player.health === 0
+      const still = now.stop > 0 ? 0 : alpha
+      const decided = now.decided + (now.decided > 0 ? still : 0)
       const fighters = all(now).map((each, i) => {
         const at = arriving(between(from[i], each, alpha), since + alpha)
-        const decided = now.decided + (now.decided > 0 ? alpha : 0)
         return isLost
           ? gloating(at, now.player, decided)
           : fallingAside(at, now.player, decided)
@@ -138,7 +139,6 @@ export const createView = (field: Container): View<State> => {
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
       // Nothing but the blow is to be seen then, nor signs once it is decided.
-      const still = now.stop > 0 ? 0 : alpha
       const isSigned = !ink && now.decided === 0
       if (isSigned) drawSigns(under, over, fighters, still, clock)
       for (const each of fighters) {
@@ -148,7 +148,8 @@ export const createView = (field: Container): View<State> => {
       drawGuard(over, fighters)
       if (isSigned) drawBars(over, fighters)
       effects.draw(under, over, still)
-      if (!ink) drawSpoils(over, now.player, now.fight, now.decided, clock)
+      const hero = fighters[fighters.length - 1]
+      if (!ink) drawSpoils(over, hero, now.fight, now.decided, clock)
       numbers.draw()
       camera.draw(now, alpha)
       hud.draw(now)

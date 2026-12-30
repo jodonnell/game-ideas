@@ -26,11 +26,10 @@ type Frame = Readonly<{ x: number; scale: number }>
 
 const between = (a: number, b: number, share: number) => a + (b - a) * share
 
-/** As close as it can be with everyone who fights in the picture. */
+/** As close as it can be with everyone who fights in the picture, and the player. */
 const framing = ({ player, enemies }: State): Frame => {
-  const places = [player, ...enemies]
-    .filter(({ health }) => health > 0)
-    .map(({ x }) => x)
+  const standing = enemies.filter(({ health }) => health > 0)
+  const places = [player, ...standing].map(({ x }) => x)
   const [left, right] = [Math.min(...places), Math.max(...places)]
   const fitting = FIELD.width / (right - left + AROUND)
   const scale = Math.max(NEAR, Math.min(NEARER, fitting))

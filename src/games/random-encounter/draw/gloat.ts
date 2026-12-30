@@ -35,7 +35,7 @@ export const gloating = (
     return {
       ...winner,
       x: winner.x + (player.x - winner.x) * share,
-      height: hop * 58 + share * BODY_HIGH,
+      height: share * (hop * 58 + BODY_HIGH),
     }
   }
   if (winner.kind === "mage") {

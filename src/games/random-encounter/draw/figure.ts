@@ -126,7 +126,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       turning.tint =
         isBlinking && Math.floor(clock / 4) % 2 === 0 ? "#b9a8ff" : "#ffffff"
       // Whoever is beaten is soon out of the way of the others.
-      if (isBeaten && isFading) {
+      if (isBeaten && (isFading || turning.alpha < 1)) {
         turning.alpha = Math.max(0, 1 - Math.max(0, now.since - 26) / 22)
       }
     },
