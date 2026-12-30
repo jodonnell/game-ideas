@@ -1,7 +1,14 @@
 import { ATTACKS } from "../sim/attacks"
 import type { Fighter } from "../sim/fighter"
 import type { Pen } from "./pen"
-import { drawLimb, shoulderOf, STAND, stride, type Pose } from "./pose"
+import {
+  drawLimb,
+  shoulderOf,
+  STAND,
+  stride,
+  type Mood,
+  type Pose,
+} from "./pose"
 
 const SKIN = "#f3c9a0"
 const TUNIC = "#f4ead2"
@@ -20,16 +27,6 @@ const LIGHTS: readonly Partial<Pose>[] = [
   { handX: -4, handY: 58, handBackX: 88, handBackY: 64, lean: 0.42 },
   { handX: 70, handY: 98, handBackX: -10, handBackY: 44, lean: 0.02, hipY: 46 },
 ]
-
-export type Mood = Readonly<{
-  /** Steps gone by, for all that sways. */
-  clock: number
-  /** How far they have walked. */
-  walked: number
-  /** Which light blow in a row it is, from 1. */
-  lights: number
-  hasWon: boolean
-}>
 
 export const heroPose = (hero: Fighter, mood: Mood): Pose => {
   const { act, since, vx, height, rise, facing } = hero

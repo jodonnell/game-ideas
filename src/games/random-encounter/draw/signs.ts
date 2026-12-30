@@ -1,6 +1,6 @@
 import type { Graphics } from "pixi.js"
-import { SHOT } from "../sim/attacks"
-import { attackOf, BODIES, type Fighter } from "../sim/fighter"
+import { SHOT, STEADY } from "../sim/attacks"
+import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import type { State } from "../sim/rules"
 
 const isEnemyWinding = (fighter: Fighter): boolean => {
@@ -9,7 +9,8 @@ const isEnemyWinding = (fighter: Fighter): boolean => {
 }
 
 export const drawShadows = (g: Graphics, fighters: readonly Fighter[]) => {
-  for (const { x, height, kind } of fighters) {
+  for (const { x, height, kind, health, act } of fighters) {
+    if (health === 0 && act === "down") continue
     const size = BODIES[kind].half * 1.35 * Math.max(0.4, 1 - height / 320)
     g.ellipse(x, 4, size, size * 0.22).fill({ color: "#15121f", alpha: 0.5 })
   }
@@ -35,11 +36,15 @@ export const drawSigns = (
         .roundRect(from, -4, far, 15, 7)
         .fill({ color: "#ff4f5e", alpha: 0.28 })
         .roundRect(facing > 0 ? x : x - filled, -4, filled, 15, 7)
-        .fill({ color: "#ffcf5c", alpha: 0.75 })
+        .fill({ color: isSteady(enemy) ? "#ff7a3d" : "#ffcf5c", alpha: 0.8 })
     }
-    const pop = 1 + Math.max(0, 1 - since / 8) * 0.9
-    const y = -height - BODIES[kind].tall - 62 + Math.sin(clock * 0.5) * 2
-    const color = share > 0.65 ? "#ff4f5e" : "#ffcf5c"
+    const jumped = isSteady(enemy) ? since - (attack.windUp - STEADY) : since
+    const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
+    const above = kind === "mage" ? 80 : 62
+    const y = -height - BODIES[kind].tall - above + Math.sin(clock * 0.5) * 2
+    // Red from when light blows don't stop it any more, with another jump
+    const isLate = isSteady(enemy)
+    const color = isLate ? "#ff4f5e" : "#ffcf5c"
     over
       .roundRect(x - 8 * pop, y - 18 * pop, 16 * pop, 42 * pop, 7)
       .fill("#15121f")

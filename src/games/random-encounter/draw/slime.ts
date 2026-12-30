@@ -1,18 +1,15 @@
 import { ATTACKS } from "../sim/attacks"
 import type { Fighter } from "../sim/fighter"
 import type { Pen } from "./pen"
-import { STAND, type Pose } from "./pose"
+import { STAND, type Mood, type Pose } from "./pose"
 
 const GOO = "#7bdc4a"
 const GOO_LIGHT = "#c9ff8a"
 const GOO_DARK = "#4aa335"
 
 /** Only how it is stretched, how it leans and how it turns over say anything. */
-export const slimePose = (
-  slime: Fighter,
-  clock: number,
-  walked: number,
-): Pose => {
+export const slimePose = (slime: Fighter, mood: Mood): Pose => {
+  const { clock, walked, hasWon } = mood
   const { act, since, vx, facing, rise } = slime
   const wobble = Math.sin(clock * 0.1 + slime.id) * 0.04
   if (act === "lunge") {
@@ -49,6 +46,10 @@ export const slimePose = (
       stretch: slime.health > 0 ? 0.4 + Math.min(0.5, since * 0.015) : 0.22,
       lean: 0,
     }
+  }
+  if (hasWon) {
+    const jump = Math.abs(Math.sin(clock * 0.13 + slime.id))
+    return { ...STAND, stretch: 0.8 + jump * 0.45, lean: 0 }
   }
   const hop = Math.abs(vx) > 0.4 ? Math.sin(walked * 0.09) : 0
   return {

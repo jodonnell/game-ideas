@@ -1,7 +1,7 @@
 import type { Graphics } from "pixi.js"
 
 type Bit = {
-  kind: "spark" | "puff" | "ring" | "star" | "swoosh"
+  kind: "spark" | "puff" | "ring" | "star" | "swoosh" | "streak" | "shield"
   x: number
   y: number
   vx: number
@@ -95,6 +95,14 @@ export const createEffects = () => {
         life: 10,
       })
     },
+    /** A line that stays behind whoever flies. */
+    streak(x: number, y: number, vx: number, vy: number, color: string) {
+      add({ kind: "streak", x, y, from: vx, to: vy, size: 12, color, life: 12 })
+    },
+    /** A knight's shield, knocked out of his hands */
+    shield(x: number, y: number, way: number) {
+      add({ kind: "shield", x, y, vx: way * 6, vy: -13, size: 1, life: 70 })
+    },
     step() {
       for (const bit of bits) {
         bit.age += 1
@@ -103,6 +111,13 @@ export const createEffects = () => {
         if (bit.kind === "spark") {
           bit.vy += 0.5
           bit.vx *= 0.94
+        } else if (bit.kind === "shield") {
+          bit.vy += 0.8
+          bit.from += bit.vx * 0.05
+          if (bit.y > -12 && bit.vy > 0) {
+            bit.vy *= -0.45
+            bit.vx *= 0.6
+          }
         } else bit.vx *= 0.9
       }
       bits = bits.filter(({ age, life }) => age < life)
@@ -133,12 +148,33 @@ export const createEffects = () => {
             color,
             alpha: gone < 0.6 ? 1 : left * 2,
           })
+        } else if (kind === "streak") {
+          g.moveTo(x, y)
+            .lineTo(x - bit.from, y - bit.to)
+            .stroke({ width: size * left, color, cap: "round" })
+        } else if (kind === "shield") {
+          drawLooseShield(g, bit, Math.min(1, left * 4))
         } else {
           drawSwoosh(g, bit, gone)
         }
       }
     },
   }
+}
+
+const SHIELD = [-17, -30, 0, -38, 17, -30, 17, 6, 0, 40, -17, 6]
+
+const drawLooseShield = (g: Graphics, bit: Bit, alpha: number) => {
+  const { x, y, from: angle } = bit
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  const points = SHIELD.map((_, i) => {
+    const [across, down] = [SHIELD[i - (i % 2)], SHIELD[i - (i % 2) + 1]]
+    return i % 2 === 0
+      ? x + across * cos - down * sin
+      : y + across * sin + down * cos
+  })
+  g.poly(points).stroke({ width: 10, color: "#15121f", alpha, join: "round" })
+  g.poly(points).fill({ color: "#e0a83a", alpha })
 }
 
 const TURNS = 12

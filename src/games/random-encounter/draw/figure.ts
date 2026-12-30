@@ -1,10 +1,10 @@
 import { Container, Graphics } from "pixi.js"
 import { attackOf, BODIES, type Fighter } from "../sim/fighter"
-import { drawHero, heroPose, type Mood } from "./hero"
+import { drawHero, heroPose } from "./hero"
 import { drawKnight, knightPose } from "./knight"
 import { drawMage, magePose } from "./mage"
 import { createPen, type Pen } from "./pen"
-import { mix, STAND, type Pose } from "./pose"
+import { mix, STAND, type Mood, type Pose } from "./pose"
 import { drawSlime, slimePose } from "./slime"
 
 /** How long somebody is drawn white after a blow. */
@@ -23,21 +23,18 @@ export type Figure = Readonly<{
     alpha: number,
     clock: number,
     ink: string | null,
+    /** While the others fight on, the beaten ones fade away. */
+    isFading: boolean,
   ) => void
   destroy: () => void
 }>
 
-const poseOf = (fighter: Fighter, mood: Mood): Pose => {
-  if (fighter.kind === "slime") {
-    return slimePose(fighter, mood.clock, mood.walked)
-  }
-  if (fighter.kind === "knight") {
-    return knightPose(fighter, mood.clock, mood.walked)
-  }
-  return fighter.kind === "mage"
-    ? magePose(fighter, mood.clock)
-    : heroPose(fighter, mood)
-}
+const POSES = {
+  player: heroPose,
+  slime: slimePose,
+  knight: knightPose,
+  mage: magePose,
+} as const
 
 const drawBody = (pen: Pen, pose: Pose, fighter: Fighter, clock: number) => {
   if (fighter.kind === "slime") drawSlime(pen, pose, fighter)
@@ -58,6 +55,8 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
   const turning = new Container()
   turning.addChild(g)
   parent.addChild(turning)
+  // The small ones are in front of the tall ones, and the player of them all.
+  const depth = first.kind === "player" ? 1000 : 500 - BODIES[first.kind].tall
   const middle = BODIES[first.kind].tall / 2
 
   let poses: Readonly<{ before: Pose; now: Pose }> = {
@@ -77,7 +76,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       }
       flashing = Math.max(0, flashing - 1)
       if (now.act === "free") walked += Math.abs(now.vx)
-      const goal = poseOf(now, { ...mood, walked })
+      const goal = POSES[now.kind](now, { ...mood, walked })
       poses = {
         before: poses.now,
         now: mix(poses.now, goal, quicknessOf(now)),
@@ -86,7 +85,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
     flash() {
       flashing = FLASH_STEPS
     },
-    draw(before, now, alpha, clock, ink) {
+    draw(before, now, alpha, clock, ink, isFading) {
       const pose = mix(poses.before, poses.now, alpha)
       const x = before.x + (now.x - before.x) * alpha
       const height = before.height + (now.height - before.height) * alpha
@@ -102,8 +101,14 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       g.clear()
       const isWhite = flashing > FLASH_STEPS - 3
       drawBody(createPen(g, isWhite ? "#ffffff" : ink), pose, now, clock)
+      const isBeaten = now.health === 0 && now.act === "down"
+      turning.zIndex = isBeaten ? 0 : depth
       const isBlinking = now.kind === "player" && now.grace > 0
       turning.alpha = isBlinking && Math.floor(clock / 4) % 2 === 0 ? 0.45 : 1
+      // Whoever is beaten is soon out of the way of the others.
+      if (isBeaten && isFading) {
+        turning.alpha = Math.max(0, 1 - Math.max(0, now.since - 40) / 30)
+      }
     },
     destroy: () => turning.destroy({ children: true }),
   }

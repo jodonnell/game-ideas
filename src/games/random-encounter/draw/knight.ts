@@ -1,7 +1,14 @@
 import { ATTACKS } from "../sim/attacks"
 import type { Fighter } from "../sim/fighter"
 import type { Pen } from "./pen"
-import { drawLimb, shoulderOf, STAND, stride, type Pose } from "./pose"
+import {
+  drawLimb,
+  shoulderOf,
+  STAND,
+  stride,
+  type Mood,
+  type Pose,
+} from "./pose"
 
 const STEEL = "#9fb2cc"
 const STEEL_DARK = "#6b7c9c"
@@ -25,11 +32,8 @@ const READY: Pose = {
   tool: 2,
 }
 
-export const knightPose = (
-  knight: Fighter,
-  clock: number,
-  walked: number,
-): Pose => {
+export const knightPose = (knight: Fighter, mood: Mood): Pose => {
+  const { clock, walked, hasWon } = mood
   const { act, since, vx, facing } = knight
   const breath = Math.sin(clock * 0.07 + knight.id)
   if (act === "swing") {
@@ -117,6 +121,17 @@ export const knightPose = (
       footY: 16,
       tool: 2.6,
       roll: isBackwards * Math.min(1.5, 0.6 + since * 0.09),
+    }
+  }
+  if (hasWon) {
+    const pump = Math.sin(clock * 0.16) * 8
+    return {
+      ...READY,
+      hipY: 41 + pump / 4,
+      lean: -0.12,
+      handBackX: -4,
+      handBackY: 128 + pump,
+      tool: 1.6,
     }
   }
   if (Math.abs(vx) > 0.4) {

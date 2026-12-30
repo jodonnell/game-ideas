@@ -1,7 +1,7 @@
 import { ATTACKS } from "../sim/attacks"
 import type { Fighter } from "../sim/fighter"
 import type { Pen } from "./pen"
-import { drawLimb, STAND, type Pose } from "./pose"
+import { drawLimb, STAND, type Mood, type Pose } from "./pose"
 
 const ROBE = "#8a4fd6"
 const ROBE_DARK = "#5f3399"
@@ -24,7 +24,8 @@ const READY: Pose = {
   tool: 1.5,
 }
 
-export const magePose = (mage: Fighter, clock: number): Pose => {
+export const magePose = (mage: Fighter, mood: Mood): Pose => {
+  const { clock, hasWon } = mood
   const { act, since, vx, facing } = mage
   const float = Math.sin(clock * 0.06) * 4
   const hover = { ...READY, hipY: 8 + float }
@@ -84,6 +85,18 @@ export const magePose = (mage: Fighter, clock: number): Pose => {
       handBackY: 70,
       roll:
         act === "down" ? 1.5 : isBackwards * Math.min(1.5, 0.6 + since * 0.1),
+    }
+  }
+  if (hasWon) {
+    // Laughs, so that the whole robe shakes
+    const laugh = Math.sin(clock * 0.45) * 3
+    return {
+      ...hover,
+      hipY: 10 + laugh,
+      lean: -0.24,
+      handY: 74 + laugh,
+      handBackX: -30,
+      handBackY: 70 + laugh,
     }
   }
   return { ...hover, lean: 0.06 + vx * facing * 0.1 }

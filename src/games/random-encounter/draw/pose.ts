@@ -25,6 +25,18 @@ export type Pose = Readonly<{
   stretch: number
 }>
 
+/** What a pose depends on besides who it is and what they do */
+export type Mood = Readonly<{
+  /** Steps gone by, for all that sways. */
+  clock: number
+  /** How far they have walked. */
+  walked: number
+  /** Which light blow in a row it is, from 1. */
+  lights: number
+  /** Their side has won. */
+  hasWon: boolean
+}>
+
 export const STAND: Pose = {
   hipX: 0,
   hipY: 40,

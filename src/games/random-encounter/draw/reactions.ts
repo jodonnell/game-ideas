@@ -1,11 +1,12 @@
 import { ATTACKS, BODY } from "../sim/attacks"
-import { attackOf, type Fighter } from "../sim/fighter"
+import { attackOf, BODIES, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
 import { LAST_FIGHT } from "../sim/fights"
 import { LAST_STOP, type State } from "../sim/rules"
 import type { Backdrop } from "./backdrop"
 import type { Camera } from "./camera"
 import type { Effects } from "./effects"
+import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
 
 /** What is seen and heard of what happened in a step. */
@@ -13,6 +14,7 @@ export const createReactions = (
   effects: Effects,
   camera: Camera,
   backdrop: Backdrop,
+  numbers: Numbers,
 ) => {
   const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
     const y = -height
@@ -101,6 +103,12 @@ export const createReactions = (
   }
 
   const onChange = (was: Fighter, now: Fighter) => {
+    const lost = was.health - now.health
+    if (lost > 0) {
+      const y = -now.height - BODIES[now.kind].tall - 8
+      const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
+      numbers.show(lost, now.x, y, color)
+    }
     if (was.height > 0 && now.height === 0) {
       const isFall = now.act === "down"
       effects.dust(now.x, 0, isFall ? 14 : 5)
@@ -110,7 +118,13 @@ export const createReactions = (
       }
     }
     if (now.act === "flung" && now.kind !== "player") {
-      effects.dust(now.x, -now.height - 30, 1, "#fff3d6")
+      const y = -now.height - BODIES[now.kind].tall / 2
+      effects.streak(now.x, y - 16, now.vx, -now.rise, "#fff3d6")
+      effects.streak(now.x, y + 18, now.vx, -now.rise, "#ffcf5c")
+    }
+    if (was.hasShield && !now.hasShield) {
+      effects.shield(now.x, -now.height - 60, -Math.sign(now.vx))
+      SOUNDS.clang()
     }
     if (was.act === now.act) return
     if (now.act === "hold") SOUNDS.grab()
@@ -139,6 +153,7 @@ export const createReactions = (
       const at = { x: last?.x ?? now.player.x, y: -(last?.height ?? 60) }
       camera.closeUp(0.45, at.x, at.y)
       const isWon = now.player.health > 0
+      SOUNDS.lastBlow()
       backdrop.show({
         at,
         color: isWon ? "#ff7a3d" : "#a3203a",

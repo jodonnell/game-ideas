@@ -1,5 +1,19 @@
 import { playSound } from "@/src/session/sound"
 
+/** Many short tones of any pitch are nearly a noise: something breaks. */
+const crunch = (count: number, seconds: number, volume: number) => {
+  for (let i = 0; i < count; i += 1) {
+    const from = 180 * 14 ** Math.random()
+    playSound({
+      from,
+      to: from * 0.4,
+      seconds: seconds * (0.3 + Math.random()),
+      wave: "sawtooth",
+      volume,
+    })
+  }
+}
+
 /** Each is a few made-up tones at once: a deep one is felt, a high one is heard. */
 export const SOUNDS = {
   whoosh: () => playSound({ from: 420, to: 160, seconds: 0.07, volume: 0.05 }),
@@ -21,6 +35,7 @@ export const SOUNDS = {
     })
   },
   heavy() {
+    crunch(5, 0.09, 0.05)
     playSound({ from: 170, to: 34, seconds: 0.3, wave: "sine", volume: 0.6 })
     playSound({
       from: 320,
@@ -38,6 +53,7 @@ export const SOUNDS = {
     })
   },
   crash() {
+    crunch(9, 0.22, 0.06)
     playSound({ from: 130, to: 26, seconds: 0.5, wave: "sine", volume: 0.8 })
     playSound({
       from: 420,
@@ -64,6 +80,15 @@ export const SOUNDS = {
     })
     playSound({ from: 1350, to: 1180, seconds: 0.2, volume: 0.12 })
     playSound({ from: 140, to: 70, seconds: 0.09, wave: "sine", volume: 0.35 })
+  },
+  clang() {
+    playSound({ from: 1240, to: 1180, seconds: 0.5, volume: 0.1 })
+    playSound({ from: 1890, to: 1840, seconds: 0.35, volume: 0.07 })
+  },
+  lastBlow() {
+    crunch(14, 0.4, 0.07)
+    playSound({ from: 110, to: 20, seconds: 0.9, wave: "sine", volume: 0.9 })
+    playSound({ from: 60, to: 28, seconds: 1.1, wave: "triangle", volume: 0.5 })
   },
   hurt() {
     playSound({
