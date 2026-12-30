@@ -61,7 +61,11 @@ describe("the three fights", () => {
     expect(outcome(later)).toBe(outcome(last))
   })
 
-  it("begin the same way with the same seed", () => {
+  it("begin the same way with the same seed, and otherwise differently", () => {
     expect(begin(7)).toEqual(begin(7))
+    const places = [1, 2, 3, 4, 5, 6].map((seed) =>
+      Math.abs(begin(seed).enemies[0].x - begin(seed).player.x),
+    )
+    expect(new Set(places).size).toBeGreaterThan(3)
   })
 })
