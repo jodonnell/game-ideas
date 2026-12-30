@@ -14,8 +14,8 @@ const NEXT = ["#ffc452", "#ff9d28", "#ffb03c", "#ff7212"]
 const LATER = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
 /** Shapes fade in here, a little further out than the screen is high. */
 const BEGINS = 480
-/** In the middle there is less room, so that fewer rows are there at once. */
-const BEGINS_WITHIN = 320
+/** Rows from within are seen so many beats before they arrive, as there is less room. */
+const BEATS_WITHIN = 2.4
 const GROWS = 70
 
 type Drawing = Readonly<{
@@ -128,7 +128,8 @@ export const drawShape = (
   const points = pointsAt(shape, drawing.time)
   const { stage, beat } = beatAt(shape.arrives)
   const isWithin = isFromWithin(stage, beat)
-  const begins = isWithin ? BEGINS_WITHIN : BEGINS
+  const { speed, beatSteps } = stageAt(stage)
+  const begins = isWithin ? ORBIT + BEATS_WITHIN * beatSteps * speed : BEGINS
   if (points > begins) return
   const cut = cutAt(stage)
   const far = points - ORBIT
