@@ -23,6 +23,20 @@ export const createFork = (cue: Cue, index: number): Obstacle => {
     .poly([700, -165, 1500, -200, 1500, 80, 700, 35])
     .fill(0x6d6482)
     .stroke({ width: OUTLINE, color: DARK, join: "round" })
+    // What it is made of, and a cuff that has seen better days
+    .poly([960, -150, 1060, -138, 1130, -156, 1064, -124])
+    .poly([900, 6, 1010, -8, 1100, 14, 1006, 6])
+    .poly([1010, -70, 1090, -84, 1190, -64, 1090, -72])
+    .fill(0x4c4560)
+    .poly([
+      800, -196, 838, -186, 872, -204, 892, -190, 888, -60, 896, 44, 868, 68,
+      846, 50, 816, 72, 792, 48, 800, -60,
+    ])
+    .fill(0x8a3d4e)
+    .stroke({ width: OUTLINE, color: DARK, join: "round" })
+    .poly([812, -120, 882, -124, 882, -104, 812, -100])
+    .poly([810, -40, 882, -44, 882, -24, 810, -20])
+    .fill(0xc98a4a)
     // The handle
     .moveTo(250, -52)
     .lineTo(760, -58)
