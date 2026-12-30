@@ -4,6 +4,7 @@ import {
   bandOf,
   begin,
   FARCE,
+  heardAt,
   MOST_LOST,
   outcome,
   step,
@@ -18,6 +19,7 @@ import {
 } from "@/src/games/conspiracy/sim/score"
 import { beatAt, stepAt } from "@/src/games/conspiracy/sim/tempo"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
 
 const PRESSED = { isDown: true, isPressed: true, isReleased: false }
 const INPUTS: Readonly<Record<Action, GameInput>> = {
@@ -297,8 +299,16 @@ describe("the end", () => {
     )
     expect(outcome(listening)).toBeNull()
     const state = playUntil(never, isOver, listening)
-    expect(state.steps - listening.steps).toBeGreaterThan(perfect.steps)
+    expect(heardAt(state)).toBeGreaterThan(perfect.steps)
     expect(outcome(state)).toContain("Grieg")
+  })
+
+  it("lets the music begin again within a second", () => {
+    const again = playUntil(never, (each) => each.replay !== null, perfect)
+    const first = perfect.notes.find(isMelody)!
+    const waits = first.at - heardAt(again)!
+    expect(waits).toBeGreaterThan(0)
+    expect(waits).toBeLessThan(STEPS_PER_SECOND)
   })
 
   it("lets the player skip that, but not by accident", () => {

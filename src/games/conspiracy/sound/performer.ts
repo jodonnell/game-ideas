@@ -1,5 +1,5 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import type { State } from "../sim/rules"
+import { HEARD_FROM, heardAt, type State } from "../sim/rules"
 import { createOrchestra } from "./orchestra"
 
 /**
@@ -57,13 +57,13 @@ export const createPerformer = () => {
         again = {
           // The farce at the end isn't a part of it.
           notes: state.notes
-            .filter(({ at }) => at <= until)
+            .filter(({ at }) => at >= HEARD_FROM && at <= until)
             .toSorted((a, b) => a.at - b.at),
-          from: state.replay,
+          from: state.replay - HEARD_FROM,
         }
       }
       if (state.isOver) return
-      play(again.notes, again.from, state.steps - again.from + AHEAD_STEPS)
+      play(again.notes, again.from, (heardAt(state) ?? 0) + AHEAD_STEPS)
     },
     /** Keeps the two clocks together. */
     onFrame(steps: number) {

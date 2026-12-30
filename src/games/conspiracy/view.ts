@@ -24,7 +24,7 @@ import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
 import { createSparks } from "./draw/sparks"
 import { createTroll } from "./draw/troll"
 import { CUES } from "./sim/course"
-import { bandOf, PAUSE_STEPS, type State } from "./sim/rules"
+import { bandOf, HEARD_FROM, PAUSE_STEPS, type State } from "./sim/rules"
 import { BEATS_PER_BAR } from "./sim/score"
 import { beatAt, stepAt } from "./sim/tempo"
 import { createPerformer } from "./sound/performer"
@@ -335,12 +335,13 @@ export const createView = (field: Container): View<State> => {
         world.visible = false
       }
       if (replay === null) {
-        memory.draw(end.at * (1 - smooth(rewinds)), time, 0, rewinds)
+        const back = mix(end.at, HEARD_FROM, smooth(rewinds))
+        memory.draw(back, time, 0, rewinds)
         return
       }
       if (now.isOver) overAt ??= now.steps
       // The first of its frames is still before its first step.
-      const heard = clamp(time - replay, 0, end.at)
+      const heard = clamp(time - replay + HEARD_FROM, HEARD_FROM, end.at)
       memory.draw(heard, time, overAt === null ? 0 : time - overAt)
     },
   }

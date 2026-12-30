@@ -117,6 +117,8 @@ export const FARCE = {
 /** At first a press may still be meant for the run. */
 const SKIP_AFTER = 45
 const PUSHED = 0.5
+/** What was before the first note of the tune isn't heard again. */
+export const HEARD_FROM = Math.floor(stepAt(CUES[0].at)) - 30
 
 export const begin = (seed: number): State => ({
   steps: 0,
@@ -378,18 +380,22 @@ const run = (state: State, presses: readonly Action[]): State => {
     : met
 }
 
+/** Which step of the run is heard again now, or null before that. */
+export const heardAt = ({ steps, replay }: State): number | null =>
+  replay === null ? null : steps - replay + HEARD_FROM
+
 const listen = (
   state: State,
   { at, isCaught }: { at: number; isCaught: boolean },
   isPressed: boolean,
 ): State => {
   const now = state.steps
-  if (state.replay === null) {
+  const heard = heardAt(state)
+  if (state.replay === null || heard === null) {
     const pause = isCaught ? FARCE.until : PAUSE_STEPS
     return now >= at + pause ? { ...state, replay: now } : state
   }
-  const heard = now - state.replay
-  const isSkipped = isPressed && heard >= SKIP_AFTER
+  const isSkipped = isPressed && now - state.replay >= SKIP_AFTER
   return isSkipped || heard > at + RINGS_STEPS
     ? { ...state, isOver: true }
     : state
