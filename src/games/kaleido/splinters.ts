@@ -56,9 +56,12 @@ export const createSplinters = () => {
       }
       all = all.filter(({ age, life }) => age < life)
     },
-    draw() {
+    /** `alpha` is how far it is from the last step to this one. */
+    draw(alpha: number) {
       element.clear()
-      for (const { x, y, size, turn, age, life, color } of all) {
+      for (const { size, turn, age, life, color, ...each } of all) {
+        const x = each.x - each.vx * (1 - alpha)
+        const y = each.y - each.vy * (1 - alpha)
         const [cos, sin] = [Math.cos(turn) * size, Math.sin(turn) * size]
         element
           .poly([

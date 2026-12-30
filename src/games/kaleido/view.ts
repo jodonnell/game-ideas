@@ -260,7 +260,7 @@ export const createView = (field: Container): View<State> => {
         const isReal = now.hit === null || hasHit
         drawShape(danger, shape, { time: at, isReal, hasHit })
       })
-      splinters.draw()
+      splinters.draw(alpha)
 
       time.element.visible = now.hit === null
       time.show(now.lasted, STEPS_PER_SECOND)

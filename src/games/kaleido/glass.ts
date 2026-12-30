@@ -31,6 +31,8 @@ const TRAILS_RESOLUTION = 0.5
 const GLASS_RESOLUTION = 1
 /** How much nearer to the middle all is drawn in a step. */
 const DRAWN = 0.011
+/** How far a new look spreads in a step. */
+const SPREADS = 20
 /** Out here is where the rings of the beat begin. */
 const RIM = 660
 
@@ -183,7 +185,7 @@ const createGlass = () => {
         inward: flowed.inward + DRAWN * look.flow.inward * pace,
         along: flowed.along + DRAWN * look.flow.along * pace,
       }
-      wave += 20
+      wave += SPREADS
       light += (brightness - light) * 0.1
     },
     draw(renderer: Renderer, alpha: number) {
@@ -196,7 +198,7 @@ const createGlass = () => {
         ],
         4,
       )
-      uniforms.uWave = wave
+      uniforms.uWave = wave - SPREADS * (1 - alpha)
       uniforms.uLight = light
       glassShader.resources.uTrails = trails.source
       renderer.render({ container: glassMesh, target: glass })
