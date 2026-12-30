@@ -1,5 +1,11 @@
 import { SCORE, type Note } from "../sim/rules"
-import { arrange, levelAt, type Instrument, type Sound } from "./arrangement"
+import {
+  arrange,
+  isOwn,
+  levelOf,
+  type Instrument,
+  type Sound,
+} from "./arrangement"
 import * as instruments from "./instruments"
 
 /** Where each sits, from -1 at the left to 1 at the right. */
@@ -56,8 +62,6 @@ const make = (asked: Asked, rate: number): AudioBuffer => {
 
 /** Many play these together, and never quite at the same time. */
 const SECTIONS: ReadonlySet<Instrument> = new Set(["bow", "shiver", "horn"])
-/** What the player does is heard at once, whoever plays it. */
-const OWN: ReadonlySet<Note["voice"]> = new Set(["jump", "slide", "strike"])
 /** By how much a note differs from the same one before: people play it. */
 const APART = { cents: 5, loudness: 0.12, seconds: 0.012 }
 
@@ -127,14 +131,14 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
   const playSound = (sound: Sound, note: Note, from: number) => {
     const { volume, length, fall = 0, late = 0 } = sound
     const { force, voice } = note
-    const isSection = SECTIONS.has(sound.instrument) && !OWN.has(voice)
+    const isSection = SECTIONS.has(sound.instrument) && !isOwn(voice)
     const time = from + late + (isSection ? APART.seconds * Math.random() : 0)
     const source = context.createBufferSource()
     source.buffer = make(sound, rate)
     const loudness = context.createGain()
     loudness.gain.value =
       volume *
-      levelAt(note.at) *
+      levelOf(note) *
       force ** 1.3 *
       (1 + APART.loudness * (Math.random() - 0.5))
     source.detune.value = 2 * APART.cents * (Math.random() - 0.5)

@@ -85,16 +85,40 @@ const LEVELS = [
   { bar: 88, is: 1 },
 ] as const
 
-export const levelAt = (step: number): number => {
-  const bar = barOf(step)
+/**
+ * How much more the player is turned up than all the rest. The tune is theirs, and
+ * the more there are who play along, the more it takes to be heard above them.
+ */
+const LEAD = [
+  { bar: 1, is: 1.05 },
+  { bar: 26, is: 1.15 },
+  { bar: 42, is: 1.35 },
+  { bar: 50, is: 1.8 },
+  { bar: 74, is: 1.6 },
+] as const
+/** And how much the others are held back for it, in the chase */
+const HELD_BACK = 0.86
+
+type Level = Readonly<{ bar: number; is: number }>
+const levelOn = (levels: readonly Level[], bar: number): number => {
   const i = Math.max(
     0,
-    LEVELS.findLastIndex((each) => each.bar <= bar),
+    levels.findLastIndex((each) => each.bar <= bar),
   )
-  const from = LEVELS[i]
-  const to = LEVELS[i + 1] ?? from
+  const from = levels[i]
+  const to = levels[i + 1] ?? from
   if (to === from) return from.is
   return from.is + ((to.is - from.is) * (bar - from.bar)) / (to.bar - from.bar)
+}
+
+/** What the player does is heard at once, whoever plays it. */
+export const isOwn = (voice: Note["voice"]) =>
+  voice === "jump" || voice === "slide" || voice === "strike"
+
+export const levelOf = ({ at, voice }: Note): number => {
+  const bar = barOf(at)
+  const share = isOwn(voice) ? levelOn(LEAD, bar) : bar < 50 ? 1 : HELD_BACK
+  return levelOn(LEVELS, bar) * share
 }
 
 /** From the last return of the tune on, the brass plays it with the player. */
