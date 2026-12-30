@@ -87,6 +87,12 @@ float hash(vec2 p) {
   return fract((p.x + p.y) * p.x * 7.13);
 }
 
+vec2 hashes(vec2 p) {
+  p = fract(p * vec2(0.1031, 0.1130));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p * 7.13);
+}
+
 struct Pane {
   // How far it is to the lead
   float edge;
@@ -119,7 +125,7 @@ Pane shards(vec2 p) {
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
       vec2 cell = vec2(float(x), float(y));
-      vec2 to = cell + 0.15 + 0.7 * vec2(hash(i + cell), hash(i + cell + 57.0)) - f;
+      vec2 to = cell + 0.15 + 0.7 * hashes(i + cell) - f;
       float d = dot(to, to);
       if (d < first) {
         second = first;
@@ -233,7 +239,8 @@ void main() {
 
   // Some panes are open. Through them one looks down a shaft: its walls go by more
   // slowly, and are darker and bluer, the deeper they are.
-  if (wonder == 1 && fract(pane.id * 7.0) < 0.55) {
+  float open = smoothstep(0.05, 0.08, pane.edge) * smoothstep(170.0, 260.0, radius);
+  if (wonder == 1 && open > 0.0 && fract(pane.id * 7.0) < 0.55) {
     vec3 below = vec3(0.0);
     for (int k = 1; k <= 3; k++) {
       float deep = float(k);
@@ -247,7 +254,6 @@ void main() {
     }
     // The rim of the hole throws a shadow on what is below.
     below *= smoothstep(0.06, 0.34, pane.edge);
-    float open = smoothstep(0.05, 0.08, pane.edge) * smoothstep(170.0, 260.0, radius);
     color = mix(color, below, open);
   }
 
