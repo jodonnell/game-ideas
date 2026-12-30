@@ -213,10 +213,8 @@ export const createReactions = (
         effects.sparks(x, y, 1, 9, color)
         effects.sparks(x, y, -1, 9, color)
       }
-      const slime = now.enemies.find(
-        ({ kind, health }) => kind === "slime" && health > 0,
-      )
-      if (slime && isBouncing(now.decided)) {
+      const slime = now.enemies.find(({ kind }) => kind === "slime")
+      if (slime && isBouncing(slime, now.decided)) {
         effects.dust(now.player.x, 4)
         if (now.decided < QUIET) SOUNDS.jump()
       }

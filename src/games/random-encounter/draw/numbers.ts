@@ -53,18 +53,18 @@ export const createNumbers = (parent: Container) => {
     lost(who: number, amount: number, x: number, y: number, color: string) {
       const known = notes.find((each) => each.who === who && each.age < ROW)
       const sum = (known?.sum ?? 0) + amount
-      const size = Math.min(1.5, 0.6 + sum / 40)
+      const size = Math.min(1.15, 0.65 + sum / 60)
       const place = { who, sum, x: inPicture(x, 210 + size * 48), y, size }
       show(known ?? newest(), String(sum), color, place)
     },
-    /** What is said already isn't said twice, but goes on there. */
-    say(words: string, x: number, y: number, color: string, size = 0.8) {
-      const known = notes.find(
-        ({ text, age }) => text.text === words && age < LIFE,
-      )
-      const inside = inPicture(x)
-      const place = { who: -1, sum: 0, x: inside, y, size }
-      show(known ?? newest(), words, color, place)
+    say(words: string, x: number, y: number, color: string, size: number) {
+      show(newest(), words, color, {
+        who: -1,
+        sum: 0,
+        x: inPicture(x),
+        y,
+        size,
+      })
     },
     clear() {
       for (const note of notes) note.age = LIFE

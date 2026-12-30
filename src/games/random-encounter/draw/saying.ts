@@ -33,8 +33,11 @@ export const createSaying = () => {
     const advice = adviceFor(state)
     if (decided === 0) return advice ?? (since < READ ? APPEARS[fight] : null)
     if (decided === 1) {
-      const by = enemies.find(({ id }) => landed.some((blow) => blow.by === id))
-      beatenBy = by?.kind ?? beatenBy
+      const last = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)
+      const standing = enemies.filter(({ health }) => health > 0)
+      // Whoever shot may be beaten before the shot gets there.
+      const by = standing.find(({ id }) => id === last?.by) ?? standing[0]
+      beatenBy = by?.kind ?? "dungeon"
     }
     if (player.health === 0) {
       return decided > LATER
@@ -42,7 +45,8 @@ export const createSaying = () => {
         : null
     }
     const isLast = fight === LAST_FIGHT
-    if (isLast && decided > LATER * 2) return "Victory!\nAgain? Press R"
+    if (isLast && decided > LATER * 2)
+      return "You found 3 gold.\nAgain? Press R"
     const isOver = decided >= STARTLED && !isLast
     return decided < WAIT || isOver ? null : `Victory!\n${SPOILS[fight]}`
   }
