@@ -22,12 +22,14 @@ import {
   hasEntered,
   hasSlammed,
   isAngry,
+  isBounding,
   hitsEye,
   LANDED_STEPS,
 } from "./sim/boss"
 import { FIRE_STEPS, hasJumped, hasLanded } from "./sim/player"
 import { hitsOn, type State } from "./sim/rules"
 import { STONE } from "./sim/stones"
+import { WAVE_SPEED } from "./sim/waves"
 
 /** A bit of the boss breaks off each time it lost this much, or a large one. */
 const CHIP_HEALTH = BOSS.health / 12
@@ -35,6 +37,8 @@ const SLAB_HEALTH = BOSS.health / 4
 
 const UP = -Math.PI / 2
 const PLAYER_MIDDLE = 36
+/** Higher up than this, jumping over a shockwave is nothing special. */
+const NEAR_WAVE = 160
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -207,6 +211,45 @@ export const createView = (field: Container): View<State> => {
       dust(x - 8, y, 4, Math.PI, 3)
       dust(x + 8, y, 4, 0, 3)
     }
+  }
+
+  /** Something dangerous has just gone past the player, close by. */
+  const showDodge = (before: State, now: State) => {
+    const { x, y, safe, health, isStanding } = now.player
+    if (safe > 0 || health === 0 || now.boss.health === 0) return
+    // To stand on a platform is safe, but nothing special.
+    if (isStanding && !isBounding(now.boss)) return
+    const hasPassed = (from: number, to: number) =>
+      from !== to && before.player.x < from !== x < to
+    const { boss } = now
+    const isRolling = boss.act === "attack" && boss.attack === "roll"
+    const isWaveNear = y > FLOOR - NEAR_WAVE
+    const isDodged =
+      (isRolling && hasPassed(before.boss.x, boss.x)) ||
+      (isWaveNear &&
+        now.waves.some((wave) =>
+          hasPassed(wave.x - wave.direction * WAVE_SPEED, wave.x),
+        ))
+    if (!isDodged) return
+    sounds.play("dodge")
+    sparks.ring({
+      x,
+      y: y - PLAYER_MIDDLE,
+      life: 16,
+      size: 74,
+      color: COLORS.player,
+      width: 9,
+    })
+    sparks.burst({
+      x,
+      y: y - PLAYER_MIDDLE,
+      count: 9,
+      speed: 8,
+      size: 9,
+      life: 26,
+      gravity: 0,
+      color: COLORS.playerLight,
+    })
   }
 
   const slam = (x: number, amount: number) => {
@@ -413,6 +456,7 @@ export const createView = (field: Container): View<State> => {
       music.step(now)
       showShots(before, now)
       showPlayer(before, now)
+      if (!isStill) showDodge(before, now)
       showBoss(before, now)
       showStones(before, now)
       hud.onStep(now)
@@ -428,7 +472,7 @@ export const createView = (field: Container): View<State> => {
         time,
       )
       arena.onStep(isAngry(now.boss), now.boss.health === 0, hasBroken)
-      pieces.step()
+      pieces.step(now.player)
       sparks.step()
     },
     draw(before, now, alpha) {

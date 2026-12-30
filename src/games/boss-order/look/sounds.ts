@@ -14,6 +14,10 @@ const SOUNDS = {
     { from: 200, to: 60, seconds: 0.16, wave: "square", volume: 0.12 },
   ],
   jump: [{ from: 240, to: 560, seconds: 0.11, wave: "sine", volume: 0.12 }],
+  dodge: [
+    { from: 520, to: 1500, seconds: 0.13, wave: "sine", volume: 0.13 },
+    { from: 780, to: 2200, seconds: 0.1, wave: "sine", volume: 0.07, after: 4 },
+  ],
   land: [{ from: 130, to: 60, seconds: 0.07, volume: 0.14 }],
   hurt: [
     { from: 420, to: 60, seconds: 0.4, wave: "sawtooth", volume: 0.2 },

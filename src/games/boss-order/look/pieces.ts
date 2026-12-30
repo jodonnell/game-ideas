@@ -131,7 +131,8 @@ export const createPieces = () => {
       add(eye, EYE.reach, { x, y: y - 45 }, { speedX, speedY: -17, spin })
       view.addChild(pupil)
     },
-    step() {
+    /** Nothing comes to lie on the player. */
+    step(player: Vector) {
       if (age !== null) age += 1
       for (const piece of pieces) {
         if (piece.left === null) continue
@@ -154,6 +155,10 @@ export const createPieces = () => {
         if (piece.y > FLOOR - reach) {
           piece.y = FLOOR - reach
           const isBall = piece.shape === eye
+          const away = piece.x - player.x
+          if (!isBall && Math.abs(away) < 46 && player.y === FLOOR) {
+            piece.x += away < 0 ? -3 : 3
+          }
           piece.speedY *= Math.abs(piece.speedY) < 2 ? 0 : -0.45
           piece.speedX *= isBall ? 0.985 : 0.75
           // What only lies there is dim: nothing on the floor is a danger.
