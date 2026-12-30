@@ -8,7 +8,7 @@ import {
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { playWell } from "./bot"
-import { after } from "./hands"
+import { after, until } from "./hands"
 
 const LONG = 180 * STEPS_PER_SECOND
 
@@ -55,6 +55,30 @@ describe("the three fights", () => {
     const ready = { ...begin(1), enemies: attacksAtOnce(begin(1)) }
     expect(after(ready, NO_INPUT, calm).enemies[0].act).toBe("free")
     expect(after(ready, NO_INPUT, calm + 1).enemies[0].act).toBe("lunge")
+  })
+
+  it("give no more health back than there was", () => {
+    const start = begin(1)
+    const won = { ...start, enemies: [{ ...start.enemies[0], health: 0 }] }
+    const next = until(won, ({ fight }) => fight === 1)
+    expect(next.player.health).toBe(start.player.health)
+  })
+
+  it("count the time only until they are decided", () => {
+    const seen = play(1, () => NO_INPUT)
+    const decided = seen.find(({ player }) => player.health === 0) ?? seen[0]
+    expect(seen[seen.length - 1].time).toBe(decided.time)
+  })
+
+  it("are lost if both sides fall at once", () => {
+    const start = begin(1)
+    const none = {
+      ...start,
+      player: { ...start.player, health: 0 },
+      enemies: [{ ...start.enemies[0], health: 0 }],
+    }
+    const last = until(none, (now) => outcome(now) !== null)
+    expect(outcome(last)).toMatch(/beaten/i)
   })
 
   it("come from both sides once there are several", () => {

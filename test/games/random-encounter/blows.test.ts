@@ -170,6 +170,16 @@ describe("standing in the way", () => {
     expect(now.enemies[0].x).toBeGreaterThan(now.player.x)
   })
 
+  it("but over those who lie there", () => {
+    const flung = until(step(facing(CLOSE), HEAVY), isHurt)
+    const beaten = {
+      ...flung,
+      enemies: [{ ...flung.enemies[0], health: 0 }],
+    }
+    const now = after({ ...beaten, fight: 2 }, push(1), 100)
+    expect(now.player.x).toBeGreaterThan(now.enemies[0].x)
+  })
+
   it("the player can jump over them", () => {
     const start = facing(CLOSE)
     const over = until(

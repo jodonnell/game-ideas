@@ -21,7 +21,7 @@ const FIGHTS: readonly (readonly Place[])[] = [
   [
     { kind: "slime", at: -280, rest: 60 },
     { kind: "knight", at: 230, rest: 100 },
-    { kind: "mage", at: 370, rest: 10 },
+    { kind: "mage", at: 360, rest: 10 },
   ],
 ]
 export const LAST_FIGHT = FIGHTS.length - 1

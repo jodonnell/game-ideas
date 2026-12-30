@@ -66,7 +66,6 @@ const nextFight = (state: State): State => {
       ...newFighter("player", 0, FIELD.width / 2, 1),
       health: Math.min(BODIES.player.health, health),
     },
-    shots: [],
     fight,
     decided: 0,
     calm: CALM,

@@ -46,7 +46,6 @@ export const isTheirTurn = (
 ): boolean => {
   const own = dangerOf(name, 0, from, player)
   return dangers(enemies, shots, player).every(
-    ({ first, last }) =>
-      last < 0 || own.first - last > GAP || first - own.last > GAP,
+    ({ first, last }) => own.first - last > GAP || first - own.last > GAP,
   )
 }
