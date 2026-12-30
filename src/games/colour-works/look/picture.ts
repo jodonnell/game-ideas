@@ -6,8 +6,11 @@ import {
   createApples,
   createBirds,
   createCloud,
+  createLights,
+  createOwl,
   createPlate,
   createRainbow,
+  createSheep,
   createSmoke,
   createSun,
 } from "./life"
@@ -147,6 +150,9 @@ export const createPicture = () => {
   const sun = createSun()
   const birds = createBirds()
   const apples = createApples()
+  const sheep = createSheep()
+  const owl = createOwl()
+  const lights = createLights()
   leaves.part.addChild(...apples.map(({ apple }) => apple))
   canvas.addChild(
     sky.part,
@@ -158,6 +164,9 @@ export const createPicture = () => {
     drawStrokes(WIDTH, HEIGHT, 190),
     smoke.smoke,
     ...rest.map(({ part }) => part),
+    owl.owl,
+    ...lights.lights,
+    sheep.sheep,
   )
   const plate = createPlate()
   picture.addChild(frame, clip, canvas, plate.plate)
@@ -172,6 +181,9 @@ export const createPicture = () => {
       for (const { draw } of clouds) draw((ageOf("sky", ages) ?? 0) / 60)
       smoke.draw(ageOf("roof", ages) !== null, seconds)
       birds.draw(ageOf("sky", ages))
+      sheep.draw(ageOf("hill", ages))
+      owl.draw(ageOf("trunk", ages))
+      lights.draw(ageOf("walls", ages))
       sun.draw(sinceEnd, seconds)
       for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)

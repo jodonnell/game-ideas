@@ -116,6 +116,108 @@ export const createBirds = () => {
   }
 }
 
+/** One that grazes on the hill, once that is green. */
+export const createSheep = () => {
+  const sheep = new Container()
+  const legs = new Graphics()
+  for (const x of [-8, -4, 5, 9]) legs.rect(x, 4, 2.6, 9)
+  legs.fill(0x3a3338)
+  const wool = new Graphics()
+    .ellipse(0, 14, 17, 3)
+    .fill({ color: 0x000000, alpha: 0.15 })
+  const curls = [
+    [-9, 1, 6.5],
+    [-4, -5, 7],
+    [4, -5, 7],
+    [10, 1, 6],
+    [0, 2, 9],
+  ]
+  for (const [x, y, size] of curls) wool.circle(x, y, size + 1.2)
+  wool.fill(0xb9b4bd)
+  for (const [x, y, size] of curls) wool.circle(x, y, size)
+  wool.fill(0xffffff)
+  const head = new Graphics()
+    .ellipse(-6, -5, 4, 2)
+    .ellipse(0, 0, 4.5, 6)
+    .fill(0x3a3338)
+    .circle(1, -2, 1.1)
+    .fill(0xffffff)
+  sheep.addChild(legs, wool, head)
+  return {
+    sheep,
+    draw(age: number | null) {
+      sheep.visible = age !== null
+      if (age === null) return
+      // It hops in from the left, and then goes from tuft to tuft.
+      const seconds = age / 60
+      const walk = Math.max(0, seconds - 1.6) * 0.16
+      const hop = seconds < 1.6 ? Math.abs(Math.sin(seconds * 5.9)) * 16 : 0
+      const x =
+        seconds < 1.6
+          ? -30 + (seconds / 1.6) * 240
+          : 210 - Math.sin(walk * Math.PI) * 28
+      const isLeft = seconds > 1.6 && Math.cos(walk * Math.PI) > 0
+      sheep.position.set(x, 596 - hop)
+      sheep.scale.x = isLeft ? -1 : 1
+      const graze = Math.max(0, Math.sin(seconds * 0.9)) * (hop > 0 ? 0 : 1)
+      head.position.set(15, -3 + graze * 11)
+      head.rotation = graze * 0.5
+    },
+  }
+}
+
+/** One that looks out of the hole in the trunk. */
+export const createOwl = () => {
+  const owl = new Container()
+  const eyes = [-3.4, 3.4].map((x) => {
+    const eye = new Graphics()
+      .circle(0, 0, 3.3)
+      .fill(0xffe066)
+      .circle(0, 0, 1.6)
+      .fill(0x1d1512)
+    eye.x = x
+    return eye
+  })
+  const beak = new Graphics().poly([-1.5, 2.5, 1.5, 2.5, 0, 6]).fill(0xe08a2c)
+  owl.addChild(...eyes, beak)
+  return {
+    owl,
+    draw(age: number | null) {
+      const seconds = (age ?? 0) / 60
+      owl.visible = seconds > 0.8
+      const out = Math.min(1, Math.max(0, (seconds - 0.8) * 3))
+      owl.position.set(121 + Math.sin(seconds * 0.8) * 1.2, 490 - out * 5)
+      const isBlinking = seconds % 3.7 < 0.13 || seconds % 5.3 < 0.13
+      for (const eye of eyes) eye.scale.y = isBlinking ? 0.12 : 1
+    },
+  }
+}
+
+/** Someone is at home once the walls are painted. */
+export const createLights = () => {
+  const lights = [228, 298].map((x) =>
+    new Graphics()
+      .roundRect(x - 5, 431, 36, 38, 7)
+      .fill({ color: 0xffe27a, alpha: 0.35 })
+      .rect(x, 436, 12, 12.5)
+      .rect(x + 14.5, 436, 11.5, 12.5)
+      .rect(x, 451.5, 12, 12.5)
+      .rect(x + 14.5, 451.5, 11.5, 12.5)
+      .fill(0xffdf6b),
+  )
+  return {
+    lights,
+    draw(age: number | null) {
+      lights.forEach((light, i) => {
+        const on = (age ?? 0) - 50 - i * 25
+        light.visible = on > 0
+        // It flickers as it comes on.
+        light.alpha = on > 14 || on % 6 < 3 ? 1 : 0.3
+      })
+    },
+  }
+}
+
 /** It comes up behind everything when all is painted. */
 export const createSun = () => {
   const sun = new Container()

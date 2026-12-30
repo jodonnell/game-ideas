@@ -159,8 +159,8 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
         .moveTo(117, 420)
         .lineTo(116, 470)
         .stroke({ width: 2, ...shade(0.22), cap: "round" })
-        .ellipse(121, 488, 5, 8)
-        .fill(shade(0.4)),
+        .ellipse(121, 486, 8.5, 10.5)
+        .fill(shade(0.55)),
   },
   leaves: {
     top: 152,
