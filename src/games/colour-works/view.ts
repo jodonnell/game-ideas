@@ -7,7 +7,6 @@ import { createGround } from "./look/ground"
 import { createHints } from "./look/hints"
 import { createInlets } from "./look/inlets"
 import { createMachines } from "./look/machines"
-import { createButterflies } from "./look/butterflies"
 import type { Moment } from "./look/moment"
 import { paintOf } from "./look/paint"
 import { createPanorama, frameLeft } from "./look/panorama"
@@ -15,7 +14,7 @@ import { createPicture, middleOf } from "./look/picture"
 import { createSparks } from "./look/sparks"
 import { createSounds } from "./look/sounds"
 import { BLUE, RED, YELLOW } from "./sim/colour"
-import { cellAt, centreOf, inletOf } from "./sim/ground"
+import { cellAt, centreOf } from "./sim/ground"
 import { isPainted, reached } from "./sim/factory"
 import { PARTS } from "./sim/picture"
 import type { State } from "./sim/rules"
@@ -24,7 +23,6 @@ export const createView = (field: Container): View<State> => {
   const ground = createGround([BLUE, YELLOW, RED])
   const belts = createBelts()
   const machines = createMachines()
-  const butterflies = createButterflies()
   const panorama = createPanorama()
   const picture = createPicture()
   const inlets = createInlets()
@@ -37,7 +35,6 @@ export const createView = (field: Container): View<State> => {
     belts.belts,
     machines.machines,
     panorama.panorama,
-    butterflies.butterflies,
     picture.picture,
     inlets.inlets,
     hints.hints,
@@ -80,7 +77,6 @@ export const createView = (field: Container): View<State> => {
         (cell) => now.drag !== null || cell === pointed,
       )
       panorama.draw(moment)
-      butterflies.draw(moment)
       picture.draw(now, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
@@ -101,8 +97,7 @@ export const createView = (field: Container): View<State> => {
       PARTS.forEach((_, part) => {
         if (finished[part] || !isPainted(now.factory, part)) return
         finished[part] = steps
-        splash(part, 90)
-        sparks.splash(centreOf(inletOf(part)), colourOf(part), 30, steps)
+        splash(part, 45)
       })
       // When all is painted, each part splashes once more, one after another.
       const last = Math.max(...finished.map((step) => step ?? Infinity))

@@ -99,9 +99,9 @@ export const createMeadow = () => {
     return drawn.value
   }
   const plants = Array.from({ length: CELLS }, (_, cell) => cell)
-    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(10) < 3)
-    .map((cell) => {
-      const part = draw(PARTS.length)
+    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(10) < 2)
+    .map((cell, i) => {
+      const part = i % PARTS.length
       const { id } = PARTS[part]
       const plant = new Graphics(PLANTS[id])
       const { x, y } = centreOf(cell)
