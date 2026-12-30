@@ -10,7 +10,10 @@ type Bit = {
   color: string
   age: number
   life: number
-  /** For a swoosh, from where to where it turns. */
+  /**
+   * A swoosh turns from here to there. A star and a shield are turned by `from`,
+   * and a streak reaches back by `from` and `to`.
+   */
   from: number
   to: number
 }

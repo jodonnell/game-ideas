@@ -36,7 +36,7 @@ export type Fighter = Readonly<{
   rise: number
   facing: Side
   act: Act
-  /** For how many steps they have been in the middle of it. */
+  /** For how many steps they have been in the middle of it. Less than 0 while `slow`. */
   since: number
   /** For how long they are stunned. */
   stun: number

@@ -123,6 +123,8 @@ export const createView = (field: Container): View<State> => {
       // In a new fight, nobody comes from where they were in the last one.
       const from = all(before.fight === now.fight ? before : now)
       const isLost = now.player.health === 0
+      // Effects are ahead of their last step, and hold still as soon as all stops.
+      // Shots are behind it, and do so a step later.
       const still = now.stop > 0 ? 0 : alpha
       const decided = now.decided + (now.decided > 0 ? still : 0)
       const fighters = all(now).map((each, i) => {
