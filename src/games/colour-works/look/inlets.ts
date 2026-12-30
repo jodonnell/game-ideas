@@ -12,6 +12,8 @@ import { isComing } from "./splats"
 import { createWords } from "./words"
 
 const DARK = 0x33343a
+/** Where what is in a bubble begins. */
+const LEFT = -14
 /** Between two things in a bubble. */
 const SPACE = 7
 
@@ -78,10 +80,11 @@ const createAdvice = (wants: Colour) => {
       item.x = width + SPACE + item.width / 2
       width += SPACE + item.width
     }
-    row.x = -width / 2
+    // Out over the picture: to the left are the belts that are to be mended.
+    row.x = LEFT
     back
       .clear()
-      .roundRect(-width / 2 - 10, -16, width + 20, 32, 16)
+      .roundRect(LEFT - 10, -16, width + 20, 32, 16)
       .poly([-6, 15, 6, 15, 0, 23])
       .fill(DARK)
   }
