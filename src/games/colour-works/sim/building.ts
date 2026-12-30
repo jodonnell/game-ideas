@@ -227,6 +227,13 @@ const isOldLine = ({ things, drag: { path } }: Laid): boolean =>
   (path[1]?.wasLeft ?? things[path[0].cell]) !== null &&
   path.slice(1).every(({ was }) => was !== null)
 
+/** The way a line first came into a cell, if it is only going back over itself. */
+const cameInBy = ({ path }: Drag, cell: number, last: Side): Side | null => {
+  const i = path.findIndex((visit) => visit.cell === cell)
+  const isBack = i >= 0 && path[i + 1]?.cell === neighbour(cell, opposite(last))
+  return isBack ? wayOf({ path: path.slice(0, i + 1), hasMoved: true }) : last
+}
+
 /**
  * Whether a line that came into a cell can leave it by a side. If a belt of
  * another line stands there, it goes along with that or straight over it.
@@ -234,10 +241,11 @@ const isOldLine = ({ things, drag: { path } }: Laid): boolean =>
 const canLeave = (
   laid: Laid,
   cell: number,
-  cameBy: Side | null,
+  lastWay: Side | null,
   side: Side,
 ): boolean => {
   const { things, drag } = laid
+  const cameBy = lastWay && cameInBy(drag, cell, lastWay)
   if (!cameBy || side === opposite(cameBy) || isOldLine(laid)) return true
   const i = drag.path.findIndex((visit) => visit.cell === cell)
   const thing = i < 0 ? things[cell] : drag.path[i].was

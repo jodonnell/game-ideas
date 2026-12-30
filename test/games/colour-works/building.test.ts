@@ -444,6 +444,26 @@ describe("a drag over other belts", () => {
     expect(follow(state, at(9, y))).toBe(follow(line, at(9, y)))
   })
 
+  it("crosses a line whose corner it can't leave, instead of splitting it", () => {
+    const corner = at(12, 7)
+    const leaves = inletOf(1)
+    const up = at(12, rowOf(leaves))
+    const other = drag(START, at(8, 7), corner, up, leaves)
+    // It goes along to the corner, and is then pulled away from that line.
+    const state = drag(other, at(9, 12), at(10, 9), corner, at(15, 5))
+    expect(cells.filter((cell) => read(state, cell)?.includes("/"))).toEqual([])
+    // All of the other line leads where it did, if maybe under a bridge.
+    const waysOf = ({ factory }: State, cell: number) => {
+      const thing = factory.things[cell]
+      return thing?.kind === "belt" ? thing.lanes.map(({ to }) => to) : []
+    }
+    const old = cells.filter((cell) => waysOf(other, cell).length > 0)
+    for (const cell of old) {
+      expect(waysOf(state, cell)).toContain(waysOf(other, cell)[0])
+    }
+    expect(count(state)).toBeGreaterThan(count(other))
+  })
+
   it("goes around a mixer that leads on, and into one that it ends at", () => {
     const mixing = drag(click(START, A), A, RIGHT)
     const past = drag(mixing, at(10, 2), at(10, 8))
