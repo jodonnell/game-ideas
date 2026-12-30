@@ -11,6 +11,7 @@ import type { Moment } from "./look/moment"
 import { paintOf } from "./look/paint"
 import { createPanorama, frameLeft } from "./look/panorama"
 import { createPicture, middleOf } from "./look/picture"
+import { createSign } from "./look/sign"
 import { createSparks } from "./look/sparks"
 import { createSounds } from "./look/sounds"
 import { BLUE, RED, YELLOW } from "./sim/colour"
@@ -29,6 +30,7 @@ export const createView = (field: Container): View<State> => {
   const hints = createHints()
   const cursor = createCursor()
   const sparks = createSparks()
+  const sign = createSign()
   const playSounds = createSounds()
   field.addChild(
     ground.ground,
@@ -39,6 +41,7 @@ export const createView = (field: Container): View<State> => {
     inlets.inlets,
     hints.hints,
     sparks.sparks,
+    sign.sign,
     cursor.cursor,
   )
   /** When each part was finished, in steps, or null. */
@@ -79,6 +82,7 @@ export const createView = (field: Container): View<State> => {
       panorama.draw(moment)
       picture.draw(now, moment)
       sparks.draw(time)
+      sign.draw(now.mixers, moment)
       inlets.draw(now.factory, moment)
       inlets.inlets.alpha = frameLeft(moment)
       hints.draw(now, moment)

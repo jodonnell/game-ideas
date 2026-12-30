@@ -9,7 +9,6 @@ import {
   createCloud,
   createLights,
   createOwl,
-  createPlate,
   createRainbow,
   createSheep,
   createSmoke,
@@ -175,15 +174,14 @@ export const createPicture = () => {
     ...lights.lights,
     sheep.sheep,
   )
-  const plate = createPlate()
   const vines = createVines()
-  picture.addChild(frame, clip, canvas, vines.vines, plate.plate)
+  picture.addChild(frame, clip, canvas, vines.vines)
 
   const ageOf = (id: PartId, ages: readonly (number | null)[]) =>
     ages[PARTS.findIndex((part) => part.id === id)]
   return {
     picture,
-    draw({ factory, mixers }: State, moment: Moment) {
+    draw({ factory }: State, moment: Moment) {
       const { ages, seconds, sinceEnd } = moment
       for (const part of parts) part.draw(factory, moment)
       const left = frameLeft(moment)
@@ -206,7 +204,6 @@ export const createPicture = () => {
       sun.draw(sinceEnd, seconds)
       for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)
-      plate.draw(mixers, sinceEnd)
     },
   }
 }

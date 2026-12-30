@@ -62,7 +62,7 @@ const hose = new GraphicsContext()
   .lineTo(38, 0)
   .stroke({ width: 7, color: SHADE, cap: "round" })
 
-const mixerBody = new GraphicsContext()
+export const mixerBody = new GraphicsContext()
   .circle(0, 4, 25)
   .fill({ color: 0x000000, alpha: 0.22 })
   .circle(0, 0, 24)
@@ -72,7 +72,7 @@ const mixerBody = new GraphicsContext()
   .circle(0, 0, 14.5)
   .fill(DARK)
 
-const pool = new GraphicsContext().circle(0, 0, 13).fill(0xffffff)
+export const pool = new GraphicsContext().circle(0, 0, 13).fill(0xffffff)
 /** What a mix looks like while it is turned: light and shade in a whirl. */
 const whirl = new GraphicsContext()
   .moveTo(-10, 0)

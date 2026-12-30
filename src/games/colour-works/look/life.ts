@@ -2,8 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import { BLUE, blend, RED, YELLOW } from "../sim/colour"
 import type { Moment } from "./moment"
 import { fade, paintOf } from "./paint"
-import { HEIGHT, PLACE, WIDTH } from "./shapes"
-import { createWords } from "./words"
+import { PLACE, WIDTH } from "./shapes"
 
 /*
  * What comes alive in the picture once parts of it are painted. An age is how many
@@ -284,35 +283,3 @@ export const createApples = () =>
       },
     }
   })
-
-/** It can be done with no more mixers than that at once: a belt can store paint. */
-const FEWEST = 1
-
-/** A brass plate on the frame, for who painted it, and how cleverly. */
-export const createPlate = () => {
-  const plate = new Container()
-  const back = new Graphics()
-    .roundRect(-146, -13, 292, 28, 6)
-    .fill({ color: 0x000000, alpha: 0.3 })
-    .roundRect(-146, -15, 292, 28, 6)
-    .fill(0x8a6a2c)
-    .roundRect(-144, -13, 288, 24, 5)
-    .fill(0xe2bd63)
-  const text = createWords("", 15)
-  text.tint = 0x4a3510
-  text.y = -1
-  plate.addChild(back, text)
-  plate.position.set(WIDTH / 2, HEIGHT + 3)
-  return {
-    plate,
-    draw(mixers: number, sinceEnd: number | null) {
-      plate.visible = sinceEnd !== null
-      if (sinceEnd === null) return
-      const used = mixers === 1 ? "1 mixer" : `${mixers} mixers at once`
-      text.text = `Mixed by you, ${used}${mixers > FEWEST ? ". Fewer?" : ""}`
-      const share = Math.min(1, sinceEnd / 20)
-      plate.scale.set(1 + (1 - share) ** 2 * 1.5)
-      plate.alpha = share
-    },
-  }
-}
