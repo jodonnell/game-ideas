@@ -74,6 +74,8 @@ export const createBand = () => {
       runner: Vector,
       time: number,
       beat: number,
+      /** Whoever isn't in it was knocked out, and didn't just go. */
+      isKnocked = true,
     ) {
       const passed = Math.min(6, Math.max(0, time - lastTime))
       lastTime = time
@@ -104,6 +106,9 @@ export const createBand = () => {
           }
           each.light.alpha = 1
           each.light.rotation = 0.2 * Math.sin(beat * Math.PI + i)
+        } else if (!isKnocked) {
+          each.light.alpha *= 0.8 ** passed
+          if (each.light.alpha < 0.02) each.light.visible = false
         } else if (each.light.visible) {
           if (each.lostAt === null) {
             each.lostAt = time

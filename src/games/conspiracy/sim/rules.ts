@@ -94,7 +94,7 @@ const IDLE_STEPS = { jump: 22, slide: 20, strike: 14 } as const
 /** For how long the feet stop after a hit. */
 const STUMBLE_STEPS = 18
 /** From getting out until it is heard again. */
-const PAUSE_STEPS = 270
+export const PAUSE_STEPS = 270
 /** How long the last of it may ring, when it was heard again. */
 const RINGS_STEPS = 100
 /**

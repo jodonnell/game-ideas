@@ -531,9 +531,16 @@ export const createMemory = (
   let isSettled = false
   return {
     container,
-    /** `now` is how many steps of the run have been heard again. */
-    draw(now: number, time: number, sinceOver: number) {
-      const out = smooth(ramp(sinceOver, 0, 150))
+    /**
+     * `now` is how many steps of the run have been heard again. Before that, all of
+     * it goes back down to where it began, and `rewinds` from 0 to 1.
+     */
+    draw(now: number, time: number, sinceOver: number, rewinds = 1) {
+      const isBack = rewinds === 1
+      const out = isBack
+        ? smooth(ramp(sinceOver, 0, 150))
+        : // From further away, so that it can be seen which way it goes
+          0.52 * Math.sin(Math.PI * rewinds) ** 0.7
       const index = STAIRS.findLastIndex(({ at }) => at <= now)
       const from = STAIRS[index]?.high ?? 0
       const next = STAIRS[index + 1]
@@ -575,7 +582,7 @@ export const createMemory = (
       figure.scale.set(size)
       figure.position.set(place.x, yAt(high))
 
-      for (; sounded < written.length; sounded += 1) {
+      for (; isBack && sounded < written.length; sounded += 1) {
         if (written[sounded].at > now) break
         band.sound(written[sounded].voice, written[sounded].force)
         orchestra.sound(written[sounded].voice, written[sounded].force)
@@ -599,6 +606,7 @@ export const createMemory = (
         { x: place.x, y: figure.y - height * size },
         time,
         time / 40,
+        isBack,
       )
     },
   }

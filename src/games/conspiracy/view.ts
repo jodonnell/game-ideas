@@ -24,7 +24,7 @@ import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
 import { createSparks } from "./draw/sparks"
 import { createTroll } from "./draw/troll"
 import { CUES } from "./sim/course"
-import { bandOf, type State } from "./sim/rules"
+import { bandOf, PAUSE_STEPS, type State } from "./sim/rules"
 import { BEATS_PER_BAR } from "./sim/score"
 import { beatAt, stepAt } from "./sim/tempo"
 import { createPerformer } from "./sound/performer"
@@ -52,6 +52,9 @@ const runsOut = ({ end, dodges }: State, caughtFor: number) => {
   const rest = Math.max(20, stepAt(CUES[last.cue].until) + 24 - end.at)
   return end.at + rest * clamp(caughtFor / RUNS_OUT)
 }
+
+/** How long it takes to go back to the beginning, before it is heard again. */
+const REWIND = 96
 
 const CROWD = 7
 const CROWD_PARALLAX = 0.5
@@ -316,7 +319,13 @@ export const createView = (field: Container): View<State> => {
     },
     draw(before, now, alpha) {
       performer.onFrame(now.steps + alpha)
-      if (now.replay === null || !now.end) {
+      const { end, replay } = now
+      const time = now.steps - 1 + alpha
+      const rewinds =
+        end && !end.isCaught
+          ? ramp(time - end.at, PAUSE_STEPS - REWIND, PAUSE_STEPS)
+          : 0
+      if (!end || (replay === null && rewinds === 0)) {
         drawRun(before, now, alpha)
         return
       }
@@ -325,10 +334,13 @@ export const createView = (field: Container): View<State> => {
         field.addChild(memory.container)
         world.visible = false
       }
+      if (replay === null) {
+        memory.draw(end.at * (1 - smooth(rewinds)), time, 0, rewinds)
+        return
+      }
       if (now.isOver) overAt ??= now.steps
       // The first of its frames is still before its first step.
-      const heard = clamp(now.steps - 1 + alpha - now.replay, 0, now.end.at)
-      const time = now.steps + alpha
+      const heard = clamp(time - replay, 0, end.at)
       memory.draw(heard, time, overAt === null ? 0 : time - overAt)
     },
   }
