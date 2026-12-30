@@ -57,7 +57,7 @@ void main() {
   vec3 old = texture(uTrails, uvAt(angle + uSwirl, radius * uZoom)).rgb;
   vec4 fresh = texture(uFresh, uvAt(angle, radius));
   vec3 color = max(old * uKeep - 0.0015, 0.0);
-  // Fresh paint covers the old. Mixed, the two colours of a look would be grey.
+  // Fresh paint covers the old.
   finalColor = vec4(color * (1.0 - fresh.a) + fresh.rgb, 1.0);
 }
 `
@@ -66,6 +66,7 @@ void main() {
 export const GLASS_FRAGMENT = /* glsl */ `${COMMON}
 uniform sampler2D uTrails;
 uniform vec4 uPanes[8];
+uniform vec4 uPaints[4];
 uniform vec4 uCut[2];
 uniform vec4 uFlow[2];
 // For the old look and the new: how far it bends, how often, and its ripples
@@ -192,8 +193,10 @@ void main() {
   // white, which only selves are.
   vec2 heart = (pane.heart - shift) / scale;
   heart.x -= life.x * sin(heart.y * life.y + flowed.x * 3.0);
-  vec3 light = texture(uTrails, uvAt(heart.x + cut.y, 60.0 * exp(heart.y))).rgb;
-  float lit = min(max(light.r, max(light.g, light.b)) * 1.5, 1.0);
+  vec2 much = texture(uTrails, uvAt(heart.x + cut.y, 60.0 * exp(heart.y))).rg;
+  // It takes the paint there is more of. Mixed, the two would be grey.
+  vec3 light = uPaints[which * 2 + (much.g > much.r ? 1 : 0)].rgb;
+  float lit = smoothstep(0.12, 0.55, max(much.r, much.g));
   color = mix(color * 0.8, light * (0.8 + 0.4 * pane.id), lit);
   color *= 1.0 + 0.5 * pane.slope;
 

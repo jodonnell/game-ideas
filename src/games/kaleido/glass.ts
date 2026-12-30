@@ -37,6 +37,9 @@ const SPREADS = 20
 /** Out here is where the rings of the beat begin. */
 const RIM = 660
 
+/** Red and green in the trails say how much there is of each of a look's paints. */
+const AMOUNTS = ["#ff0000", "#00ff00"] as const
+
 const lookAt = (stage: number): Look => LOOKS[stage % LOOKS.length]
 
 const wholeField = () =>
@@ -98,6 +101,7 @@ const createGlass = () => {
   const trailMesh = new Mesh({ geometry: wholeField(), shader: trailShader })
 
   const glassUniforms = new UniformGroup({
+    uPaints: { value: new Float32Array(16), type: "vec4<f32>", size: 4 },
     uPanes: { value: new Float32Array(32), type: "vec4<f32>", size: 8 },
     // For the old look and the new: folds, tilt, tiling and size
     uCut: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
@@ -124,10 +128,11 @@ const createGlass = () => {
   let flowed = flowedBefore
 
   const setCut = (which: 0 | 1, of: Look, tilted: number) => {
-    const { uCut, uPanes, uLife } = glassUniforms.uniforms
+    const { uCut, uPanes, uPaints, uLife } = glassUniforms.uniforms
     uCut.set([of.folds, tilted, TILINGS.indexOf(of.tiling), of.size], which * 4)
     uLife.set([of.bend.far, of.bend.often, of.ripples], which * 4)
     uPanes.set(of.panes.flatMap(rgb), which * 16)
+    uPaints.set(of.paint.flatMap(rgb), which * 8)
   }
   setCut(0, look, 0)
   setCut(1, look, 0)
@@ -156,7 +161,7 @@ const createGlass = () => {
       brush
         .moveTo(start.x, start.y)
         .lineTo(end.x, end.y + 0.01)
-        .stroke({ width, color: look.paint[color], cap: "round" })
+        .stroke({ width, color: AMOUNTS[color], cap: "round" })
     },
     /**
      * Paints a ring at the rim. It is drawn in with everything else, and gets to a
@@ -168,7 +173,7 @@ const createGlass = () => {
       while (from < RIM) from *= part
       brush
         .circle(0, 0, from)
-        .stroke({ width: from * 0.035, color: look.paint[1], alpha: 0.75 })
+        .stroke({ width: from * 0.035, color: AMOUNTS[1], alpha: 0.75 })
     },
     /** One step: the trails flow on, with what was painted since the last one. */
     step(renderer: Renderer, pace: number, brightness: number) {
