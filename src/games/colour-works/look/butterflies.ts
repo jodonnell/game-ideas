@@ -2,6 +2,7 @@ import { Container, Graphics, GraphicsContext } from "pixi.js"
 import { centreOf, inletOf } from "../sim/ground"
 import { PARTS } from "../sim/picture"
 import type { Moment } from "./moment"
+import { fade } from "./paint"
 
 const wing = new GraphicsContext()
   .ellipse(5.5, -4, 5.5, 4.5)
@@ -41,7 +42,7 @@ const createButterfly = (part: number) => {
       const flap = 0.35 + 0.65 * Math.abs(Math.sin(seconds * 11 + part))
       wings[0].scale.x = flap
       wings[1].scale.x = -flap
-      for (const each of wings) each.tint = paints[part]
+      for (const each of wings) each.tint = fade(paints[part], 0xffffff, 0.5)
     },
   }
 }

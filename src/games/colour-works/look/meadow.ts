@@ -78,7 +78,7 @@ export const createMeadow = () => {
     return drawn.value
   }
   const plants = Array.from({ length: CELLS }, (_, cell) => cell)
-    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(5) < 2)
+    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(10) < 3)
     .map((cell) => {
       const part = draw(PARTS.length)
       const { id } = PARTS[part]
@@ -103,7 +103,7 @@ export const createMeadow = () => {
         each.room = ease(each.room, things[cell] ? 0 : 1, 0.12, moment)
         const age = Math.max(0, (ages[part] ?? 0) - delay)
         const share = Math.min(1, age / 30)
-        plant.tint = fade(GREY, paints[part], share)
+        plant.tint = fade(GREY, fade(paints[part], 0xffffff, 0.22), share)
         const swell = Math.sin(share * Math.PI) * 0.7
         plant.scale.set(each.room * (small + share * (1.1 - small) + swell))
         plant.visible = plant.scale.x > 0.02

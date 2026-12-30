@@ -42,7 +42,7 @@ const drawTrack = (
   const isOver = kind === "bridge"
   const track = new GraphicsContext()
   const layers = [
-    ...(isOver ? [{ width: 42, color: 0x000000, alpha: 0.22 }] : []),
+    ...(isOver ? [{ width: 38, color: 0x000000, alpha: 0.18 }] : []),
     { width: 30, color: isOver ? BRIDGE_RAIL : RAIL },
     { width: 24, color: kind === "dry" ? DRY : BELT },
   ]
