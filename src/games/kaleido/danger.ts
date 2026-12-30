@@ -3,7 +3,7 @@ import { cutAt, cutOnTheWay, isFromWithin, type Way } from "./cuts"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
 import { covers, CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
-import { beatAt, stageAt } from "./sim/stages"
+import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 
 const DARK = "#07060c"
 /**
@@ -16,6 +16,8 @@ const LATER = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
 const BEGINS = 480
 /** Rows from within are seen so many beats before they arrive, as there is less room. */
 const BEATS_WITHIN = 2.4
+/** After a crack nothing else is there, so the first row shows sooner where they come from. */
+const FIRST_BEATS_WITHIN = 3.4
 const GROWS = 70
 
 type Drawing = Readonly<{
@@ -129,7 +131,8 @@ export const drawShape = (
   const { stage, beat } = beatAt(shape.arrives)
   const isWithin = isFromWithin(stage, beat)
   const { speed, beatSteps } = stageAt(stage)
-  const begins = isWithin ? ORBIT + BEATS_WITHIN * beatSteps * speed : BEGINS
+  const ahead = beat === BAR_BEATS ? FIRST_BEATS_WITHIN : BEATS_WITHIN
+  const begins = isWithin ? ORBIT + ahead * beatSteps * speed : BEGINS
   if (points > begins) return
   const cut = cutAt(stage)
   const far = points - ORBIT
