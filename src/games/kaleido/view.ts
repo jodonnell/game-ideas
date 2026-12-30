@@ -135,11 +135,11 @@ export const createView = (field: Container): View<State> => {
     const to = angleOf(now.place)
     const from = angleOf(between(now.place, before.place, 1))
     const color = Math.floor(beat) % 2 ? 1 : 0
-    glass.paint({ from, to, radius: ORBIT, width: 20, color, alpha: 1 })
+    glass.paint({ from, to, radius: ORBIT, width: 20, color })
     // Thrown to the rim, it is drawn in over all of the glass.
     for (const radius of RIMS) {
       const width = radius * (from === to ? 0.1 : 0.26)
-      glass.paint({ from, to, radius, width, color, alpha: 1 })
+      glass.paint({ from, to, radius, width, color })
     }
   }
 
@@ -174,7 +174,7 @@ export const createView = (field: Container): View<State> => {
       const from = Math.random() * 7
       const color = i % 2 ? 1 : 0
       const width = radius * 0.12
-      glass.paint({ from, to: from + 0.4, radius, width, color, alpha: 1 })
+      glass.paint({ from, to: from + 0.4, radius, width, color })
     }
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)

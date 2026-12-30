@@ -23,7 +23,6 @@ type Stroke = Readonly<{
   radius: number
   width: number
   color: 0 | 1
-  alpha: number
 }>
 
 const HALF = { width: FIELD.width / 2, height: FIELD.height / 2 }
@@ -148,13 +147,13 @@ const createGlass = () => {
       glassUniforms.uniforms.uSlip.set([first, far, second, other])
     },
     /** Paints from one angle to another, in one of this look's two colours. */
-    paint({ from, to, radius, width, color, alpha }: Stroke) {
+    paint({ from, to, radius, width, color }: Stroke) {
       const start = pointAt(foldAngle(from, tilt, look.folds), radius)
       const end = pointAt(foldAngle(to, tilt, look.folds), radius)
       brush
         .moveTo(start.x, start.y)
         .lineTo(end.x, end.y + 0.01)
-        .stroke({ width, color: look.paint[color], alpha, cap: "round" })
+        .stroke({ width, color: look.paint[color], cap: "round" })
     },
     /**
      * Paints a ring at the rim. It is drawn in with everything else, and gets to a

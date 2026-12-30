@@ -159,13 +159,23 @@ const FOR_THREE: readonly Pattern[] = [
   },
 ]
 
-/** They have only three ways open, and the closed corner is opposite the player. */
+/** Only the three selves fit through, and there is no way through for a fourth. */
 const KEYS: readonly Pattern[] = [
   {
-    name: "key",
+    // A step to the side on each beat, until two selves meet
+    name: "walk",
     rows: [
       { beat: 0, blocked: allBut([1, 5, 11]) },
-      { beat: 2, blocked: allBut([2, 4, 10]) },
+      { beat: 1, blocked: allBut([2, 4, 10]) },
+      { beat: 2, blocked: allBut([3, 9]) },
+    ],
+  },
+  {
+    // To the other half, through a mirror
+    name: "leap",
+    rows: [
+      { beat: 0, blocked: allBut([1, 5, 11]) },
+      { beat: 2, blocked: allBut([4, 8, 10]) },
     ],
   },
 ]
