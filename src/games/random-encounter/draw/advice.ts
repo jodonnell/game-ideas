@@ -8,6 +8,8 @@ const NEAR = 115
 const READ = 70
 /** Whoever is hit so soon after a blow of their own had better have blocked. */
 const SOON = 50
+/** Whoever has done it so often knows how, and has only been too late. */
+const KNOWN = 3
 
 const isComing = ({ act, since, x, facing }: Fighter, player: Fighter) =>
   (act === "lunge" || act === "swing") &&
@@ -15,11 +17,12 @@ const isComing = ({ act, since, x, facing }: Fighter, player: Fighter) =>
   (player.x - x) * facing > 0
 
 /**
- * What to do just now, for as long as it is so, until it was done. Whoever is hit
- * is told again. Nobody has to read anything before a fight.
+ * What to do just now, for as long as it is so, until it was done. Whoever is hit then
+ * is told again, until they know how. Nobody has to read anything before a fight.
  */
 export const createAdvice = () => {
-  let hasBlocked = false
+  let blocked = 0
+  let isAdvised = true
   let hasThrown = false
   /** For how many steps more a blow that stopped nobody matters */
   let shrugged = 0
@@ -32,15 +35,16 @@ export const createAdvice = () => {
       const struck = enemies.find(({ id }) => id === on)
       if (by === 0 && struck && isSteady(struck)) shrugged = SOON
       if (on !== 0) continue
-      hasBlocked = isBlocked
-      if (!isBlocked && shrugged > 0) reading = READ
+      if (isBlocked) blocked += 1
+      isAdvised = !isBlocked && blocked < KNOWN
+      if (isAdvised && shrugged > 0) reading = READ
     }
     hasThrown ||= enemies.some(
       ({ act, hasShield }) => act === "held" && hasShield,
     )
     if (reading > 0) return "No punch stops blue: block!"
     const attacker = enemies.find((each) => isComing(each, player))
-    if (attacker && !hasBlocked) {
+    if (attacker && isAdvised) {
       // The mark says when, by its colour.
       return `Blue: keep holding ${attacker.facing < 0 ? "A" : "D"} to block!`
     }
