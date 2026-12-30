@@ -86,7 +86,8 @@ export type State = Readonly<{
   end: Readonly<{ at: number; isCaught: boolean }> | null
   /** The step at which the run began to be heard again. */
   replay: number | null
-  isOver: boolean
+  /** The step at which all of it had been heard, or they had heard enough. */
+  overAt: number | null
 }>
 
 /** As many instruments can drop out. One more hit, and the run is over. */
@@ -151,7 +152,7 @@ export const begin = (seed: number): State => ({
   shown: null,
   end: null,
   replay: null,
-  isOver: false,
+  overAt: null,
 })
 
 const joinedAt = (beat: number) => PARTS.filter(({ joins }) => joins <= beat)
@@ -536,7 +537,7 @@ const listen = (
   }
   const isSkipped = isPressed && now - state.replay >= SKIP_AFTER
   return isSkipped || heard > at + RINGS_STEPS
-    ? { ...state, isOver: true }
+    ? { ...state, overAt: now }
     : state
 }
 
@@ -549,14 +550,17 @@ export const step = (before: State, input: GameInput): State => {
     ...pushed.filter((way) => !before.pushed.includes(way)),
   ]
   const state = { ...before, steps: before.steps + 1, pushed }
-  if (state.isOver) return state
+  if (state.overAt !== null) return state
   return state.end
     ? listen(state, state.end, presses.length > 0)
     : run(state, presses)
 }
 
-export const outcome = ({ end, isOver }: State): string | null => {
-  if (!isOver) return null
+/** They see who it was before they read what it was. */
+const NAMED_AFTER = 200
+
+export const outcome = ({ end, overAt, steps }: State): string | null => {
+  if (overAt === null || steps < overAt + NAMED_AFTER) return null
   return end?.isCaught
     ? "The mountain has its spoon back"
     : "“In the Hall of the Mountain King” by Edvard Grieg"

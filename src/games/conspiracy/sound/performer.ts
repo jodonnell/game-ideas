@@ -72,7 +72,7 @@ export const createPerformer = () => {
           from: state.replay - HEARD_FROM,
         }
       }
-      if (state.isOver) return
+      if (state.overAt !== null) return
       play(again.notes, again.from, (heardAt(state) ?? 0) + AHEAD_STEPS)
     },
     /** Keeps the two clocks together. */

@@ -128,7 +128,6 @@ export const createView = (field: Container): View<State> => {
   /** Between the sunrise and the way back through the night */
   const iris = new Graphics()
   field.addChild(iris)
-  let overAt: number | null = null
   /** How many instruments had dropped out from when on */
   const losses: { from: number; lost: number }[] = []
 
@@ -445,7 +444,7 @@ export const createView = (field: Container): View<State> => {
         memory.draw(back, time, 0, rewinds)
         return
       }
-      if (now.isOver) overAt ??= now.steps
+      const { overAt } = now
       // The first of its frames is still before its first step.
       const heardAt = (at: number) =>
         clamp(at - replay + HEARD_FROM, HEARD_FROM, end.at)

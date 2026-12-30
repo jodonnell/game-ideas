@@ -367,7 +367,30 @@ export const createMemory = (
     march.addChild(marcher.graphics)
     return { ...marcher, name, joins: stepAt(joins) }
   })
-  container.addChild(sky.container, glow.sky, stage, face, glow.air, company)
+  // So that what is written there can be read
+  const veil = new Graphics()
+    .rect(-MARGIN, -MARGIN, RIGHT + 2 * MARGIN, 520)
+    .fill(
+      new FillGradient({
+        type: "linear",
+        start: { x: 0, y: 0 },
+        end: { x: 0, y: 1 },
+        colorStops: [
+          { offset: 0, color: "rgba(18,16,56,0.75)" },
+          { offset: 0.66, color: "rgba(18,16,56,0.62)" },
+          { offset: 1, color: "rgba(18,16,56,0)" },
+        ],
+      }),
+    )
+  container.addChild(
+    sky.container,
+    glow.sky,
+    veil,
+    stage,
+    face,
+    glow.air,
+    company,
+  )
 
   const trail = new Graphics()
   stage.addChild(
@@ -868,6 +891,8 @@ export const createMemory = (
       drawMarch(now, beat, yAt, out, playing)
       drawTrail(now, xAt, yAt, out)
       isSettled = out === 1
+      const reads = smooth(ramp(sinceOver, 120, 200))
+      veil.alpha = reads
       drawCompany(isBack ? sinceOver : 0, time, now)
       face.visible = out > 0
       face.alpha = ramp(out, 0.97, 1)
@@ -924,7 +949,10 @@ export const createMemory = (
       band.front.alpha = band.container.alpha
       band.draw(
         members,
-        { x: figure.x, y: figure.y - (isGone ? 0 : height * size) },
+        {
+          x: figure.x - 90 * reads,
+          y: figure.y - (isGone ? 0 : height * size) + 84 * reads,
+        },
         time,
         time / 40,
         isBack,

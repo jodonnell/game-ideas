@@ -406,6 +406,13 @@ describe("the end", () => {
     expect(outcome(state)).toContain("Grieg")
   })
 
+  it("lets them look for a while before it says anything", () => {
+    const state = playUntil(never, ({ overAt }) => overAt !== null, perfect)
+    expect(outcome(state)).toBeNull()
+    const named = playUntil(never, isOver, state)
+    expect(named.steps - state.steps).toBeLessThan(5 * STEPS_PER_SECOND)
+  })
+
   it("lets the music begin again within a second", () => {
     const again = playUntil(never, (each) => each.replay !== null, perfect)
     const first = perfect.notes.find(isMelody)!
@@ -419,7 +426,9 @@ describe("the end", () => {
     state = step(state, INPUTS.jump)
     expect(outcome(state)).toBeNull()
     state = playUntil(never, hasStep(state.steps + 60), state)
-    expect(outcome(step(state, INPUTS.jump))).toContain("Grieg")
+    const skipped = step(state, INPUTS.jump)
+    expect(skipped.overAt).toBe(skipped.steps)
+    expect(outcome(playUntil(never, isOver, skipped))).toContain("Grieg")
   })
 
   it("doesn't name the piece to a player who was caught", () => {

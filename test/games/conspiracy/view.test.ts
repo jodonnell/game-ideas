@@ -50,7 +50,7 @@ const EVERY = 53
 const isNew = (before: State, now: State) =>
   before.end !== now.end ||
   before.replay !== now.replay ||
-  before.isOver !== now.isOver ||
+  before.overAt !== now.overAt ||
   now.replay === now.steps - 1
 
 /** Draws a run, and hearing it again, as a screen would that is very slow. */
