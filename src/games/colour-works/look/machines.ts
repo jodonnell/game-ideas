@@ -152,6 +152,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     { to, colour }: Machine,
     wait: number,
     time: number,
+    isOpen: boolean,
   ) => {
     // It keeps the colour of its last mix, so that it is seen what it makes.
     if (colour) {
@@ -167,7 +168,10 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       const comes = isFed ? incoming(things, cell, side) : null
       segments[i].visible = isFed
       if (comes) segments[i].tint = paintOf(comes)
-      asks[i].visible = feeds.length < 2 && side !== to && !isFed
+      // It asks for a second paint, and shows that it has room for a third.
+      const isShort = feeds.length < 2
+      asks[i].visible = (isShort || isOpen) && side !== to && !isFed
+      asks[i].alpha = isShort ? 1 : 0.7
       const far = 25 + Math.sin(time / 9) * 2.5
       asks[i].position.set(wayTo(side).x * far, wayTo(side).y * far)
     })
@@ -181,6 +185,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       thing: Machine,
       time: number,
       alpha: number,
+      isOpen: boolean,
     ) {
       machine.scale.set(pop((time - since) / 14))
       const wait = Math.max(0, thing.wait - alpha)
@@ -195,7 +200,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
         wayTo(thing.to).y * (inner + reach),
       )
       if (thing.kind === "mixer") {
-        drawMixer(things, cell, thing, wait, time)
+        drawMixer(things, cell, thing, wait, time, isOpen)
       } else {
         if (thing.colour) paint.tint = paintOf(thing.colour)
         paint.scale.set(0.6 + 0.27 * (1 - wait / PUMP_STEPS))
@@ -213,7 +218,13 @@ export const createMachines = () => {
   }
   return {
     machines,
-    draw({ things }: Factory, time: number, alpha: number) {
+    /** Those that `isOpen` show where more can come in. */
+    draw(
+      { things }: Factory,
+      time: number,
+      alpha: number,
+      isOpen: (cell: number) => boolean,
+    ) {
       things.forEach((thing, cell) => {
         if (!thing || thing.kind === "belt") {
           forget(cell)
@@ -226,7 +237,7 @@ export const createMachines = () => {
           machines.addChild(fresh.machine)
           shown.set(cell, fresh)
         }
-        shown.get(cell)?.draw(things, thing, time, alpha)
+        shown.get(cell)?.draw(things, thing, time, alpha, isOpen(cell))
       })
     },
   }

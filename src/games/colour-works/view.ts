@@ -36,9 +36,17 @@ const createCursor = () => {
       .lineTo(x * near, y * far)
   }
   box.stroke({ width: 3.5, color: 0xffffff, cap: "round", join: "round" })
+  // An arrow round its corner: a click turns what stands there.
+  const turn = new Graphics()
+    .arc(0, 0, 9, -2.6, 1.6)
+    .stroke({ width: 7, color: 0x33343a, cap: "round" })
+    .arc(0, 0, 9, -2.6, 1.6)
+    .stroke({ width: 3, color: 0xffffff, cap: "round" })
+    .poly([1, 3.5, 1, 14.5, -7, 9])
+    .fill(0xffffff)
   const ghost = createMachines()
   ghost.machines.alpha = 0.6
-  cursor.addChild(ghost.machines, box)
+  cursor.addChild(ghost.machines, box, turn)
   return {
     cursor,
     draw({ cursor: place, factory, drag, sweep }: State, time: number) {
@@ -56,7 +64,12 @@ const createCursor = () => {
           )
         : []
       ghost.machines.visible = isNew
-      ghost.draw({ ...factory, things }, time, 0)
+      ghost.draw({ ...factory, things }, time, 0, () => false)
+      turn.visible = spot !== null && !isNew
+      if (spot !== null) {
+        const { x, y } = centreOf(spot)
+        turn.position.set(x + CELL * 0.72, y - CELL * 0.72)
+      }
     },
   }
 }
@@ -102,7 +115,13 @@ export const createView = (field: Container): View<State> => {
       drawnAt = time
       ground.draw(moment)
       belts.draw(now.factory, time, alpha)
-      machines.draw(now.factory, time, alpha)
+      const pointed = cellAt(now.cursor)
+      machines.draw(
+        now.factory,
+        time,
+        alpha,
+        (cell) => now.drag !== null || cell === pointed,
+      )
       picture.draw(now.factory, outcome(now), moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
