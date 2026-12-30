@@ -67,7 +67,7 @@ export const cutAt = (stage: number): Cut =>
 
 /** In this stage the circle is a mirror as well: all comes out of the middle. */
 export const INSIDE_OUT = 4
-/** From this one on there is no more glass, and rows come from both sides in turn. */
+/** From this one on there is no more glass, and rows on odd beats come out of the middle. */
 export const BEYOND = 6
 
 /** Whether the row that arrives at a beat comes out of the middle, not from the rim. */

@@ -346,10 +346,10 @@ export const createView = (field: Container): View<State> => {
     },
     onStep(before, now) {
       const { stage, beat } = beatAt(now.lasted)
-      const heard = theMusic()
-      if (heard && !music) {
-        music = heard
-        music.begin()
+      const begins = before.hit !== null && now.hit === null
+      if (!now.hit && (begins || !music)) {
+        music ??= theMusic()
+        music?.begin()
       }
       swell *= 0.94
       if (now.lasted >= COUNTS) best = Math.max(best, now.lasted)
@@ -362,13 +362,12 @@ export const createView = (field: Container): View<State> => {
         onHit(now)
         music?.end()
       }
-      if (before.hit && !now.hit) {
+      if (begins) {
         toBeat = best
         isRecord = false
         swell = 0
         trail = []
         changeGlass(0, "joins")
-        music?.begin()
       } else if (stage !== beatAt(before.lasted).stage) {
         onCrack(stage)
         music?.crack()
@@ -391,7 +390,7 @@ export const createView = (field: Container): View<State> => {
         const ways = selvesAt(now.place, stage).map((self) =>
           Math.sin(angleOf(self)),
         )
-        if (heard) music?.goOn(now.lasted, now.shapes, ways)
+        music?.goOn(now.lasted, now.shapes, ways)
       }
       // At the end all that was drawn in rushes out again.
       const out = 0.15 - (isCalm.matches ? 0 : 9 * Math.exp(-now.over / 7))
