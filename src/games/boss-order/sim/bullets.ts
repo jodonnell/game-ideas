@@ -5,7 +5,7 @@ import type { Player } from "./player"
 
 export const BULLET_SPEED = 1100 / STEPS_PER_SECOND
 /** Where the end of the gun is, from the middle of the player's feet. */
-const GUN = { x: 28, y: -30 } as const
+const GUN = { x: 42, y: -36 } as const
 
 export type Bullet = Vector & Readonly<{ direction: 1 | -1 }>
 

@@ -313,7 +313,7 @@ export const createArena = () => {
       large.rotation = turned * 0.0015
       small.rotation = -turned * 0.0027
       paint()
-      const burning = heat * (1 - light)
+      const burning = heat * Math.max(0, 1 - 2 * light)
       flames.visible = burning > 0.02
       if (flames.visible) drawFlames(flames, burning, time)
       motes.draw(time, burning, sunk)

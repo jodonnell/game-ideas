@@ -62,8 +62,9 @@ describe("the end", () => {
     const over = untilOver({ ...start, player }, shoot)
     let now = { ...over, player: { ...over.player, shotWanted: true } }
     for (let i = 0; i < STOP_STEPS.end + 2 * FIRE_STEPS; i += 1) {
-      now = step(now, NO_INPUT)
-      expect(now.player.untilShot).toBeLessThan(FIRE_STEPS)
+      const next = step(now, NO_INPUT)
+      expect(next.player.untilShot).toBeLessThanOrEqual(now.player.untilShot)
+      now = next
     }
   })
 

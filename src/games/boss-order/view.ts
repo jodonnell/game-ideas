@@ -33,7 +33,7 @@ import { STONE } from "./sim/stones"
 const CHIP_HEALTH = 15
 
 const UP = -Math.PI / 2
-const PLAYER_MIDDLE = 26
+const PLAYER_MIDDLE = 36
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -166,7 +166,7 @@ export const createView = (field: Container): View<State> => {
         sounds.play("lost")
         sparks.burst({
           x,
-          y: y - 26,
+          y: y - PLAYER_MIDDLE,
           count: 50,
           speed: 17,
           size: 13,
@@ -180,7 +180,7 @@ export const createView = (field: Container): View<State> => {
       shakeBy(0.75)
       sparks.burst({
         x,
-        y: y - 26,
+        y: y - PLAYER_MIDDLE,
         count: 10,
         speed: 12,
         size: 11,
