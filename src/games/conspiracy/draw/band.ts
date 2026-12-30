@@ -75,11 +75,11 @@ export const createBand = () => {
             each.light.visible = true
           }
           const to = {
-            x: runner.x - 92 - i * 36,
+            x: runner.x - 122 - i * 33,
             y:
               runner.y -
-              78 -
-              (i % 2) * 34 +
+              104 -
+              (i % 2) * 44 +
               9 * Math.sin(beat * Math.PI + i * 1.7) -
               24 * each.energy,
           }
@@ -104,7 +104,7 @@ export const createBand = () => {
         }
         each.energy *= 0.88 ** passed
         each.light.position.set(each.place.x, each.place.y)
-        each.light.scale.set(0.9 + 0.35 * each.energy)
+        each.light.scale.set(1.15 + 0.35 * each.energy)
         each.halo.scale.set(1 + 1.2 * each.energy)
       })
     },

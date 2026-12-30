@@ -5,7 +5,17 @@ import type { State } from "../sim/rules"
 import { beatAt } from "../sim/tempo"
 import { SPAT_AT } from "../sound/arrangement"
 import { mixColors, type paletteAt } from "./palette"
-import { BEAT_WIDTH, DANGER, GROUND, MARGIN, MET_AT, RUNNER_X } from "./place"
+import {
+  BEAT_WIDTH,
+  CHEST,
+  CLEARANCE,
+  DANGER,
+  GROUND,
+  MARGIN,
+  MET_AT,
+  REACH,
+  RUNNER_X,
+} from "./place"
 import {
   clamp,
   cut,
@@ -36,8 +46,6 @@ const DARK = 0x0c0710
 const WHITE = 0xffffff
 const TONGUE = 0xd8364a
 const GUMS = 0x7a1230
-/** The room under a brow, for someone who slides. */
-const CLEARANCE = 76
 /** How thick the outline is of whatever can hurt. */
 const OUTLINE = 6
 
@@ -399,10 +407,6 @@ const arc = (from: Place, to: Place, share: number, high: number): Place => ({
   y: mix(from.y, to.y, share) - high * 4 * share * (1 - share),
 })
 
-/** Where the spoon meets what is thrown. */
-const REACH = 112
-const CHEST = GROUND - 84
-
 type Missile = Readonly<{
   container: Container
   /** Draws it where it is at a beat, with a trail that shows where from. */
@@ -479,7 +483,7 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
     .rect(-61, -24, 122, 13)
     .fill(0xb9793f)
     .stroke({ width: 4, color: DARK })
-  const missile = createMissile(index, 31, index % 3 === 2)
+  const missile = createMissile(index, 40, index % 3 === 2)
   const gondola = new Container()
   troll.container.scale.set(0.82)
   gondola.addChild(rope, troll.container, bucket)
@@ -559,7 +563,7 @@ const FLURRY = 83 * 4
 /** The king spits his own halls at them, as he has nothing else left. */
 const createBoulder = (cue: Cue, index: number): Obstacle => {
   const isFlurry = cue.at >= FLURRY
-  const radius = isFlurry ? 36 : 64
+  const radius = isFlurry ? 46 : 74
   const missile = createMissile(index, radius, true)
   const lasts = isFlurry ? 3 : 2.6
   const from: Place = {

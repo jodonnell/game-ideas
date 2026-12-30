@@ -3,11 +3,16 @@ import { CUES } from "../sim/course"
 import { beatAt } from "../sim/tempo"
 
 /** How far the runner gets in a beat, so that they are faster as the music is. */
-export const BEAT_WIDTH = 190
+export const BEAT_WIDTH = 200
 /** Where the ground is, and where the runner is on it. */
-export const GROUND = 548
-export const RUNNER_X = 330
-export const RUNNER_SIZE = 1.18
+export const GROUND = 572
+export const RUNNER_X = 300
+export const RUNNER_SIZE = 1.62
+/** The room that is left for someone who slides. Nobody can stand in it. */
+export const CLEARANCE = 66 * RUNNER_SIZE
+/** Where the spoon meets something: so far before the runner, and so high. */
+export const REACH = 95 * RUNNER_SIZE
+export const CHEST = GROUND - 70 * RUNNER_SIZE
 /** The only things in this colour are those to look out for. */
 export const DANGER = 0xfff3d8
 /** What is drawn beyond the edges of the field, for when it shakes. */

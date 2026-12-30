@@ -17,8 +17,8 @@ const GOLD = 0xffcf3f
 const GOLD_LIGHT = 0xfff3b8
 const OUTLINE = 0x120d18
 
-const JUMP_HEIGHT = 165
-const IDLE_JUMP_HEIGHT = 70
+const JUMP_HEIGHT = 118
+const IDLE_JUMP_HEIGHT = 58
 /** For how long it can be seen that something was thrown at them. */
 const HURT_STEPS = 32
 

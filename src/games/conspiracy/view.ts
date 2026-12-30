@@ -6,7 +6,14 @@ import { createKing } from "./draw/king"
 import { createMemory } from "./draw/memory"
 import { createBank, createObstacle, type Obstacle } from "./draw/obstacles"
 import { mixColors, paletteAt } from "./draw/palette"
-import { BEAT_WIDTH, GROUND, RUNNER_SIZE, RUNNER_X } from "./draw/place"
+import {
+  BEAT_WIDTH,
+  CHEST,
+  GROUND,
+  REACH,
+  RUNNER_SIZE,
+  RUNNER_X,
+} from "./draw/place"
 import { createRunner } from "./draw/runner"
 import { createScenery } from "./draw/scenery"
 import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
@@ -27,6 +34,11 @@ const LAST_BLOW = CUES.length - 1
 const SEEN_BEFORE = 7
 const SEEN_AFTER = 5
 
+/** While it sneaks, it is seen from nearer. Then more and more is seen. */
+const CLOSEST = 1.26
+/** What stays in its place on the screen meanwhile. */
+const ANCHOR = { x: 250, y: 640 }
+
 const CROWD = 7
 const CROWD_PARALLAX = 0.5
 
@@ -45,7 +57,7 @@ export const createView = (field: Container): View<State> => {
   const figure = new Container()
   figure.addChild(runner.graphics)
   figure.scale.set(RUNNER_SIZE)
-  const shadow = new Graphics().ellipse(0, 0, 40, 7).fill("#000000")
+  const shadow = new Graphics().ellipse(0, 0, 54, 9).fill("#000000")
   const giant = new Container()
   const bank = createBank()
   const dark = new Graphics()
@@ -185,10 +197,13 @@ export const createView = (field: Container): View<State> => {
     shake *= 0.86
     const lean = wildness * 0.011 * Math.sin((beat * Math.PI) / 2)
     world.rotation = lean
-    world.scale.set(1.02 + 0.008 * wildness * pulse(beat))
+    const size =
+      mix(CLOSEST, 1.02, smooth(ramp(bar, 6, 26))) +
+      0.008 * wildness * pulse(beat)
+    world.scale.set(size)
     world.position.set(
-      FIELD.width / 2 + shake * Math.sin(time * 2.1),
-      FIELD.height / 2 + shake * Math.cos(time * 2.7),
+      mix(ANCHOR.x, FIELD.width / 2, size) + shake * Math.sin(time * 2.1),
+      mix(ANCHOR.y, FIELD.height / 2, size) + shake * Math.cos(time * 2.7),
     )
 
     dark.clear()
@@ -233,8 +248,8 @@ export const createView = (field: Container): View<State> => {
           shake = isCrash ? 12 : 4
           sparks.burst(
             {
-              x: camera + 122,
-              y: GROUND - 88,
+              x: camera + REACH + 10,
+              y: CHEST - 4,
               count: isCrash ? 26 : 12,
               colors: [0xffcf3f, 0xfff3b8, 0x6a5d78],
               force: isCrash ? 700 : 460,
