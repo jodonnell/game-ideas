@@ -11,25 +11,6 @@ import { drawSlime, slimePose } from "./slime"
 /** How long somebody is drawn white after a blow. Then their pose is to be seen. */
 const FLASH_STEPS = 3
 
-/** One fighter on the screen, who goes smoothly from pose to pose. */
-export type Figure = Readonly<{
-  /** Follows a step. While all is stopped, only who was hit trembles. */
-  step: (now: Fighter, mood: Omit<Mood, "walked">, isStopped: boolean) => void
-  /** They were hit in this step. */
-  flash: () => void
-  /** `ink` is the one colour that all of them is drawn in, if it isn't null. */
-  draw: (
-    /** As they are in between two steps */
-    now: Fighter,
-    alpha: number,
-    clock: number,
-    ink: string | null,
-    /** While the others fight on, the beaten ones fade away. */
-    isFading: boolean,
-  ) => void
-  destroy: () => void
-}>
-
 const POSES = {
   player: heroPose,
   slime: slimePose,
@@ -53,7 +34,8 @@ const quicknessOf = (fighter: Fighter): number => {
   return fighter.act === "stunned" || fighter.act === "guard" ? 0.6 : 0.3
 }
 
-export const createFigure = (parent: Container, first: Fighter): Figure => {
+/** One fighter on the screen, who goes smoothly from pose to pose. */
+export const createFigure = (parent: Container, first: Fighter) => {
   const g = new Graphics()
   const turning = new Container()
   turning.addChild(g)
@@ -75,7 +57,8 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
   let isLit = false
 
   return {
-    step(now, mood, isStopped) {
+    /** Follows a step. While all is stopped, only who was hit trembles. */
+    step(now: Fighter, mood: Omit<Mood, "walked">, isStopped: boolean) {
       // They tremble for as long as all is stopped.
       tremble = isStopped && isStruck ? -Math.sign(tremble || 1) * 4 : 0
       if (!isStopped) isStruck = false
@@ -91,13 +74,23 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
         now: mix(poses.now, goal, quicknessOf(now)),
       }
     },
+    /** They were hit in this step. */
     flash() {
       flashing = FLASH_STEPS
       isStruck = true
       isLit = true
       poses = { before: poses.now, now: goal }
     },
-    draw(now, alpha, clock, ink, isFading) {
+    draw(
+      /** As they are in between two steps */
+      now: Fighter,
+      alpha: number,
+      clock: number,
+      /** The one colour that all of them is drawn in, if it isn't null */
+      ink: string | null,
+      /** While the others fight on, the beaten ones fade away. */
+      isFading: boolean,
+    ) {
       const pose = mix(poses.before, poses.now, alpha)
       if (ink === null) isLit = flashing > 0
       turning.position.set(now.x + tremble, -now.height - middle)
@@ -137,3 +130,5 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
     destroy: () => turning.destroy({ children: true }),
   }
 }
+
+export type Figure = ReturnType<typeof createFigure>
