@@ -1,5 +1,5 @@
 import { FIELD } from "@/src/sim/field"
-import type { GameInput } from "@/src/sim/input"
+import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   BOSS,
@@ -60,13 +60,16 @@ export const begin = (seed: number): State => ({
 export const isOver = ({ player, boss }: State) =>
   player.health === 0 || boss.health === 0
 
+/** The bullets that hit the boss as they fly on. */
+export const hitsOn = (boss: Boss, bullets: readonly Bullet[]) =>
+  flyOn(bullets).filter((bullet) => isInBoss(bullet, boss))
+
 const shootOn = (state: State): State => {
   const { player, boss } = state
-  const flying = flyOn(state.bullets)
-  const missed = flying.filter((bullet) => !isInBoss(bullet, boss))
-  const damage = flying
-    .filter((bullet) => isInBoss(bullet, boss))
-    .reduce((sum, bullet) => sum + damageOf(bullet, boss), 0)
+  const damage = hitsOn(boss, state.bullets)
+    .map((bullet) => damageOf(bullet, boss))
+    .reduce((sum, each) => sum + each, 0)
+  const missed = flyOn(state.bullets).filter((each) => !isInBoss(each, boss))
   const struck = { ...boss, health: Math.max(0, boss.health - damage) }
   const turnsAngry = isAngry(struck) && !isAngry(boss)
   return {
@@ -126,18 +129,18 @@ const fight = (state: State, input: GameInput): State => {
 }
 
 /** Once it is over, whoever is left stays, and what flies still flies on. */
-const rest = (state: State, input: GameInput): State => {
+const rest = (state: State): State => {
   if (state.stopped > 0) return { ...state, stopped: state.stopped - 1 }
   return {
     ...moveBoss(state, null),
     stepsOver: state.stepsOver + 1,
-    player: stepPlayer(state.player, input),
+    player: stepPlayer(state.player, NO_INPUT),
     bullets: flyOn(state.bullets),
   }
 }
 
 export const step = (state: State, input: GameInput): State =>
-  isOver(state) ? rest(state, input) : fight(state, input)
+  isOver(state) ? rest(state) : fight(state, input)
 
 export const outcome = (state: State): string | null => {
   const hasWon = state.boss.health === 0

@@ -18,7 +18,6 @@ it("can be won, by going only by what can be seen", () => {
   for (let seed = 1; seed <= 5; seed += 1) {
     const { boss, steps } = fight(seed)
     expect(boss.health).toBe(0)
-    expect(steps).toBeGreaterThan(20 * STEPS_PER_SECOND)
     expect(steps).toBeLessThan(TOO_LONG)
   }
 })

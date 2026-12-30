@@ -8,6 +8,7 @@ export const BOSS = { reach: 70, health: 120 } as const
 /** `y` is from the middle of the boss. */
 export const EYE = { y: -14, reach: 27 } as const
 const EYE_DAMAGE = 3
+const CROUCH = 0.32
 
 const HIGH_UP = -2 * BOSS.reach
 const ENTER_STEPS = 95
@@ -28,7 +29,7 @@ const BOUNDS = 3
 const BOUND_STEPS = 36
 export const BOUND_HEIGHT = 135
 const LEAP_RISE_STEPS = 28
-const LEAP_HANG_STEPS = 14
+export const LEAP_HANG_STEPS = 14
 export const LEAP_FALL_STEPS = 12
 const LEAP_STEPS = LEAP_RISE_STEPS + LEAP_HANG_STEPS + LEAP_FALL_STEPS
 const LEAP_HEIGHT = 380
@@ -83,16 +84,6 @@ export const newBoss = (x: number, seed: number): Boss => ({
 export const isInBoss = ({ x, y }: Vector, boss: Boss) =>
   Math.hypot(x - boss.x, y - boss.y) < BOSS.reach
 
-/** It opens its eye wide as it gives a sign, and can be hit there then. */
-export const hitsEye = ({ y }: Vector, boss: Boss) =>
-  boss.act === "sign" && Math.abs(y - boss.y - EYE.y) < EYE.reach
-
-export const damageOf = (bullet: Vector, boss: Boss) =>
-  hitsEye(bullet, boss) ? EYE_DAMAGE : 1
-
-/** Below half its health, it does each attack twice, and rests less. */
-export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
-
 /** The second half of a roll goes back in bounds: one stays under it. */
 export const isBounding = ({ attack, isAgain }: Boss) =>
   attack === "roll" && isAgain
@@ -100,6 +91,29 @@ export const isBounding = ({ attack, isAgain }: Boss) =>
 /** How long its sign is to be seen. */
 export const signSteps = (boss: Boss) =>
   boss.isAgain && !isBounding(boss) ? SIGN_AGAIN_STEPS : SIGN_STEPS
+
+/** How much lower it makes itself, from 0 to 1, before it jumps. */
+export const crouch = (boss: Boss) => {
+  const jumps = boss.attack === "leap" || isBounding(boss)
+  if (boss.act !== "sign" || !jumps) return 0
+  const down = Math.min(1, 1.6 * (1 - boss.stepsLeft / signSteps(boss)))
+  return CROUCH * down * down * (3 - 2 * down)
+}
+
+/** Where its eye is in the field: it comes down as it crouches. */
+export const eyeHeight = (boss: Boss) =>
+  boss.y + BOSS.reach - (BOSS.reach - EYE.y) * (1 - crouch(boss))
+
+/** It opens its eye wide as it gives a sign, and can be hit there then. */
+export const hitsEye = ({ y }: Vector, boss: Boss) =>
+  boss.act === "sign" &&
+  Math.abs(y - eyeHeight(boss)) < EYE.reach * (1 - crouch(boss))
+
+export const damageOf = (bullet: Vector, boss: Boss) =>
+  hitsEye(bullet, boss) ? EYE_DAMAGE : 1
+
+/** Below half its health, it does each attack twice, and rests less. */
+export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 
 const enter = (boss: Boss): Boss => {
   const stepsLeft = boss.stepsLeft - 1
@@ -118,15 +132,15 @@ const beginAgain = (boss: Boss): Boss => ({
   marksOdd: !boss.marksOdd,
 })
 
+const rest = (boss: Boss): Boss => ({
+  ...boss,
+  act: "rest",
+  isAgain: false,
+  stepsLeft: isAngry(boss) ? ANGRY_REST_STEPS : REST_STEPS,
+})
+
 const endAttack = (boss: Boss): Boss =>
-  isAngry(boss) && !boss.isAgain
-    ? beginAgain(boss)
-    : {
-        ...boss,
-        act: "rest",
-        isAgain: false,
-        stepsLeft: isAngry(boss) ? ANGRY_REST_STEPS : REST_STEPS,
-      }
+  isAngry(boss) && !boss.isAgain ? beginAgain(boss) : rest(boss)
 
 /** Towards the player, or away from a wall that it stands against. */
 const wayToRoll = ({ x }: Boss, playerX: number): 1 | -1 => {
@@ -191,7 +205,10 @@ const bound = (boss: Boss): Boss => {
   const bounded = {
     ...boss,
     stepsLeft,
-    x: boss.x + (boss.facing * BOUND_LENGTH) / BOUND_STEPS,
+    x: betweenWalls(
+      boss.x + (boss.facing * BOUND_LENGTH) / BOUND_STEPS,
+      BOSS.reach,
+    ),
     y: FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress),
   }
   return stepsLeft === 0 ? endAttack(bounded) : bounded
@@ -239,15 +256,18 @@ const beginAttack = (boss: Boss): Boss => ({
 /** What it does next. It begins nothing if there is no player to fight. */
 export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
   if (boss.act === "enter") return enter(boss)
-  if (boss.act === "attack") return attack(boss)
-  if (boss.act === "rest") {
-    if (boss.stepsLeft > 0) return { ...boss, stepsLeft: boss.stepsLeft - 1 }
-    return playerX === null ? boss : beginSign(chooseAttack(boss), playerX)
+  if (boss.act === "attack") {
+    const next = attack(boss)
+    return playerX === null && next.act === "sign" ? rest(next) : next
   }
-  const aimed = playerX === null ? boss : aim(boss, playerX)
+  if (playerX === null) return boss.act === "sign" ? rest(boss) : boss
+  const goesOn = { ...boss, stepsLeft: boss.stepsLeft - 1 }
+  if (boss.act === "rest") {
+    return boss.stepsLeft > 0 ? goesOn : beginSign(chooseAttack(boss), playerX)
+  }
   return boss.stepsLeft > 0
-    ? { ...aimed, stepsLeft: boss.stepsLeft - 1 }
-    : attack(beginAttack(aimed))
+    ? aim(goesOn, playerX)
+    : attack(beginAttack(aim(boss, playerX)))
 }
 
 /** Whether it has just begun to let stones fall. */
@@ -257,6 +277,16 @@ export const hasLoosened = (before: Boss, now: Boss) =>
 /** Whether it has just come down from a leap. */
 export const hasSlammed = (before: Boss, now: Boss) =>
   before.act === "attack" && before.attack === "leap" && now.act !== "attack"
+
+/** Whether it has just come down at the beginning. */
+export const hasEntered = (before: Boss, now: Boss) =>
+  before.act === "enter" &&
+  before.stepsLeft > LANDED_STEPS &&
+  now.stepsLeft === LANDED_STEPS
+
+/** Whether it has just rolled into a wall. */
+export const hasCrashed = (before: Boss, now: Boss) =>
+  before.act === "attack" && before.attack === "roll" && now.act !== "attack"
 
 /** Whether it has just touched the floor between two bounds, or after them. */
 export const hasBounced = (before: Boss) =>

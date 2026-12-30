@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
-import { FIRE_STEPS, type Player } from "../sim/player"
+import { FIRE_STEPS, type Player, isKnocked } from "../sim/player"
 import { COLORS } from "./colors"
 import { between, createSpring } from "./motion"
 
@@ -75,7 +75,7 @@ export const createPlayerLook = () => {
       const x = between(before.x, now.x, alpha)
       const y = between(before.y, now.y, alpha)
       view.visible = now.health > 0
-      view.alpha = now.safe > 0 && time % 10 < 5 && now.knocked === 0 ? 0.4 : 1
+      view.alpha = now.safe > 0 && time % 10 < 5 && !isKnocked(now) ? 0.4 : 1
 
       scarf.clear()
       const points = links.map((link, i) => ({
@@ -99,7 +99,7 @@ export const createPlayerLook = () => {
       body.position.set(x, y - cheer * 16)
       body.scale.set(now.facing * (1 - stretched), 1 + stretched)
       const phase = between(strideBefore, stride, alpha)
-      const isHurt = now.knocked > 0
+      const isHurt = isKnocked(now)
       const isRunning = now.isStanding && now.x !== before.x && !isHurt
       const foot = (side: number): Vector => {
         if (isRunning) {

@@ -48,8 +48,7 @@ export type Player = Readonly<{
   health: number
   /** For how many steps nothing can hurt them. */
   safe: number
-  /** For how many steps they are still thrown back, and which way. */
-  knocked: number
+  /** Where the last hit throws them. */
   knockedTo: 1 | -1
 }>
 
@@ -65,9 +64,12 @@ export const newPlayer = (x: number): Player => ({
   untilShot: 0,
   health: PLAYER.health,
   safe: 0,
-  knocked: 0,
   knockedTo: -1,
 })
+
+/** Whether a hit still throws them back, so that they can't run. */
+export const isKnocked = ({ safe }: Player) =>
+  safe >= SAFE_STEPS - KNOCKED_STEPS
 
 /** What feet at `x` land on as they go down from one height to another. */
 const landingAt = (
@@ -96,13 +98,9 @@ export const listen = (
 })
 
 const run = (player: Player, { move }: GameInput): Player => {
-  if (player.knocked > 0) {
+  if (isKnocked(player)) {
     const x = player.x + player.knockedTo * KNOCK_SPEED.x
-    return {
-      ...player,
-      x: betweenWalls(x, PLAYER.width / 2),
-      knocked: player.knocked - 1,
-    }
+    return { ...player, x: betweenWalls(x, PLAYER.width / 2) }
   }
   if (Math.abs(move.x) < PUSHED) return player
   const facing = move.x < 0 ? -1 : 1
@@ -155,9 +153,9 @@ export const hurt = (player: Player, by: number): Player => ({
   ...player,
   health: player.health - 1,
   safe: SAFE_STEPS,
-  knocked: KNOCKED_STEPS,
   knockedTo: player.x < by ? -1 : 1,
   fallSpeed: -KNOCK_SPEED.up,
+  isStanding: false,
   footing: 0,
 })
 

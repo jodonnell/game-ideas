@@ -8,14 +8,25 @@ import {
   STOP_STEPS,
   type State,
 } from "@/src/games/boss-order/sim/rules"
-import { NO_INPUT } from "@/src/sim/input"
+import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { after, begun, nearlyWon, shoot, untilOver } from "./helpers"
+import { after, begun, run, shoot } from "./helpers"
+
+const nearlyWon = (): State => {
+  const start = begun()
+  return { ...start, boss: { ...start.boss, health: 1 } }
+}
 
 const nearlyLost = (): State => {
   const start = begun()
   const x = start.boss.x - BOSS.reach
   return { ...start, player: { ...start.player, x, health: 1 } }
+}
+
+const untilOver = (state: State, input: GameInput) => {
+  let now = state
+  while (!isOver(now)) now = step(now, input)
+  return now
 }
 
 describe("the end", () => {
@@ -35,6 +46,29 @@ describe("the end", () => {
     const over = untilOver(nearlyWon(), shoot)
     expect(over.stopped).toBe(STOP_STEPS.end)
     expect(outcome(after(over, NO_INPUT, STOP_STEPS.end))).toBeNull()
+  })
+
+  it("leaves nothing for a beaten player to do", () => {
+    const over = untilOver(nearlyLost(), shoot)
+    const later = after(over, { ...run(1), use: shoot.use }, END_STEPS.lost)
+    expect(later.player.untilShot).toBe(0)
+    expect(later.player.x).toBeLessThanOrEqual(over.player.x)
+  })
+
+  it("lets the boss begin nothing more", () => {
+    const start = nearlyLost()
+    for (const act of ["sign", "attack"] as const) {
+      const boss = {
+        ...start.boss,
+        health: BOSS.health / 2 - 1,
+        act,
+        attack: "leap" as const,
+        stepsLeft: 1,
+      }
+      const over = untilOver({ ...start, boss }, NO_INPUT)
+      const later = after(over, NO_INPUT, STOP_STEPS.end + 2)
+      expect(later.boss.act).toBe("rest")
+    }
   })
 
   it("can't be undone by what is still in the air", () => {

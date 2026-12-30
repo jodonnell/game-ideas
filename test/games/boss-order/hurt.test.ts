@@ -40,6 +40,11 @@ describe("being hurt", () => {
     expect(step(beside, NO_INPUT).player.health).toBe(PLAYER.health)
   })
 
+  it("takes the ground from under them, and isn't a jump", () => {
+    const hurt = step(touching(), jump)
+    expect(hurt.player.isStanding).toBe(false)
+  })
+
   it("stops everything for a moment", () => {
     const hurt = step(touching(), NO_INPUT)
     const stopped = after(hurt, NO_INPUT, STOP_STEPS.hurt)

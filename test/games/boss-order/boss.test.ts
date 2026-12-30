@@ -4,7 +4,9 @@ import {
   BOSS,
   boundMarks,
   EYE,
+  eyeHeight,
   isAngry,
+  LEAP_HANG_STEPS,
   signSteps,
   stepBoss,
   type Attack,
@@ -27,7 +29,7 @@ import {
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { alone, begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
+import { begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
 
 const LONG = 5 * STEPS_PER_SECOND
 /** The boss as it begins to give the sign of an attack. */
@@ -141,7 +143,7 @@ describe("leaping", () => {
     }
     const top = Math.min(...path.map(({ y }) => y))
     const hanging = path.filter(({ y }) => y < top + 5)
-    expect(hanging.length).toBeGreaterThan(5)
+    expect(hanging.length).toBeGreaterThanOrEqual(LEAP_HANG_STEPS)
     expect(hanging.at(-1)?.x).toBeCloseTo(boss.target)
     const risen = path.indexOf(hanging[0])
     const fallen = path.length - path.indexOf(hanging[hanging.length - 1])
@@ -257,16 +259,24 @@ describe("bringing down stones", () => {
   })
 
   it("can be run away from in time, wherever one stands", () => {
-    for (let x = PLAYER.width; x < FIELD.width / 2; x += 40) {
-      const start = under(about("stones"), x)
-      const free = freeColumns(start).reduce((a, b) =>
-        Math.abs(a - x) < Math.abs(b - x) ? a : b,
-      )
-      const hands = ({ player }: State) =>
-        Math.abs(player.x - free) < 10
-          ? NO_INPUT
-          : run(Math.sign(free - player.x))
-      expect(isHurtBy(start, hands)).toBe(false)
+    for (const marksOdd of [true, false]) {
+      const sign = about("stones")
+      const marked = { ...sign, boss: { ...sign.boss, marksOdd } }
+      const away = 1.4 * BOSS.reach
+      for (let x = PLAYER.width; x < FIELD.width - PLAYER.width; x += 40) {
+        if (Math.abs(x - marked.boss.x) < away) continue
+        const start = under(marked, x)
+        // They can't go through the boss.
+        const free = freeColumns(start)
+          .filter((each) => each < start.boss.x === x < start.boss.x)
+          .filter((each) => Math.abs(each - start.boss.x) > away)
+          .reduce((a, b) => (Math.abs(a - x) < Math.abs(b - x) ? a : b))
+        const hands = ({ player }: State) =>
+          Math.abs(player.x - free) < 10
+            ? NO_INPUT
+            : run(Math.sign(free - player.x))
+        expect(isHurtBy(start, hands)).toBe(false)
+      }
     }
   })
 })
@@ -351,7 +361,7 @@ describe("the boss below half its health", () => {
       let { boss } = back()
       expect(boss.x).toBe(BOSS.reach)
       while (boss.act !== "rest") boss = stepBoss(boss, 0)
-      expect(boss.x).toBeCloseTo(FIELD.width - BOSS.reach)
+      expect(boss.x).toBe(FIELD.width - BOSS.reach)
       expect(boss.y).toBeCloseTo(FLOOR - BOSS.reach)
     })
 
@@ -415,33 +425,37 @@ describe("the boss below half its health", () => {
 
 describe("its eye", () => {
   /** How much one shot takes from it that flies at some height. */
-  const damageAt = (act: Boss["act"], height: number) => {
-    const { boss } = begun()
-    const x = boss.x - EYE.reach
-    const shot = { x, y: boss.y + height, direction: 1 as const }
-    const start: State = {
-      ...begun(),
-      boss: { ...boss, act, attack: "leap", stepsLeft: LONG },
-      bullets: [shot],
-    }
-    return start.boss.health - step(start, NO_INPUT).boss.health
+  const damageAt = (boss: Boss, y: number) => {
+    const shot = { x: boss.x - EYE.reach, y, direction: 1 as const }
+    const start: State = { ...begun(), boss, bullets: [shot] }
+    return boss.health - step(start, NO_INPUT).boss.health
+  }
+  const midSign = (attack: Attack): Boss => {
+    const { boss } = about(attack)
+    return { ...boss, stepsLeft: Math.floor(boss.stepsLeft / 2) }
   }
 
   it("is a weak spot while it gives a sign, but not otherwise", () => {
-    const elsewhere = damageAt("sign", EYE.y + EYE.reach + 10)
-    expect(damageAt("sign", EYE.y)).toBeGreaterThan(elsewhere)
-    expect(damageAt("rest", EYE.y)).toBe(elsewhere)
+    const boss = midSign("stones")
+    const eye = eyeHeight(boss)
+    const elsewhere = damageAt(boss, eye + EYE.reach + 10)
+    expect(damageAt(boss, eye)).toBeGreaterThan(elsewhere)
+    expect(damageAt({ ...boss, act: "rest" }, eye)).toBe(elsewhere)
   })
 
-  it("is hit by a jump from the floor, and not by standing there", () => {
-    const { boss, player } = begun()
-    const eye = boss.y + EYE.y
-    const gun = bulletFrom(player).y
-    expect(gun).toBeGreaterThan(eye + EYE.reach)
-    let now = step(alone(), jump)
-    while (now.player.fallSpeed < 0) now = step(now, holdJump)
-    expect(bulletFrom(now.player).y).toBeLessThan(eye - EYE.reach)
+  it("comes down with it as it crouches to leap", () => {
+    const boss = midSign("leap")
+    expect(eyeHeight(boss)).toBeGreaterThan(eyeHeight(midSign("stones")))
+    expect(damageAt(boss, eyeHeight(boss))).toBeGreaterThan(1)
   })
+
+  it.each(["roll", "leap", "stones"] as const)(
+    "is above the shots of who stands on the floor, in the sign of a %s",
+    (attack) => {
+      const boss = midSign(attack)
+      expect(damageAt(boss, bulletFrom(begun().player).y)).toBe(1)
+    },
+  )
 })
 
 describe("coming in", () => {

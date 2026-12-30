@@ -1,9 +1,4 @@
-import {
-  begin,
-  isOver,
-  step,
-  type State,
-} from "@/src/games/boss-order/sim/rules"
+import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
 import { NO_INPUT, type Button, type GameInput } from "@/src/sim/input"
 
 const PRESSED: Button = { isDown: true, isPressed: true, isReleased: false }
@@ -36,17 +31,5 @@ export const alone = (): State => {
 export const begun = (seed = 1): State => {
   let now = begin(seed)
   while (now.boss.act === "enter") now = step(now, NO_INPUT)
-  return now
-}
-
-/** The same fight with one of them nearly beaten. */
-export const nearlyWon = (): State => {
-  const start = begun()
-  return { ...start, boss: { ...start.boss, health: 1 } }
-}
-
-export const untilOver = (state: State, input: GameInput) => {
-  let now = state
-  while (!isOver(now)) now = step(now, input)
   return now
 }
