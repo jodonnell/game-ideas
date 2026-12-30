@@ -19,6 +19,9 @@ const BANDS = 6
 const SLANT = 110
 const OPENING = 22
 
+/** What is at the edge of the picture when all are at the wall. */
+export const EDGE = 140
+
 type Frame = Readonly<{ x: number; scale: number }>
 
 const between = (a: number, b: number, share: number) => a + (b - a) * share
@@ -31,8 +34,8 @@ const framing = ({ player, enemies }: State): Frame => {
   const [left, right] = [Math.min(...places), Math.max(...places)]
   const fitting = FIELD.width / (right - left + AROUND)
   const scale = Math.max(NEAR, Math.min(NEARER, fitting))
-  // It doesn't look farther aside than it does from afar.
-  const aside = FIELD.width / 2 / NEAR - FIELD.width / 2 / scale
+  // It looks a little farther than anybody can go, but no farther.
+  const aside = FIELD.width / 2 - EDGE - FIELD.width / 2 / scale
   const middle = FIELD.width / 2
   const x = (left + right) / 2
   return { x: Math.max(middle - aside, Math.min(middle + aside, x)), scale }

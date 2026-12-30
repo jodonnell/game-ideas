@@ -80,7 +80,7 @@ export const meadow: Place = {
       .rect(-WIDE / 2, 0, WIDE, 6)
       .fill("#f0d39c")
     for (let i = 0; i < 60; i += 1) {
-      const x = ((i * 263) % WIDE) - WIDE / 2
+      const x = ((i * 613) % WIDE) - WIDE / 2
       g.ellipse(x, 16 + ((i * 17) % 24), 7 + (i % 4) * 2, 3).fill("#c49a61")
     }
     g.rect(-WIDE / 2, 52, WIDE, DEEP - 52).fill("#3f8a55")
@@ -91,7 +91,7 @@ export const meadow: Place = {
       )
     }
     for (let i = 0; i < 46; i += 1) {
-      const x = ((i * 377) % WIDE) - WIDE / 2
+      const x = ((i * 613) % WIDE) - WIDE / 2
       const y = 56 + ((i * 29) % 26)
       g.circle(x, y, 5)
         .fill(FLOWERS[i % 3])

@@ -1,10 +1,18 @@
 import type { Container, Text } from "pixi.js"
-import { createText, createWords, inPicture } from "./words"
+import { FIELD } from "@/src/sim/field"
+import { EDGE } from "./camera"
+import { createText, createWords } from "./words"
 
 const MOST = 8
 const LIFE = 44
 /** Blows that follow within this time are added up. */
 const ROW = 40
+
+/** Not so far out that a large number would be cut off */
+const inPicture = (x: number, size: number): number => {
+  const edge = EDGE + 12 + size * 44
+  return Math.max(edge, Math.min(FIELD.width - edge, x))
+}
 
 type Note = {
   text: Text
@@ -54,14 +62,14 @@ export const createNumbers = (parent: Container) => {
       const known = notes.find((each) => each.who === who && each.age < ROW)
       const sum = (known?.sum ?? 0) + amount
       const size = Math.min(1.15, 0.65 + sum / 60)
-      const place = { who, sum, x: inPicture(x, 210 + size * 48), y, size }
+      const place = { who, sum, x: inPicture(x, size), y, size }
       show(known ?? newest(), String(sum), color, place)
     },
     say(words: string, x: number, y: number, color: string, size: number) {
       show(newest(), words, color, {
         who: -1,
         sum: 0,
-        x: inPicture(x),
+        x: inPicture(x, size),
         y,
         size,
       })
