@@ -105,7 +105,8 @@ export const createReactions = (
 
   const onChange = (was: Fighter, now: Fighter) => {
     const lost = was.health - now.health
-    if (lost > 0) {
+    // The blow that beats somebody takes only what was left: that needs no number.
+    if (lost > 0 && now.health > 0) {
       const y = -now.height - BODIES[now.kind].tall - 32
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
       numbers.lost(now.id, lost, now.x, y, color)
@@ -161,7 +162,7 @@ export const createReactions = (
         ray: isWon ? "#ffcf5c" : "#ff4f5e",
         steps: LAST_STOP + 8,
       })
-      if (now.player.health <= 0) SOUNDS.beaten()
+      if (!isWon) SOUNDS.beaten()
       else if (now.fight === LAST_FIGHT) SOUNDS.won()
     }
     if (
