@@ -11,7 +11,7 @@ import { paintOf } from "./look/paint"
 import { createPicture, middleOf } from "./look/picture"
 import { createSparks } from "./look/sparks"
 import { createSounds } from "./look/sounds"
-import { clicked } from "./sim/building"
+import { clicked, spotFor } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
 import { isPainted } from "./sim/factory"
@@ -45,19 +45,18 @@ const createCursor = () => {
       const cell = cellAt(place)
       box.visible = cell !== null
       if (cell !== null) box.position.copyFrom(centreOf(cell))
-      const isFree = cell !== null && !drag && !sweep && !factory.things[cell]
-      const thing = isFree ? clicked(factory.things, cell) : null
-      const things =
-        thing && cell !== null ? factory.things.with(cell, thing) : []
-      ghost.machines.visible = thing !== null
-      ghost.draw(
-        {
-          ...factory,
-          things: things.map((each, i) => (i === cell ? each : null)),
-        },
-        time,
-        0,
-      )
+      const isFree = cell !== null && !drag && !sweep
+      const spot = isFree ? spotFor(factory.things, cell) : null
+      // On a machine a click only turns it, so there is nothing new to show.
+      const isNew =
+        spot !== null && (factory.things[spot]?.kind ?? "belt") === "belt"
+      const things = isNew
+        ? factory.things.map((_, each) =>
+            each === spot ? clicked(factory.things, spot) : null,
+          )
+        : []
+      ghost.machines.visible = isNew
+      ghost.draw({ ...factory, things }, time, 0)
     },
   }
 }

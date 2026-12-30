@@ -82,8 +82,23 @@ describe("a click", () => {
   it("turns what is there", () => {
     const mixer = click(START, A)
     expect(read(click(mixer, A), A)).toBe("mixer down")
-    const belt = drag(START, A, RIGHT)
-    expect(read(click(belt, A), A)).toBe("belt down")
+  })
+
+  it("puts a mixer into a line of belts, which goes on as before", () => {
+    const middle = at(11, 5)
+    const line = drag(START, A, RIGHT, DOWN)
+    expect(read(click(line, middle), middle)).toBe("mixer right")
+    expect(read(click(line, RIGHT), RIGHT)).toBe("mixer down")
+  })
+
+  it("in a lake puts a pump on the nearest shore that is free", () => {
+    const lake = neighbour(SHORE, "left")!
+    const once = click(START, lake)
+    const pumps = (state: State) =>
+      cells.filter((cell) => read(state, cell)?.startsWith("pump"))
+    expect(pumps(once).length).toBe(1)
+    expect(SIDES.map((side) => neighbour(lake, side))).toContain(pumps(once)[0])
+    expect(pumps(click(once, lake)).length).toBe(2)
   })
 
   it("turns a pump to every side but the lake's", () => {
@@ -108,9 +123,7 @@ describe("a click", () => {
     expect(read(state, A)).toBe("mixer right")
   })
 
-  it("builds nothing on a lake, on the wall or outside of the ground", () => {
-    const lake = cells.find((cell) => lakeAt(cell))!
-    expect(count(click(START, lake))).toBe(0)
+  it("builds nothing on the wall or outside of the ground", () => {
     expect(count(click(START, inletOf(0)))).toBe(0)
     const outside = { x: centreOf(inletOf(0)).x * 1.3, y: centreOf(A).y }
     expect(count(dragOver(START, [outside]))).toBe(0)
@@ -169,6 +182,31 @@ describe("a drag", () => {
     expect(read(state, SHORE)).toBe("pump right")
     expect(read(state, neighbour(SHORE, "right")!)).toBe("belt right")
     expect(count(state)).toBe(2)
+  })
+
+  it("begins with a pump if it begins just off the shore, going away", () => {
+    const off = neighbour(SHORE, "right")!
+    const state = drag(START, off, at(12, 2))
+    expect(read(state, SHORE)).toBe("pump right")
+    expect(read(state, off)).toBe("belt right")
+    expect(count(drag(START, off, at(12, 2), off, SHORE))).toBe(0)
+  })
+
+  it("turns its end to a mixer or an inlet that it stops beside", () => {
+    const mixer = click(START, at(12, 4))
+    const past = drag(mixer, A, at(12, 5))
+    expect(read(past, at(12, 5))).toBe("belt up")
+    const inlet = inletOf(1)
+    const beside = neighbour(inlet, "left")!
+    const above = neighbour(beside, "up")!
+    expect(read(drag(START, neighbour(above, "up")!, beside), beside)).toBe(
+      "belt right",
+    )
+  })
+
+  it("leaves its end as it is where that leads on", () => {
+    const mixers = click(click(START, at(12, 4)), at(13, 5))
+    expect(read(drag(mixers, A, at(12, 5)), at(12, 5))).toBe("belt right")
   })
 
   it("only aims a machine that it begins at", () => {

@@ -10,6 +10,7 @@ import {
   type Thing,
 } from "./factory"
 import {
+  centreOf,
   clockwise,
   columnOf,
   isInlet,
@@ -167,7 +168,24 @@ const wayTowards = (laid: Laid, to: number): Side | null => {
   return ways.find((side) => canGo(laid, from, side)) ?? null
 }
 
-const goOne = ({ things, drag }: Laid, way: Side): Laid => {
+/** The shore just behind a line that begins on open land and leads away. */
+const shoreBehind = ({ things, drag }: Laid, way: Side): number | null => {
+  const from = endOf(drag)
+  if (drag.path.length > 1 || !isLand(from)) return null
+  if (things[from] || lakeBeside(from)) return null
+  const back = neighbour(from, opposite(way))
+  const isShore = back !== null && isLand(back) && lakeBeside(back) !== null
+  return isShore && !things[back] ? back : null
+}
+
+const goOne = (laid: Laid, way: Side): Laid => {
+  // It was surely meant to bring paint, so it begins with a pump.
+  const shore = shoreBehind(laid, way)
+  if (shore !== null) {
+    const { things } = laid
+    return goOne(goOne({ things, drag: lineFrom(shore, true) }, way), way)
+  }
+  const { things, drag } = laid
   const { path } = drag
   const from = endOf(drag)
   const to = neighbour(from, way)
@@ -227,16 +245,46 @@ export const dragTo = (laid: Laid, cell: number): Laid => {
   }
 }
 
-/** What a click makes of a cell, or null if it does nothing there. */
-export const clicked = (things: Things, cell: number): Thing | null => {
-  if (!isLand(cell)) return null
+/** Turns the end of a line to a mixer or an inlet beside it, if it leads nowhere. */
+export const endDrag = ({ things, drag }: Laid): Things => {
+  const cell = endOf(drag)
   const thing = things[cell]
-  if (thing?.kind === "belt") {
-    const [first, second] = thing.lanes.map(({ to }) => belt(clockwise(to)))
-    return second
-      ? { kind: "belt", lanes: [first.lanes[0], second.lanes[0]] }
-      : first
+  const way = wayOf(drag)
+  if (!way || thing?.kind !== "belt" || thing.lanes.length > 1) return things
+  const ahead = neighbour(cell, thing.lanes[0].to)
+  if (ahead !== null && (things[ahead] || isInlet(ahead))) return things
+  const side = SIDES.find((each) => {
+    const beside = neighbour(cell, each)
+    if (beside === null || each === opposite(way)) return false
+    const next = things[beside]
+    const isMixer = next?.kind === "mixer" && next.to !== opposite(each)
+    return isMixer || isInlet(beside)
+  })
+  return side
+    ? put(things, cell, aimBelt(things, cell, thing, side, null))
+    : things
+}
+
+/** Where a click on a cell builds: in a lake, that is on the nearest free shore. */
+export const spotFor = (things: Things, cell: number): number | null => {
+  const paint = lakeAt(cell)
+  if (!paint) return isLand(cell) ? cell : null
+  const { x, y } = centreOf(cell)
+  const far = (shore: number) => {
+    const place = centreOf(shore)
+    return Math.hypot(place.x - x, place.y - y)
   }
+  const shores = things.flatMap((thing, shore) =>
+    !thing && isLand(shore) && lakeBeside(shore) === paint ? [shore] : [],
+  )
+  return shores.toSorted((a, b) => far(a) - far(b))[0] ?? null
+}
+
+/** What a click makes of a spot. */
+export const clicked = (things: Things, cell: number): Thing => {
+  const thing = things[cell]
+  // Into a line that is there already, and on the way it went.
+  if (thing?.kind === "belt") return mixer(thing.lanes[0].to)
   if (thing?.kind === "mixer") return { ...thing, to: clockwise(thing.to) }
   if (thing) {
     const turned = clockwise(thing.to)
@@ -249,8 +297,8 @@ export const clicked = (things: Things, cell: number): Thing | null => {
 }
 
 export const click = (things: Things, cell: number): Things => {
-  const thing = clicked(things, cell)
-  return thing ? put(things, cell, thing) : things
+  const spot = spotFor(things, cell)
+  return spot === null ? things : put(things, spot, clicked(things, spot))
 }
 
 export const clear = (things: Things, cell: number): Things =>

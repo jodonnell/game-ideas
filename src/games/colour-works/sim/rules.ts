@@ -1,6 +1,6 @@
 import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { beginDrag, clear, click, dragTo, type Drag } from "./building"
+import { beginDrag, clear, click, dragTo, endDrag, type Drag } from "./building"
 import { EMPTY, flow, isAllPainted, type Factory } from "./factory"
 import {
   cellAt,
@@ -99,7 +99,7 @@ const lay = (state: State, { primary }: GameInput): State => {
   things = laid.things
   drag = laid.drag
   if (!primary.isDown) {
-    if (!drag.hasMoved) things = click(things, drag.path[0].cell)
+    things = drag.hasMoved ? endDrag(laid) : click(things, drag.path[0].cell)
     drag = null
   }
   return { ...state, drag, factory: { ...state.factory, things } }
