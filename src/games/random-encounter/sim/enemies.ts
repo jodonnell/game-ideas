@@ -1,5 +1,5 @@
 import { randomBelow } from "@/src/sim/random"
-import type { AttackName } from "./attacks"
+import { ATTACKS, type AttackName } from "./attacks"
 import {
   beginAct,
   staysUp,
@@ -59,8 +59,8 @@ const approach = (enemy: Fighter, player: Fighter): Fighter => {
 
 /** Nobody begins an attack on a player who can't do anything about it. */
 const BUSY: ReadonlySet<Fighter["act"]> = new Set(["flung", "down", "hold"])
-/** Nor on one who is still in the air for so long: they would land in it. */
-const HIGH = 14
+/** Nor on one in the air, unless they are down again so long before the blow. */
+const DOWN_BEFORE = 14
 
 /** What the enemies do in this step. At most one of them begins an attack. */
 export const decide = (
@@ -74,14 +74,14 @@ export const decide = (
       ? { ...approach(enemy, player), rest: enemy.rest - 1 }
       : enemy,
   )
-  if (BUSY.has(player.act) || staysUp(player, HIGH))
-    return { enemies: moving, random }
+  if (BUSY.has(player.act)) return { enemies: moving, random }
 
   const next = moving.find((enemy) => {
     const { attack, range } = habitOf(enemy)
     return (
       enemy.act === "free" &&
       enemy.rest < 0 &&
+      !staysUp(player, ATTACKS[attack].windUp - DOWN_BEFORE) &&
       Math.abs(player.x - enemy.x) <= range &&
       isTheirTurn(beginAct(enemy, attack), moving, shots, player)
     )

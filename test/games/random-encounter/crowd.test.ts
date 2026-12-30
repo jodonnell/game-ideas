@@ -65,14 +65,14 @@ describe("a crowd", () => {
     expect(up.enemies.map(({ act }) => act)).not.toContain("lunge")
   })
 
-  it("doesn't begin on a player high in the air, who can't answer", () => {
+  it("doesn't begin on a player who would come down too late to answer", () => {
     const enemies = facing(150).enemies.map((each) => ({ ...each, rest: 0 }))
     const start = { ...facing(150), calm: 0, enemies }
     // The first push is a jump, whatever they do in that step.
     const up = { ...step(start, push(0, -1)), enemies }
     const begun = until(up, ({ enemies: [each] }) => each.act === "lunge")
-    const landsSoon = after(begun, NO_INPUT, REACTION)
-    expect(landsSoon.player.height).toBe(0)
+    const inTime = after(begun, NO_INPUT, ATTACKS.lunge.windUp - REACTION)
+    expect(inTime.player.height).toBe(0)
   })
 
   it("isn't hurt by a player who is knocked into it", () => {
