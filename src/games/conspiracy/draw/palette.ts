@@ -68,6 +68,18 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     glow: 0xffc65c,
   },
   {
+    bar: 34,
+    high: 0x1e2a14,
+    low: 0xb0a040,
+    far: 0x6f7030,
+    middle: 0x474f26,
+    near: 0x2b331b,
+    ground: 0x151a0e,
+    rim: 0xe6e08a,
+    foe: 0xc79bff,
+    glow: 0xffe07a,
+  },
+  {
     bar: 42,
     high: 0x360d2c,
     low: 0xc9524f,

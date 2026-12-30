@@ -456,7 +456,8 @@ export const createKing = () => {
       const rage = ramp(bar, 42, 52)
       const beating = pulse(beat, 3)
       const mood = moodAfter(beat, last, count)
-      const startled = rage * mood.startled
+      // While only his eyes can be seen, they give him away already.
+      const startled = Math.max(rage, ramp(bar, 23, 24)) * mood.startled
       const doubts = rage * mood.doubts
       const gloats = rage * mood.gloats
       const place = placeAt(beat)
@@ -569,7 +570,7 @@ export const createKing = () => {
             : awake[i] *
               (isBlinking ? clamp(beat % 1) : 1) *
               (1 +
-                0.42 * startled -
+                mix(0.95, 0.42, rage) * startled -
                 0.5 * gloats -
                 (i === 0 ? 0.5 : 0) * doubts)
         eye.scale.y = Math.max(0.02, open)
@@ -590,7 +591,7 @@ export const createKing = () => {
           14 * rage -
           5 * beating * rage -
           40 * jolt -
-          34 * startled -
+          mix(12, 34, rage) * startled -
           (i === 1 ? 44 : -8) * doubts -
           260 * bursts +
           88 * bursts ** 2
