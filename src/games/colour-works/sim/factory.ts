@@ -1,5 +1,5 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { blend, isClose, stirIn, type Colour } from "./colour"
+import { blend, isClose, isSame, stirIn, type Colour } from "./colour"
 import {
   CELLS,
   inletOf,
@@ -390,7 +390,15 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
   const mix = (cell: number, thing: Mixer): Mixer => {
     const feeds = inputsOf(things, cell)
     const isReady = feeds.every((side) => ready(cell, side))
-    if (thing.colour || feeds.length < 2 || !isReady) return thing
+    if (feeds.length < 2 || !isReady) return thing
+    if (thing.colour) {
+      // What leads nowhere yet shows what would come out of it now.
+      const isLed = SIDES.some(
+        (side) => hasWay(thing, side) && isTaken(things, cell, side),
+      )
+      const mixed = blend(feeds.flatMap((side) => ready(cell, side) ?? []))
+      if (isLed || isSame(mixed, thing.colour)) return thing
+    }
     const colours = feeds.flatMap((side) => take(cell, side) ?? [])
     return { ...thing, colour: blend(colours), wait: MIX_STEPS }
   }

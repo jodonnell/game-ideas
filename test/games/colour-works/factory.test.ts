@@ -463,6 +463,30 @@ describe("a mixer", () => {
     expect(coloursAt(run(factory, LONG), out)).toEqual([])
   })
 
+  it("mixes anew when other paint comes, as long as it leads nowhere", () => {
+    const [up, left, down] = (["up", "left", "down"] as const).map((side) =>
+      along(MIDDLE, side),
+    )
+    const green = run(
+      build(
+        [up, pump(BLUE, "down")],
+        [left, pump(YELLOW, "right")],
+        [MIDDLE, mixer("right")],
+      ),
+      LONG,
+    )
+    const held = (factory: Factory) => {
+      const thing = factory.things[MIDDLE]
+      return thing?.kind === "mixer" ? thing.colour : null
+    }
+    expect(held(green)).toEqual(blend([BLUE, YELLOW]))
+    const things = green.things.with(down, pump(RED, "up"))
+    const brown = run({ ...green, things }, LONG)
+    expect(held(brown)).toEqual(blend([BLUE, YELLOW, RED]))
+    // The same again would only waste paint.
+    expect(flow(brown).things[MIDDLE]).toEqual(brown.things[MIDDLE])
+  })
+
   it("feeds another mixer", () => {
     const factory = build(
       [along(MIDDLE, "up"), pump(BLUE, "down")],

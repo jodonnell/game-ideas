@@ -22,10 +22,15 @@ export const blend = (colours: readonly Colour[]): Colour => {
   return { red: share("red"), yellow: share("yellow"), blue: share("blue") }
 }
 
-export const isClose = (a: Colour, b: Colour): boolean =>
-  Math.abs(a.red - b.red) < TOLERANCE &&
-  Math.abs(a.yellow - b.yellow) < TOLERANCE &&
-  Math.abs(a.blue - b.blue) < TOLERANCE
+const isWithin = (off: number) => (a: Colour, b: Colour) =>
+  Math.abs(a.red - b.red) < off &&
+  Math.abs(a.yellow - b.yellow) < off &&
+  Math.abs(a.blue - b.blue) < off
+
+export const isClose = isWithin(TOLERANCE)
+
+/** Whether two are the same but for how a computer counts. */
+export const isSame = isWithin(1e-6)
 
 /** The paints that would do most to turn a colour into another. */
 export const lackOf = (colour: Colour, wanted: Colour): readonly Colour[] => {
