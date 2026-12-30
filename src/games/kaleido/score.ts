@@ -1,5 +1,5 @@
-import type { Instruments } from "./instruments"
 import { BEYOND, INSIDE_OUT } from "./cuts"
+import type { Instruments } from "./instruments"
 import { BAR_BEATS, stageAt } from "./sim/stages"
 
 /** The beat is written in sixteenths. */
@@ -16,7 +16,13 @@ const inScale = (degree: number) =>
   MINOR[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7)
 
 /** The step of the scale that each bar of a stage is built on. */
-const ROOTS = [0, 0, 5, 2, 6, 4]
+const ROOTS = [0, 0, 5, 2, 6]
+/** The last bar leads on to the next stage, however many there are. */
+const LEADS_ON = 4
+const rootOf = ({ stage, sixteenth }: Pick<Moment, "stage" | "sixteenth">) => {
+  const bar = Math.floor(sixteenth / PER_BAR)
+  return stage > 0 && bar === stageAt(stage).bars - 1 ? LEADS_ON : ROOTS[bar]
+}
 /** Each crack lifts the music to another key, and each run begins in another. */
 const KEYS = [0, 3, 5, -4, -2, 1]
 const keyOf = ({ stage, run }: Pick<Moment, "stage" | "run">) =>
@@ -85,7 +91,7 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
   const bar = Math.floor(sixteenth / PER_BAR)
   const inBar = sixteenth % PER_BAR
   const inBeat = sixteenth % PER_BEAT
-  const root = ROOTS[bar]
+  const root = rootOf(moment)
   const key = keyOf({ stage, run })
   const note = (degree: number) => key + inScale(root + degree)
   /** A chord fills the bar, but for the breath. */
@@ -182,7 +188,7 @@ export const playGraze = (
   { stage, sixteenth, at, run }: Moment,
   before: number,
 ) => {
-  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
+  const root = rootOf({ stage, sixteenth })
   const chord = [0, 2, 4, 7, 9, 11, 14]
   const degree = root + chord[Math.min(before, chord.length - 1)]
   play.ting(to, at, keyOf({ stage, run }) + inScale(degree) + 24, 0.07)
@@ -194,7 +200,7 @@ export const playRecord = (
   to: AudioNode,
   { stage, sixteenth, at, run }: Moment,
 ) => {
-  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
+  const root = rootOf({ stage, sixteenth })
   for (const [i, degree] of [0, 2, 4, 7, 9].entries()) {
     const note = keyOf({ stage, run }) + inScale(root + degree) + 12
     play.glass(to, at + i * 0.06, note, 0.16, 0.7)
@@ -211,7 +217,7 @@ export const playArrival = (
   { stage, sixteenth, at, run }: Moment,
   stones: number,
 ) => {
-  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
+  const root = rootOf({ stage, sixteenth })
   const up = (Math.floor(sixteenth / PER_BEAT) % BAR_BEATS) * 2
   const note = (degree: number) =>
     keyOf({ stage, run }) + inScale(root + degree + up)
