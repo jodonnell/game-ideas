@@ -28,7 +28,8 @@ type Stroke = Readonly<{
 const HALF = { width: FIELD.width / 2, height: FIELD.height / 2 }
 /** Trails only light whole panes, so few pixels are enough. */
 const TRAILS_RESOLUTION = 0.5
-const GLASS_RESOLUTION = 1
+/** The glass is as sharp as the screen, up to this. */
+const SHARPEST = 1.5
 /** How much nearer to the middle all is drawn in a step. */
 const DRAWN = 0.011
 /** How far a new look spreads in a step. */
@@ -75,7 +76,7 @@ const createGlass = () => {
   let trails = newTexture(TRAILS_RESOLUTION)
   let nextTrails = newTexture(TRAILS_RESOLUTION)
   const fresh = newTexture(TRAILS_RESOLUTION, true)
-  const glass = newTexture(GLASS_RESOLUTION)
+  const glass = newTexture(1)
   const brush = new Graphics()
   const brushes = new Container({ children: [brush] })
   brush.position.set(HALF.width, HALF.height)
@@ -189,6 +190,13 @@ const createGlass = () => {
       light += (brightness - light) * 0.1
     },
     draw(renderer: Renderer, alpha: number) {
+      const sharp = Math.min(
+        SHARPEST,
+        Math.max(1, renderer.height / FIELD.height),
+      )
+      if (glass.source.resolution !== sharp) {
+        glass.resize(FIELD.width, FIELD.height, sharp)
+      }
       const { uniforms } = glassUniforms
       const { inward, along } = flowedBefore
       uniforms.uFlow.set(

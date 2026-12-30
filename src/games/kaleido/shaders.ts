@@ -197,6 +197,14 @@ void main() {
   color = mix(color * 0.8, light * (0.8 + 0.4 * pane.id), lit);
   color *= 1.0 + 0.5 * pane.slope;
 
+  // Each pane is cut at a slant along the lead, and the side towards the light from
+  // above shines. The slant is as wide on the screen for a large pane as for a small.
+  vec2 slant = vec2(dFdx(pane.edge), dFdy(pane.edge));
+  float steep = length(slant);
+  float onEdge = 1.0 - smoothstep(0.0, 1.0, (pane.edge - 0.04) / max(steep * 22.0, 0.0001));
+  float facing = dot(slant / max(steep, 0.0001), vec2(-0.5, 0.86));
+  color *= 1.0 + onEdge * (facing > 0.0 ? 1.1 * facing : 0.55 * facing);
+
   // However it is lit, it is never as bright as the darkest stone.
   color = min(color, vec3(0.72));
   color *= min(1.0, 0.4 / max(dot(color, vec3(0.299, 0.587, 0.114)), 0.001));
