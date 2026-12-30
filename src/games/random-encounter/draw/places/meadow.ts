@@ -13,7 +13,6 @@ const CLOUDS = [
   { x: 60, y: -300, size: 0.7 },
   { x: 430, y: -365, size: 1.2 },
 ]
-const FLOWERS = ["#fff6e0", "#ffd45c", "#ff9db0"]
 
 const paintTree = (g: Graphics, x: number, y: number, size: number) => {
   g.rect(x - 5 * size, y - 34 * size, 10 * size, 36 * size).fill("#8f8f86")
@@ -89,14 +88,6 @@ export const meadow: Place = {
       g.poly([x - 7, 54, x + ((x * 7) % 5), 54 - high, x + 7, 54]).fill(
         "#3f8a55",
       )
-    }
-    for (let i = 0; i < 46; i += 1) {
-      const x = ((i * 613) % WIDE) - WIDE / 2
-      const y = 56 + ((i * 29) % 26)
-      g.circle(x, y, 5)
-        .fill(FLOWERS[i % 3])
-        .circle(x, y, 2)
-        .fill("#d98a3a")
     }
   },
   stir(g, clock) {
