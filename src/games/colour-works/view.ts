@@ -22,10 +22,22 @@ import type { State } from "./sim/rules"
 const createCursor = () => {
   const cursor = new Container()
   const box = new Graphics()
-    .roundRect(-CELL / 2 + 1, -CELL / 2 + 1, CELL - 2, CELL - 2, 8)
-    .stroke({ width: 2.5, color: 0xffffff })
+  // Only its corners, so as not to hide what stands there.
+  const [far, near] = [CELL * 0.58, CELL * 0.32]
+  for (const [x, y] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    box
+      .moveTo(x * far, y * near)
+      .lineTo(x * far, y * far)
+      .lineTo(x * near, y * far)
+  }
+  box.stroke({ width: 3.5, color: 0xffffff, cap: "round", join: "round" })
   const ghost = createMachines()
-  ghost.machines.alpha = 0.5
+  ghost.machines.alpha = 0.6
   cursor.addChild(ghost.machines, box)
   return {
     cursor,
@@ -92,7 +104,7 @@ export const createView = (field: Container): View<State> => {
       picture.draw(now.factory, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
-      hints.draw(now, moment)
+      hints.draw(now.factory, moment)
       cursor.draw(now, time)
     },
     onStep(before, now) {
