@@ -1,33 +1,200 @@
-import { Container, Graphics } from "pixi.js"
+import { Container, Graphics, type Renderer } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
-import { ORBIT, TURN } from "./sim/circle"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { drawCrack } from "./cracks"
+import { drawShape } from "./danger"
+import { createBest, createFigures } from "./figures"
+import { theGlass } from "./glass"
+import { angleOf, pointAt } from "./polar"
+import { createStars } from "./selves"
+import { ORBIT, SECTOR, TURN } from "./sim/circle"
+import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
+import { pointsAt, type Shape } from "./sim/shapes"
+import { beatAt, STAGE_BEATS } from "./sim/stages"
+import { createSplinters } from "./splinters"
 
-const FULL_TURN = 2 * Math.PI
+/** The longest run since the page was opened, in steps. */
+let best = 0
 
-/** The way from one place to another, the short way round. */
+/** In the last beats of a stage, the next mirrors are shown, but not yet real. */
+const ANNOUNCED_BEATS = 4
+
+const isCalm = matchMedia("(prefers-reduced-motion: reduce)")
+
+/** From one place to another, the short way round. */
 const between = (from: number, to: number, alpha: number) => {
   const way = ((to - from + TURN * 1.5) % TURN) - TURN / 2
   return from + way * alpha
 }
 
+const tiltAt = (stage: number) => angleOf(mirrorsAt(stage)[0] ?? 0)
+
 export const createView = (field: Container): View<State> => {
-  const middle = new Container()
-  middle.position.set(FIELD.width / 2, FIELD.height / 2)
+  const { glass, sprite } = theGlass()
+  let renderer: Renderer | null = null
+  sprite.onRender = (by) => {
+    renderer = by
+  }
+
+  const cracks = new Graphics()
   const orbit = new Graphics()
     .circle(0, 0, ORBIT)
-    .stroke({ width: 2, color: "#5b6b86" })
-  const player = new Graphics()
-    .poly([0, -ORBIT - 15, 8, -ORBIT, 0, -ORBIT + 12, -8, -ORBIT])
-    .fill("#ffffff")
-  middle.addChild(orbit, player)
-  field.addChild(middle)
+    .stroke({ width: 6, color: "#07060c", alpha: 0.6 })
+    .circle(0, 0, ORBIT)
+    .stroke({ width: 1.5, color: "#a9c4f2", alpha: 0.6 })
+  const danger = new Graphics()
+  const ghosts = createStars(false)
+  const selves = createStars(true)
+  const splinters = createSplinters()
+  const ended = createFigures(52, 0.5)
+  ended.element.y = -26
+  const middle = new Container({
+    x: FIELD.width / 2,
+    y: FIELD.height / 2,
+    children: [
+      cracks,
+      orbit,
+      danger,
+      ghosts.element,
+      selves.element,
+      splinters.element,
+      ended.element,
+    ],
+  })
+
+  const time = createFigures(60, 0)
+  time.element.position.set(44, 40)
+  const bestWord = createBest(13)
+  bestWord.position.set(46, 125)
+  const bestTime = createFigures(20, 0)
+  bestTime.element.position.set(106, 121)
+  field.addChild(sprite, middle, time.element, bestWord, bestTime.element)
+
+  glass.change(0, 0)
+  /** What the last run left behind. It goes back to where it came from. */
+  let leaving: { shapes: readonly Shape[]; time: number } = {
+    shapes: [],
+    time: 0,
+  }
+  let sinceLeft = 100
+  /** How hard the picture is hit, from 1 down to 0. */
+  let punch = 0
+
+  const paint = (state: State, stage: number) => {
+    for (const [i, place] of selvesAt(state.place, stage).entries()) {
+      const spot = { angle: angleOf(place), radius: ORBIT }
+      glass.paint(spot, 15, i === 0 ? 0 : 1, 0.9)
+    }
+    for (const shape of state.shapes) {
+      const radius = pointsAt(shape, state.lasted)
+      if (radius > 460 || radius < 40) continue
+      for (let i = 0; i < shape.stones; i += 1) {
+        const place = shape.place + (i + 0.5 - shape.stones / 2) * SECTOR
+        glass.paint({ angle: angleOf(place), radius }, 8, 1, 0.5)
+      }
+    }
+  }
+
+  const onHit = ({ hit, place, lasted }: State) => {
+    if (!hit) return
+    const self = selvesAt(place, beatAt(lasted).stage)[hit.self]
+    const at = pointAt(angleOf(self), ORBIT)
+    splinters.burst({ at, count: 46, speed: 11, size: 13, color: "#ffffff" })
+    splinters.burst({ at, count: 18, speed: 7, size: 10, color: "#ffb13d" })
+    punch = 1
+  }
+  const onCrack = (state: State, stage: number) => {
+    glass.change(stage, tiltAt(stage))
+    for (const place of selvesAt(state.place, stage).slice(1)) {
+      const at = pointAt(angleOf(place), ORBIT)
+      splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#c8f6ff" })
+    }
+    for (const mirror of mirrorsAt(stage)) {
+      for (let i = -6; i <= 6; i += 1) {
+        const at = pointAt(angleOf(mirror), i * 60)
+        splinters.burst({ at, count: 5, speed: 8, size: 12, color: "#a9c4f2" })
+      }
+    }
+    punch = 0.7
+  }
 
   return {
     draw(before, now, alpha) {
-      player.rotation =
-        (between(before.place, now.place, alpha) / TURN) * FULL_TURN
+      if (renderer) glass.draw(renderer, alpha)
+      const at = now.hit
+        ? now.lasted
+        : now.lasted - 1 + (now.lasted === 0 ? 1 : alpha)
+      const { stage, beat } = beatAt(now.lasted)
+      const place = between(before.place, now.place, alpha)
+      const announced = Math.max(
+        0,
+        (beat - STAGE_BEATS + ANNOUNCED_BEATS) / ANNOUNCED_BEATS,
+      )
+
+      middle.scale.set(1 + 0.05 * punch * punch)
+      const shake = isCalm.matches ? 0 : 9 * punch * punch
+      middle.position.set(
+        FIELD.width / 2 + (Math.random() - 0.5) * shake,
+        FIELD.height / 2 + (Math.random() - 0.5) * shake,
+      )
+
+      const here = selvesAt(place, stage)
+      selves.show(here.filter((_, i) => i !== now.hit?.self))
+      ghosts.show(announced > 0 ? selvesAt(place, stage + 1).slice(1) : [])
+
+      cracks.clear()
+      for (const mirror of mirrorsAt(stage)) drawCrack(cracks, mirror, 1)
+      for (const mirror of mirrorsAt(stage + 1)) {
+        drawCrack(cracks, mirror, announced)
+      }
+
+      danger.clear()
+      const gone = sinceLeft - 1 + alpha
+      if (gone < 24) {
+        const earlier = { time: leaving.time - gone * 5, hasHit: false }
+        for (const shape of leaving.shapes) {
+          drawShape(danger, shape, { ...earlier, alpha: 0.5 - gone / 48 })
+        }
+      }
+      now.shapes.forEach((shape, i) => {
+        const hasHit = now.hit?.shape === i
+        const isAside = now.hit !== null && !hasHit
+        drawShape(danger, shape, {
+          time: at,
+          alpha: isAside ? 0.35 : 1,
+          hasHit,
+        })
+      })
+      splinters.draw()
+
+      time.element.visible = now.hit === null
+      ended.element.visible = now.hit !== null
+      time.show(now.lasted, STEPS_PER_SECOND)
+      ended.show(now.lasted, STEPS_PER_SECOND)
+      bestTime.show(best, STEPS_PER_SECOND)
+    },
+    onStep(before, now) {
+      const { stage, beat } = beatAt(now.lasted)
+      if (now.hit && !before.hit) {
+        onHit(now)
+        best = Math.max(best, now.lasted)
+      }
+      if (before.hit && !now.hit) {
+        leaving = { shapes: before.shapes, time: before.lasted }
+        sinceLeft = 0
+        glass.change(0, 0)
+      } else if (stage !== beatAt(before.lasted).stage) onCrack(now, stage)
+      sinceLeft += 1
+      punch = Math.max(0, punch - 0.06)
+      splinters.step()
+
+      if (now.hit === null) paint(now, stage)
+      const pace = isCalm.matches ? 0.3 : 0.55 + 2 * Math.exp(-5 * (beat % 1))
+      if (renderer) {
+        glass.step(renderer, now.hit ? 0.15 : pace, now.hit ? 0.5 : 1)
+      }
     },
   }
 }

@@ -16,7 +16,7 @@ export const dangerIn = (
     const step = from + i
     // Its points come first, so where they don't hit, none of it does.
     const near = shapes.filter((shape) =>
-      hits(shape, shape.place + (shape.teeth % 2 ? 0 : SECTOR / 2), step),
+      hits(shape, shape.place + (shape.stones % 2 ? 0 : SECTOR / 2), step),
     )
     if (near.length === 0) return PLACES.map(() => false)
     const isHit = PLACES.map((place) =>

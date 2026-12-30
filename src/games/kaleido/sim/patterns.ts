@@ -169,14 +169,14 @@ type Coming = Readonly<{
   isFlipped: boolean
 }>
 
-/** Neighbours come in together, as one shape with several teeth. */
+/** Neighbours come in together, as one shape with several stones. */
 const together = (sectors: readonly number[]) =>
   sectors
     .filter((sector) => !sectors.includes(sectorAt(sector - 1)))
     .map((first) => {
-      let teeth = 1
-      while (sectors.includes(sectorAt(first + teeth))) teeth += 1
-      return { first, teeth }
+      let stones = 1
+      while (sectors.includes(sectorAt(first + stones))) stones += 1
+      return { first, stones }
     })
 
 export const shapesOf = (
@@ -190,9 +190,9 @@ export const shapesOf = (
       blocked.map((sector) =>
         sectorAt((isFlipped ? SECTORS - sector : sector) + turned),
       ),
-    ).map(({ first, teeth }) => ({
-      place: placeAt(mirror + (first + (teeth - 1) / 2) * SECTOR),
-      teeth,
+    ).map(({ first, stones }) => ({
+      place: placeAt(mirror + (first + (stones - 1) / 2) * SECTOR),
+      stones,
       arrives: starts + beat * beatSteps,
       speed,
       lasts: beats * beatSteps,

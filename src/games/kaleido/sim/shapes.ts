@@ -1,11 +1,11 @@
 import { distance, ORBIT, SECTOR } from "./circle"
 
-/** A row of teeth that comes in from the edge, with its points to the middle. */
+/** A row of cut stones that comes in from the edge, with their points to the middle. */
 export type Shape = Readonly<{
   /** The place its middle comes in at. */
   place: number
-  /** How many sectors wide it is. */
-  teeth: number
+  /** How many stones it has. Each is a sector wide. */
+  stones: number
   /** The step in which its points reach the circle. */
   arrives: number
   /** How far it comes in a step. */
@@ -14,32 +14,34 @@ export type Shape = Readonly<{
   lasts: number
 }>
 
-/** How far a tooth is cut in at its sides. */
-const CUT = 14
-/** How long a short shape is from its points to its back. */
-const DEPTH = 30
+/** How far a stone is cut in at its sides, before and behind. */
+export const CUT = 12
+/** How long a short shape is, from point to point. */
+const DEPTH = 34
 /** How far a self reaches in and out. It is a little less than it looks. */
 const REACH = 8
 
 /** How far a shape's points are from the middle. */
-const pointsAt = ({ arrives, speed }: Shape, step: number): number =>
+export const pointsAt = ({ arrives, speed }: Shape, step: number): number =>
   ORBIT + (arrives - step) * speed
 
 /** How far its back is behind its points. */
-const depthOf = ({ lasts, speed }: Shape): number => DEPTH + lasts * speed
+export const depthOf = ({ lasts, speed }: Shape): number =>
+  DEPTH + lasts * speed
 
 /** Whether a shape hits a self at a place. */
 export const hits = (shape: Shape, place: number, step: number): boolean => {
-  const half = (shape.teeth * SECTOR) / 2
+  const half = (shape.stones * SECTOR) / 2
   const aside = distance(shape.place, place)
   if (aside > half) return false
-  // From the middle of the nearest tooth, from 0 to 1
-  const inTooth = (half - aside) % SECTOR
-  const fromPoint = Math.abs(inTooth - SECTOR / 2) / (SECTOR / 2)
+  // From the middle of the nearest stone, from 0 to 1
+  const inStone = (half - aside) % SECTOR
+  const fromPoint = Math.abs(inStone - SECTOR / 2) / (SECTOR / 2)
+  const cut = fromPoint * CUT
   const points = pointsAt(shape, step)
   return (
-    points + fromPoint * CUT < ORBIT + REACH &&
-    points + depthOf(shape) > ORBIT - REACH
+    points + cut < ORBIT + REACH &&
+    points + depthOf(shape) - cut > ORBIT - REACH
   )
 }
 
