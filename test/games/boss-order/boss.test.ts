@@ -563,6 +563,15 @@ describe("getting angry", () => {
     }
   })
 
+  it("stops everything for as long if it hurts the player just then", () => {
+    const start = almost("rest", "roll")
+    const { x } = start.boss
+    const now = step({ ...start, player: { ...start.player, x } }, NO_INPUT)
+    expect(isAngry(now.boss)).toBe(true)
+    expect(now.player.health).toBe(PLAYER.health - 1)
+    expect(now.stopped).toBe(STOP_STEPS.angry)
+  })
+
   it("doesn't break off a roll that is on its way", () => {
     const { boss } = step(almost("attack", "roll"), NO_INPUT)
     expect(isAngry(boss)).toBe(true)

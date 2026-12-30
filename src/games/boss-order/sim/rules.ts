@@ -66,12 +66,16 @@ export const isOver = ({ player, boss }: State) =>
 export const hitsOn = (boss: Boss, bullets: readonly Bullet[]) =>
   flyOn(bullets).filter((bullet) => isInBoss(bullet, boss))
 
+/** Those that fly on past it. */
+const missesOf = (boss: Boss, bullets: readonly Bullet[]) =>
+  flyOn(bullets).filter((bullet) => !isInBoss(bullet, boss))
+
 const shootOn = (state: State): State => {
   const { player, boss } = state
   const damage = hitsOn(boss, state.bullets)
     .map((bullet) => damageOf(bullet, boss))
     .reduce((sum, each) => sum + each, 0)
-  const missed = flyOn(state.bullets).filter((each) => !isInBoss(each, boss))
+  const missed = missesOf(boss, state.bullets)
   const struck = loseHealth(boss, damage)
   const turnsAngry = isAngry(struck) && !isAngry(boss)
   return {
@@ -96,7 +100,9 @@ const strike = (state: State): State => {
   ]
   const met = dangers.find((each) => isTouching(player, each, each.reach))
   if (!met) return state
-  return { ...state, stopped: STOP_STEPS.hurt, player: hurt(player, met.x) }
+  // It may have got angry in the same step, which is a longer stop.
+  const stopped = Math.max(state.stopped, STOP_STEPS.hurt)
+  return { ...state, stopped, player: hurt(player, met.x) }
 }
 
 /** Without a player to fight, the boss begins nothing more. */
@@ -142,7 +148,7 @@ const rest = (state: State): State => {
     ...moveBoss(state, null),
     stepsOver: state.stepsOver + 1,
     player: stepPlayer(player, NO_INPUT),
-    bullets: flyOn(state.bullets),
+    bullets: missesOf(state.boss, state.bullets),
   }
 }
 

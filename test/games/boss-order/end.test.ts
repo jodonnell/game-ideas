@@ -59,6 +59,15 @@ describe("the end", () => {
     expect(later.player.x).toBeLessThanOrEqual(over.player.x)
   })
 
+  it("lets no shot fly through a boss that has won", () => {
+    const start = nearlyLost()
+    const over = untilOver(start, NO_INPUT)
+    const { x, y } = over.boss
+    const bullets = [{ x: x - BOSS.reach, y, direction: 1 as const }]
+    const later = after({ ...over, bullets }, NO_INPUT, STOP_STEPS.end + 1)
+    expect(later.bullets).toEqual([])
+  })
+
   it("forgets what the player still wanted to do", () => {
     const start = nearlyWon()
     const player = { ...start.player, untilShot: FIRE_STEPS }
