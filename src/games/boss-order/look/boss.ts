@@ -28,6 +28,9 @@ const TURN = Math.PI * 2
 export const BREAK_STEPS = 62
 const GLOAT_STEPS = 90
 const RAYS = 9
+/** So many are there before it is beaten, once little of it is left. */
+const LEAKS = 4
+export const isBreaking = ({ health }: Boss) => health <= BOSS.health / 4
 const RAY = { length: 1300, width: 130 } as const
 const TEETH = 4
 /** As far out as nothing ever breaks off. */
@@ -414,11 +417,13 @@ export const createBossLook = () => {
 
       rays.position.y = -BOSS.reach
       // Light breaks out of it, in more and more places.
+      const leaks = breaking === 0 && isBreaking(now)
+      const flicker = 0.24 + 0.08 * Math.sin(time * 0.3)
       rays.children.forEach((ray, i) => {
-        ray.visible = i < breaking * RAYS
-        ray.rotation = i * 2.4 + time * 0.012
-        ray.scale.set(0.3 + 0.9 * breaking, 0.3 + 0.9 * breaking)
-        ray.alpha = 0.5 + 0.5 * breaking
+        ray.visible = leaks ? i < LEAKS : i < breaking * RAYS
+        ray.rotation = i * 2.4 + (leaks ? turned : time * 0.012)
+        ray.scale.set(leaks ? flicker : 0.3 + 0.9 * breaking)
+        ray.alpha = leaks ? 0.7 : 0.5 + 0.5 * breaking
       })
       if (breaking > 0) stone.flash.alpha = breaking ** 3 * 0.9
 

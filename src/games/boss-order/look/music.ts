@@ -1,9 +1,10 @@
 import { playSound } from "@/src/session/sound"
 import { isAngry } from "../sim/boss"
+import { isBreaking } from "./boss"
 import type { State } from "../sim/rules"
 
 /** Steps from one note to the next, eight to a bar. */
-const PACE = { calm: 13, angry: 10 } as const
+const PACE = { calm: 13, angry: 10, breaking: 8 } as const
 
 /** Notes as halftones above the lowest A, or null for a rest. */
 const BASS = [
@@ -72,7 +73,8 @@ export const createMusic = () => {
       stepsLeft -= 1
       if (stepsLeft > 0) return
       const angry = isAngry(boss)
-      stepsLeft = angry ? PACE.angry : PACE.calm
+      const pace = isBreaking(boss) ? "breaking" : angry ? "angry" : "calm"
+      stepsLeft = PACE[pace]
       playBeat(angry)
       beat += 1
     },
