@@ -4,7 +4,7 @@ import { FIELD } from "@/src/sim/field"
 const FONT = "Open Sans"
 
 /** Nothing is said farther out than this, where it would be cut off. */
-const EDGE = 300
+const EDGE = 325
 export const inPicture = (x: number): number =>
   Math.max(EDGE, Math.min(FIELD.width - EDGE, x))
 
