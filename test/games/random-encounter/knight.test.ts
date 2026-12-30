@@ -39,6 +39,17 @@ describe("a knight", () => {
     expect(after(done, NO_INPUT, 2).player.act).toBe("light")
   })
 
+  it("doesn't spoil a light one that somebody else took", () => {
+    const start = step(
+      withAnother(facing(CLOSE, "slime"), CLOSE + 10, "knight"),
+      LIGHT,
+    )
+    const hit = until(start, ({ stop }) => stop > 0)
+    expect(hit.landed.map(({ isBlocked }) => isBlocked)).toEqual([false, true])
+    const done = until(hit, ({ stop }) => stop === 0, HEAVY)
+    expect(after(done, NO_INPUT, 2).player.act).toBe("heavy")
+  })
+
   it("can be thrown, and has no shield from then on", () => {
     const start = facing(CLOSE, "knight")
     const thrown = until(

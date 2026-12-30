@@ -172,7 +172,13 @@ export const landBlows = (fighters: readonly Fighter[]) => {
       if (!attack || !isDirect || !reaches(from, to)) continue
       const struck = strikeOrBlock(to, attack, from.facing)
       const { isBlocked } = struck
-      const after = { ...from, isBlocked, hit: [...from.hit, to.id] }
+      // It is blocked only if nobody took it.
+      const hasHit = from.hit.length > 0 && !from.isBlocked
+      const after = {
+        ...from,
+        isBlocked: isBlocked && !hasHit,
+        hit: [...from.hit, to.id],
+      }
       now[i] = attack.leap > 0 ? bounced(after) : after
       now[j] = struck.fighter
       const how = from.act as AttackName
