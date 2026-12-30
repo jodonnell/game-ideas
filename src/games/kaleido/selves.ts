@@ -1,10 +1,10 @@
 import { Container, Graphics } from "pixi.js"
-import { angleOf, pointAt } from "./polar"
+import { angleOf, pointAt, type Point } from "./polar"
 import { distance, ORBIT } from "./sim/circle"
 
 /** A star, the only shape on the screen that curves in between its points. */
-const STAR = [0, -24, 5, -6, 13, 0, 5, 6, 0, 19, -5, 6, -13, 0, -5, -6]
-const RIGHT_HALF = [0, -24, 5, -6, 13, 0, 5, 6, 0, 19]
+const STAR = [0, -32, 7, -8, 18, 0, 7, 8, 0, 26, -7, 8, -18, 0, -7, -8]
+const RIGHT_HALF = [0, -32, 7, -8, 18, 0, 7, 8, 0, 26]
 const DARK = "#07060c"
 
 /** What a self looks like: a star of light, or only its outline if not yet real. */
@@ -12,37 +12,56 @@ const newStar = (isReal: boolean) =>
   isReal
     ? new Graphics()
         .poly(STAR)
-        .stroke({ width: 9, color: DARK, join: "round" })
+        .stroke({ width: 10, color: DARK, join: "round" })
         .fill("#ffffff")
         .poly(RIGHT_HALF)
         .fill("#c8f6ff")
     : new Graphics()
         .poly(STAR)
-        .stroke({ width: 7, color: DARK, join: "round" })
+        .stroke({ width: 8, color: DARK, join: "round" })
         .poly(STAR)
-        .stroke({ width: 2, color: "#ffffff", join: "round" })
+        .stroke({ width: 2.5, color: "#ffffff", join: "round" })
 
-/** As many stars as there are places to show them at. */
+/** Where a star is: at its angle on the circle, or on the way there from a point. */
+type Star = Readonly<{ angle: number; point: Point }>
+
+export const onCircle = (place: number): Star => {
+  const angle = angleOf(place)
+  return { angle, point: pointAt(angle, ORBIT) }
+}
+
+/** On the straight way through the glass from one star to another, from 0 to 1. */
+export const onTheWay = (from: Star, to: Star, part: number): Star => ({
+  angle: to.angle,
+  point: {
+    x: from.point.x + (to.point.x - from.point.x) * part,
+    y: from.point.y + (to.point.y - from.point.y) * part,
+  },
+})
+
+/** As many stars as there are to show. */
 export const createStars = (isReal: boolean) => {
   const element = new Container()
-  const stars: Graphics[] = []
+  const all: Graphics[] = []
   return {
     element,
-    show(places: readonly number[]) {
-      while (stars.length < places.length) {
+    show(stars: readonly Star[]) {
+      while (all.length < stars.length) {
         const star = newStar(isReal)
-        stars.push(star)
+        all.push(star)
         element.addChild(star)
       }
-      for (const [i, star] of stars.entries()) {
-        star.visible = i < places.length
+      for (const [i, star] of all.entries()) {
+        star.visible = i < stars.length
         if (!star.visible) continue
-        const angle = angleOf(places[i])
-        star.position.copyFrom(pointAt(angle, ORBIT))
+        const { angle, point } = stars[i]
+        star.position.copyFrom(point)
         // Two selves in one place are a star with twice the points.
-        const isDouble = places
+        const isDouble = stars
           .slice(0, i)
-          .some((place) => distance(place, places[i]) < 0.5)
+          .some(
+            ({ point: { x, y } }) => Math.hypot(point.x - x, point.y - y) < 5,
+          )
         star.rotation = angle + (isDouble ? Math.PI / 4 : 0)
       }
     },
@@ -52,33 +71,10 @@ export const createStars = (isReal: boolean) => {
 /** Shows which of the selves is steered. */
 export const createMark = () =>
   new Graphics()
-    .circle(0, 0, 25)
-    .stroke({ width: 5, color: DARK, alpha: 0.7 })
-    .circle(0, 0, 25)
-    .stroke({ width: 2, color: "#c8f6ff" })
-
-/** Light that goes from the player through the mirrors to their reflections. */
-export const drawTies = (
-  graphics: Graphics,
-  [player, ...reflections]: readonly number[],
-  { beat, alpha }: Readonly<{ beat: number; alpha: number }>,
-) => {
-  const from = pointAt(angleOf(player), ORBIT)
-  const gone = beat % 1
-  for (const place of reflections) {
-    const to = pointAt(angleOf(place), ORBIT)
-    graphics
-      .moveTo(from.x, from.y)
-      .lineTo(to.x, to.y)
-      .stroke({ width: 2, color: "#c8f6ff", alpha: alpha * 0.45 })
-      .circle(
-        from.x + (to.x - from.x) * gone,
-        from.y + (to.y - from.y) * gone,
-        4,
-      )
-      .fill({ color: "#ffffff", alpha })
-  }
-}
+    .circle(0, 0, 34)
+    .stroke({ width: 7, color: DARK, alpha: 0.7 })
+    .circle(0, 0, 34)
+    .stroke({ width: 3, color: "#c8f6ff" })
 
 /** The way that each self has just come, thinner the longer ago. */
 export const drawWakes = (
@@ -97,7 +93,7 @@ export const drawWakes = (
         .moveTo(from.x, from.y)
         .lineTo(to.x, to.y)
         .stroke({
-          width: 9 * fresh,
+          width: 12 * fresh,
           color: "#8fe9ff",
           alpha: fresh,
           cap: "round",

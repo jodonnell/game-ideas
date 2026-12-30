@@ -7,11 +7,16 @@ import { drawShape } from "./danger"
 import { createFigures, createWords } from "./figures"
 import { theGlass } from "./glass"
 import { angleOf, pointAt } from "./polar"
-import { createMark, createStars, drawTies, drawWakes } from "./selves"
+import {
+  createMark,
+  createStars,
+  drawWakes,
+  onCircle,
+  onTheWay,
+} from "./selves"
 import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
-import type { Shape } from "./sim/shapes"
 import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
@@ -22,11 +27,13 @@ let best = 0
 /** In the last beats of a stage, the next cracks grow in from the rim. */
 const ANNOUNCED_BEATS = 4
 
-/** Once the last stones are gone, the next reflections show, but aren't yet real. */
-const FORESEEN_BEATS = 1.5
-
-/** For how long after a crack light ties the player to their reflections. */
-const TIED_BEATS = 4
+/**
+ * Once the last stones are gone, the reflections go to where they will be next. A
+ * new one comes out of the player.
+ */
+const LEAVING_BEATS = 1.5
+/** They are there a little before the crack makes them real. */
+const THERE_BEATS = 0.4
 
 /** For how many steps a self leaves a wake. */
 const WAKE_STEPS = 12
@@ -51,6 +58,8 @@ const between = (from: number, to: number, alpha: number) => {
   return from + way * alpha
 }
 
+const smooth = (part: number) => part * part * (3 - 2 * part)
+
 const tiltAt = (stage: number) => angleOf(mirrorsAt(stage)[0] ?? 0)
 
 export const createView = (field: Container): View<State> => {
@@ -67,21 +76,20 @@ export const createView = (field: Container): View<State> => {
     .circle(0, 0, ORBIT)
     .stroke({ width: 1.5, color: "#a9c4f2", alpha: 0.6 })
   const danger = new Graphics()
-  const ties = new Graphics()
   const wakes = new Graphics()
   const mark = createMark()
   const ghosts = createStars(false)
   const selves = createStars(true)
   const splinters = createSplinters()
-  const ended = createFigures(46, 0.5)
-  ended.element.y = -30
-  const record = createWords("new best", 10, 0.5)
-  record.y = -50
-  const hint = createWords("space", 10, 0.5)
-  hint.y = 34
+  const ended = createFigures(62, 0.5)
+  ended.element.y = -36
+  const record = createWords("new best", 14, 0.5)
+  record.y = -66
+  const hint = createWords("space", 14, 0.5)
+  hint.y = 46
   const end = new Container({
     children: [
-      new Graphics().circle(0, 0, 78).fill({ color: "#07060c", alpha: 0.85 }),
+      new Graphics().circle(0, 0, 104).fill({ color: "#07060c", alpha: 0.85 }),
       ended.element,
       record,
       hint,
@@ -93,7 +101,6 @@ export const createView = (field: Container): View<State> => {
     children: [
       cracks,
       orbit,
-      ties,
       wakes,
       danger,
       mark,
@@ -117,12 +124,6 @@ export const createView = (field: Container): View<State> => {
   let music: ReturnType<typeof theMusic> = null
   middle.on("destroyed", () => music?.stop())
 
-  /** What the last run left behind. It goes back to where it came from. */
-  let leaving: { shapes: readonly Shape[]; time: number } = {
-    shapes: [],
-    time: 0,
-  }
-  let sinceLeft = 100
   let isRecord = false
   /** Where the player was in the last steps. */
   let trail: number[] = []
@@ -136,7 +137,7 @@ export const createView = (field: Container): View<State> => {
       const from = angleOf(between(place, last[i], 1))
       const hasMoved = from !== to
       const color = i === 0 ? 0 : 1
-      glass.paint({ from, to, radius: ORBIT, width: 14, color, alpha: 1 })
+      glass.paint({ from, to, radius: ORBIT, width: 20, color, alpha: 1 })
       // Thrown to the rim, it is drawn in over all of the glass.
       for (const radius of RIMS) {
         const width = radius * (hasMoved ? 0.14 : 0.05)
@@ -154,7 +155,7 @@ export const createView = (field: Container): View<State> => {
         return distance(shape.place, self) <= edge + CLOSE
       })
       if (!isClose) continue
-      const at = pointAt(angleOf(self), ORBIT + 8)
+      const at = pointAt(angleOf(self), ORBIT + 10)
       splinters.burst({ at, count: 9, speed: 6, size: 6, color: "#ffffff" })
       music?.graze()
     }
@@ -182,8 +183,9 @@ export const createView = (field: Container): View<State> => {
       const at = pointAt(angleOf(place), ORBIT)
       splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#c8f6ff" })
     }
+    // Out of the way of the selves
     for (const mirror of mirrorsAt(stage)) {
-      for (let i = -6; i <= 6; i += 1) {
+      for (const i of [-8, -7, -6, -5, -4, 4, 5, 6, 7, 8]) {
         const at = pointAt(angleOf(mirror), i * 60)
         splinters.burst({ at, count: 5, speed: 8, size: 12, color: "#a9c4f2" })
       }
@@ -204,7 +206,6 @@ export const createView = (field: Container): View<State> => {
       const jolts = Math.max(0, Math.floor(ANNOUNCED_BEATS - left))
       const jolt = 1 - Math.exp(-8 * (beat % 1))
       const given = left < ANNOUNCED_BEATS ? jolts + jolt : 0
-      const isForeseen = left < FORESEEN_BEATS
       glass.slip(mirrorsAt(stage + 1).map(angleOf), now.hit ? 0 : 7 * given)
 
       middle.scale.set(1 + 0.05 * punch * punch)
@@ -214,11 +215,19 @@ export const createView = (field: Container): View<State> => {
         FIELD.height / 2 + (Math.random() - 0.5) * shake,
       )
 
-      const here = selvesAt(place, stage)
-      const next = selvesAt(place, stage + 1)
-      selves.show(here.filter((_, i) => i !== now.hit?.self))
-      ghosts.show(isForeseen ? next.slice(1) : [])
-      mark.visible = stage > 0 && now.hit?.self !== 0
+      const here = selvesAt(place, stage).map(onCircle)
+      const isLeaving = !now.hit && left < LEAVING_BEATS
+      const real = isLeaving ? here.slice(0, 1) : here
+      selves.show(real.filter((_, i) => i !== now.hit?.self))
+      const [, ...next] = selvesAt(place, stage + 1).map(onCircle)
+      const gone = (LEAVING_BEATS - left) / (LEAVING_BEATS - THERE_BEATS)
+      const part = smooth(Math.min(1, gone))
+      ghosts.show(
+        isLeaving
+          ? next.map((to, i) => onTheWay(here[i + 1] ?? here[0], to, part))
+          : here.filter((_, i) => i === now.hit?.self),
+      )
+      mark.visible = stage > 0
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
       wakes.clear()
       if (!now.hit) {
@@ -227,11 +236,6 @@ export const createView = (field: Container): View<State> => {
           wakes,
           way.map((each) => selvesAt(each, stage)),
         )
-      }
-      ties.clear()
-      if (!now.hit && isForeseen) drawTies(ties, next, { beat, alpha: 1 })
-      else if (!now.hit && beat < TIED_BEATS) {
-        drawTies(ties, here, { beat, alpha: 1 - beat / TIED_BEATS })
       }
 
       if (renderer) glass.draw(renderer, alpha)
@@ -249,13 +253,6 @@ export const createView = (field: Container): View<State> => {
       }
 
       danger.clear()
-      const gone = sinceLeft - 1 + alpha
-      if (gone < 24) {
-        const drawing = { time: leaving.time - gone * 9, isReal: false }
-        for (const shape of leaving.shapes) {
-          drawShape(danger, shape, { ...drawing, hasHit: false })
-        }
-      }
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
         const isReal = now.hit === null || hasHit
@@ -263,6 +260,7 @@ export const createView = (field: Container): View<State> => {
       })
       splinters.draw()
 
+      time.element.visible = now.hit === null
       time.show(now.lasted, STEPS_PER_SECOND)
       bestWord.visible = best > 0
       bestTime.element.visible = best > 0
@@ -287,15 +285,12 @@ export const createView = (field: Container): View<State> => {
       }
       if (before.hit && !now.hit) {
         trail = []
-        leaving = { shapes: before.shapes, time: before.lasted }
-        sinceLeft = 0
         glass.change(0, 0)
         music?.begin()
       } else if (stage !== beatAt(before.lasted).stage) {
         onCrack(now, stage)
         music?.crack()
       }
-      sinceLeft += 1
       punch = Math.max(0, punch - 0.06)
       splinters.step()
 
