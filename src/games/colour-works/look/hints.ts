@@ -49,6 +49,23 @@ const toInlet = (part: number, { x, y }: Vector): Line => {
   return y === inlet.y ? [{ x, y }, end] : [{ x, y }, { x, y: inlet.y }, end]
 }
 
+/** Into a mixer from above or below, or from the left if it is taken there. */
+const intoMixer = (
+  things: Factory["things"],
+  mixer: number,
+  shore: Vector,
+): Line => {
+  const middle = centreOf(mixer)
+  const side: Side = shore.y < middle.y ? "up" : "down"
+  const thing = things[mixer]
+  const isOut = thing?.kind === "mixer" && thing.to === side
+  if (!isOut && !feedsOf(things, mixer).includes(side)) {
+    return [shore, { x: middle.x, y: shore.y }, middle]
+  }
+  const x = middle.x - 2 * CELL
+  return [shore, { x, y: shore.y }, { x, y: middle.y }, middle]
+}
+
 /** The pump or mixer that a line of belts comes from, into a cell. */
 const sourceOf = (
   things: Factory["things"],
@@ -104,7 +121,6 @@ const hintFor = ({ factory, drag }: State, hasKeys: boolean): Hint | null => {
       click: FIRST_MIXER,
     }
   }
-  const middle = centreOf(mixer)
   const mixes = things.map((thing) =>
     thing?.kind === "mixer" ? thing.colour : null,
   )
@@ -128,11 +144,7 @@ const hintFor = ({ factory, drag }: State, hasKeys: boolean): Hint | null => {
           : paints.includes(BLUE)
             ? "Now yellow"
             : "Now blue",
-      lines: shores.map((shore) => [
-        shore,
-        { x: middle.x, y: shore.y },
-        middle,
-      ]),
+      lines: shores.map((shore) => intoMixer(things, mixer, shore)),
     }
   }
   const green = mixes.findIndex((mix) => mix && isClose(mix, PARTS[1].wants))
