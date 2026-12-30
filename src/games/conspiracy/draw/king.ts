@@ -129,6 +129,141 @@ const DAY = 0xfff6dc
 const SHADE = 0xcfcfda
 const DARK = 0x0c0710
 
+/** How he goes to pieces: large ones and small ones, with what was on them */
+const PIECES: readonly Readonly<{
+  corners: readonly (readonly [number, number])[]
+  isShaded?: boolean
+}>[] = [
+  // Above his left eye, above the right one, and in between
+  {
+    corners: [
+      [-215, -330],
+      [-20, -330],
+      [-60, -190],
+      [-170, -205],
+      [-290, -170],
+    ],
+  },
+  {
+    corners: [
+      [-20, -330],
+      [230, -330],
+      [285, -170],
+      [150, -215],
+      [40, -210],
+    ],
+  },
+  {
+    corners: [
+      [-20, -330],
+      [40, -210],
+      [-10, -130],
+      [-60, -190],
+    ],
+    isShaded: true,
+  },
+  // His eyes
+  {
+    corners: [
+      [-290, -170],
+      [-170, -205],
+      [-60, -190],
+      [-10, -130],
+      [-60, 20],
+      [-200, 90],
+      [-330, -20],
+    ],
+  },
+  {
+    corners: [
+      [40, -210],
+      [150, -215],
+      [285, -170],
+      [330, -20],
+      [215, 95],
+      [70, 10],
+      [-10, -130],
+    ],
+  },
+  // His nose, his cheeks and his mouth
+  {
+    corners: [
+      [-10, -130],
+      [70, 10],
+      [95, 118],
+      [0, 128],
+      [-100, 118],
+      [-60, 20],
+    ],
+  },
+  {
+    corners: [
+      [-330, -20],
+      [-200, 90],
+      [-60, 20],
+      [-100, 118],
+      [-215, 150],
+      [-205, 255],
+      [-380, 280],
+      [-355, 130],
+    ],
+    isShaded: true,
+  },
+  {
+    corners: [
+      [70, 10],
+      [215, 95],
+      [330, -20],
+      [360, 130],
+      [385, 280],
+      [205, 250],
+      [215, 145],
+      [95, 118],
+    ],
+  },
+  {
+    corners: [
+      [-215, 150],
+      [-100, 118],
+      [0, 128],
+      [95, 118],
+      [215, 145],
+      [205, 250],
+      [120, 300],
+      [0, 300],
+      [-120, 300],
+      [-205, 255],
+    ],
+  },
+  // And his chin
+  {
+    corners: [
+      [-380, 280],
+      [-205, 255],
+      [-120, 300],
+      [0, 300],
+      [20, 430],
+      [-400, 430],
+    ],
+  },
+  {
+    corners: [
+      [0, 300],
+      [120, 300],
+      [205, 250],
+      [385, 280],
+      [410, 430],
+      [20, 430],
+    ],
+    isShaded: true,
+  },
+]
+const [LEFT_EYE, RIGHT_EYE, NOSE, MOUTH] = [3, 4, 5, 8]
+/** Where the spoon goes into him */
+const STRUCK = { x: -60, y: 110 }
+const NOSE_AT = { x: 0, y: 40 }
+const MOUTH_AT = { x: 0, y: 158 }
+
 /**
  * The mountain itself: a face as large as the hall, that nobody would take for one
  * at first. It wakes up bar by bar.
@@ -203,7 +338,6 @@ export const createKing = () => {
   }
   lowTeeth.fill(WHITE)
   jaw.addChild(gap, lowTeeth, teeth)
-  jaw.y = 158
 
   const nose = new Graphics()
     .poly(
@@ -221,7 +355,6 @@ export const createKing = () => {
       ),
     )
     .fill(SHADE)
-  nose.y = 40
 
   const eyes = [-1, 1].map((side) => {
     const eye = new Container()
@@ -340,8 +473,7 @@ export const createKing = () => {
   /** What all of the blows lead to: a gap that opens from the top of his head */
   const fissure = new Graphics()
   const FISSURE = [
-    [10, -400],
-    [-22, -326],
+    [-14, -322],
     [32, -270],
     [-18, -204],
     [28, -146],
@@ -363,58 +495,37 @@ export const createKing = () => {
     if (many < 2) return
     const line = FISSURE.slice(0, many).flat()
     fissure
-      .poly(taper(line, 16 + 25 * share))
+      .poly(taper(line, 14 + 16 * share))
       .fill(DARK)
-      .poly(taper(line, 6 + 25 * share))
+      .poly(taper(line, 4 + 14 * share))
       .fill(DAY)
   }
   /** What is left of him: the same face, in pieces that fit together */
-  const columns = 4
-  const outline = [
-    [-215, 230, -330],
-    [-290, 285, -170],
-    [-330, 330, -20],
-    [-355, 360, 130],
-    [-380, 385, 280],
-    [-400, 410, 430],
-  ]
-  const corner = (row: number, column: number): Spot => {
-    const [left, right, y] = outline[row]
-    const isEdge = column === 0 || column === columns
-    return {
-      x:
-        mix(left, right, column / columns) +
-        (isEdge ? 0 : 110 * (scatter(row, column) - 0.5)),
-      y: y + 90 * (scatter(row, column + 9) - 0.5),
-    }
+  const pieces = PIECES.map(({ corners, isShaded }, i) => {
+    const x = corners.reduce((sum, each) => sum + each[0], 0) / corners.length
+    const y = corners.reduce((sum, each) => sum + each[1], 0) / corners.length
+    const graphics = new Graphics()
+      .poly(corners.flatMap(([right, down]) => [right - x, down - y]))
+      .fill(isShaded ? SHADE : WHITE)
+      .stroke({ width: 7, color: 0x74748c, join: "round" })
+    // They fly apart from where the spoon struck.
+    const [right, down] = [x - STRUCK.x, y - STRUCK.y]
+    const far = Math.hypot(right, down)
+    // None of it goes into the ground at once.
+    const away = { x: right / far, y: Math.min(-0.1, down / far) }
+    return { graphics, x, y, away, salt: scatter(i, 71) }
+  })
+  /** Puts something where it was on a piece, wherever that is by now. */
+  const carry = (part: Container, piece: number, x: number, y: number) => {
+    const { graphics, x: midX, y: midY } = pieces[piece]
+    const { rotation } = graphics
+    const [right, down] = [x - midX, y - midY]
+    part.position.set(
+      graphics.x + right * Math.cos(rotation) - down * Math.sin(rotation),
+      graphics.y + right * Math.sin(rotation) + down * Math.cos(rotation),
+    )
+    part.rotation = rotation
   }
-  const pieces = outline.slice(1).flatMap((_, row) =>
-    Array.from({ length: columns }, (__, column) => {
-      const corners = [
-        corner(row, column),
-        corner(row, column + 1),
-        corner(row + 1, column + 1),
-        corner(row + 1, column),
-      ]
-      // It splits from corner to corner, this way or that way.
-      const [a, b, c, d] =
-        scatter(row, column + 30) < 0.5
-          ? corners
-          : [...corners.slice(1), corners[0]]
-      return [
-        [a, b, c],
-        [a, c, d],
-      ].map((shard, i) => {
-        const x = shard.reduce((sum, each) => sum + each.x, 0) / 3
-        const y = shard.reduce((sum, each) => sum + each.y, 0) / 3
-        const graphics = new Graphics()
-          .poly(shard.flatMap((each) => [each.x - x, each.y - y]))
-          .fill((row + column + i) % 3 === 0 ? SHADE : WHITE)
-          .stroke({ width: 5, color: DARK, join: "round" })
-        return { graphics, x, y, salt: (row * columns + column) * 2 + i }
-      })
-    }).flat(),
-  )
   const rays = new Graphics()
   for (let i = 0; i < 14; i += 1) {
     const angle = ((i + 0.5 * scatter(i, 61)) / 14) * 2 * Math.PI
@@ -532,8 +643,8 @@ export const createKing = () => {
       rays.scale.set(0.3 + 1.1 * ramp(falls, 0.2, 1.4))
       rays.rotation = 0.12 * falls
       rays.alpha = 0.9 * (1 - ramp(falls, 0.9, 3))
-      container.visible = bursts < 5
-      for (const part of [rock, light, jaw, nose, wounds]) {
+      container.visible = bursts < 9
+      for (const part of [rock, light, wounds]) {
         part.visible = !isBroken
       }
       scars.forEach((scar, i) => {
@@ -571,17 +682,17 @@ export const createKing = () => {
       light.tint = mixColors(color, palette.low, 0.3)
       lump.tint = mixColors(color, 0x7a3aa0, 0.5)
       wounds.visible = struck !== null && falls > 0 && !isBroken
-      for (const { graphics, x, y, salt } of pieces) {
-        if (!isBroken) break
-        const away = 1 + 0.5 * scatter(salt, 3)
-        graphics.position.set(
-          x * (1 + 0.75 * bursts * away) + 90 * bursts,
-          y * (1 + 0.55 * bursts * away) -
-            150 * bursts * scatter(salt, 4) +
-            62 * bursts ** 2,
-        )
-        graphics.rotation = (scatter(salt, 5) - 0.5) * 2.6 * bursts
-        graphics.tint = mixColors(color, palette.low, 0.4 * scatter(salt, 6))
+      if (isBroken) {
+        // At first all at once, and then they only fall.
+        const flown = 74 * (1 - Math.exp(-3 * bursts)) + 78 * bursts
+        for (const { graphics, x, y, away, salt } of pieces) {
+          graphics.position.set(
+            x + away.x * flown * (0.9 + 0.5 * salt) + 50 * bursts,
+            y + away.y * flown - 74 * bursts + 44 * bursts ** 2,
+          )
+          graphics.rotation = (salt - 0.5) * 1.1 * bursts
+          graphics.tint = mixColors(color, palette.low, 0.3 * salt)
+        }
       }
       weak.visible = comes > 0 && struck === null && !isBroken
       weak.scale.set(1.25 + 0.3 * pulse(beat, 2))
@@ -597,11 +708,9 @@ export const createKing = () => {
       eyes.forEach(({ eye, ball, pupil }, i) => {
         // His eyes are the last to know.
         const side = i === 0 ? -1 : 1
-        eye.position.set(
-          side * (142 + 26 * bursts) + 60 * bursts,
-          -42 - 190 * bursts + 88 * bursts ** 2,
-        )
-        eye.rotation = side * 0.5 * bursts
+        if (isBroken)
+          carry(eye, i === 0 ? LEFT_EYE : RIGHT_EYE, side * 142, -42)
+        else eye.position.set(side * 142, -42)
         const isShut = i === 0 && isOutAt(SHINER)
         const open = isBroken
           ? 1.35
@@ -633,14 +742,14 @@ export const createKing = () => {
           5 * beating * rage -
           40 * jolt -
           mix(12, 34, rage) * startled -
-          (i === 1 ? 44 : -8) * doubts -
-          260 * bursts +
-          88 * bursts ** 2
-        if (isBroken) brow.rotation = -side * 0.35
-        brow.x = -side * 142 + 60 * bursts
+          (i === 1 ? 44 : -8) * doubts
+        brow.x = -side * 142
+        if (!isBroken) return
+        carry(brow, i === 0 ? LEFT_EYE : RIGHT_EYE, -side * 142, -112)
+        brow.rotation -= side * 0.35
       })
       // From the chase on, it sings along with all of its teeth.
-      jaw.visible = bar > 41 && !isBroken
+      jaw.visible = bar > 41
       // When one of his things hits them, he laughs.
       const sings = mix(
         mix(0.5, 0.35 + 0.65 * beating, rage),
@@ -658,7 +767,17 @@ export const createKing = () => {
         0,
       )
       const mouth = ramp(bar, 41, 50) * mix(mix(sings, 1.5, spits), 1.25, comes)
-      jaw.scale.y = Math.max(0.02, mouth)
+      jaw.scale.y = isBroken ? 0.8 : Math.max(0.02, mouth)
+      if (isBroken) {
+        carry(jaw, MOUTH, MOUTH_AT.x, MOUTH_AT.y)
+        carry(nose, NOSE, NOSE_AT.x, NOSE_AT.y)
+      } else {
+        jaw.position.copyFrom(MOUTH_AT)
+        nose.position.copyFrom(NOSE_AT)
+        for (const part of [jaw, nose, ...eyes.map(({ eye }) => eye)]) {
+          part.rotation = 0
+        }
+      }
       gap.tint = mixColors(DARK, color, 0.55 * haze)
       const enamel = mixColors(palette.rim, color, 0.5 * haze)
       for (const tooth of upper) tooth.tint = enamel
