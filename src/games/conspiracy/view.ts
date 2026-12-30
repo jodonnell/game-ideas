@@ -367,6 +367,12 @@ export const createView = (field: Container): View<State> => {
           const isCrash = cue.at >= barStart(74)
           shake = isCrash ? 15 : 4
           if (isCrash) punch = 0.045
+          sparks.strike({
+            x: camera + REACH + 26,
+            y: CHEST - 4,
+            size: isCrash ? 92 : 66,
+            born: now.steps,
+          })
           sparks.burst(
             {
               x: camera + REACH + 10,

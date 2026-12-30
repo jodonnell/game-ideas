@@ -1,5 +1,7 @@
 import { Graphics } from "pixi.js"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { DARK, OUTLINE } from "./obstacle"
+import { overshoot, ramp, scatter } from "./shapes"
 
 type Spark = Readonly<{
   /** In the world, which goes past the runner. */
@@ -27,13 +29,19 @@ export type Burst = Readonly<{
   size?: number
 }>
 
+type Star = Readonly<{ x: number; y: number; size: number; born: number }>
+
 const MOST = 160
+/** For how long the star of a blow stays, in steps */
+const STAR_LASTS = 11
+const RAYS = 9
 const GRAVITY = 900
 
-/** Dust and splinters. */
+/** Dust and splinters, and the star of a blow that lands. */
 export const createSparks = () => {
   const graphics = new Graphics()
   let sparks: Spark[] = []
+  let star: Star | null = null
   return {
     graphics,
     burst({ x, y, count, colors, force, shape, size = 8 }: Burst, now: number) {
@@ -55,8 +63,35 @@ export const createSparks = () => {
       }
       sparks = sparks.slice(-MOST)
     },
+    strike(at: Star) {
+      star = at
+    },
     draw(now: number, camera: number) {
       graphics.clear()
+      const since = star ? now - star.born : -1
+      if (star && since >= 0 && since < STAR_LASTS) {
+        // It is there at once, stays for a moment, and is gone.
+        const grown =
+          star.size *
+          overshoot(ramp(since, -1, 4)) *
+          (1 - ramp(since, 7, STAR_LASTS))
+        const { x, y, born } = star
+        const rays = (share: number) =>
+          Array.from({ length: 2 * RAYS }, (_, i) => {
+            const angle = ((i + 0.4 * scatter(born, i)) / RAYS) * Math.PI
+            const long = i % 2 === 0 ? 0.75 + 0.5 * scatter(born, i + 20) : 0.42
+            return [
+              x - camera + Math.cos(angle) * grown * long * share,
+              y + Math.sin(angle) * grown * long * share,
+            ]
+          }).flat()
+        graphics
+          .poly(rays(1))
+          .fill(0xffcf3f)
+          .stroke({ width: OUTLINE, color: DARK, join: "round" })
+          .poly(rays(0.6))
+          .fill(0xffffff)
+      }
       // Those from later on are gone too, when they were carried back.
       sparks = sparks.filter(
         ({ born, lasts }) => now >= born - 1 && now < born + lasts,
