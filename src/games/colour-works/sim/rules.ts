@@ -162,18 +162,22 @@ const sweep = (state: State, { secondary }: GameInput): State => {
   const far = Math.hypot(cursor.x - from.cursor.x, cursor.y - from.cursor.y)
   const stops = Math.ceil(far / (centreOf(0).x / 2))
   let last = cellNear(from.cursor)
+  let wasOver = cellAt(from.cursor) !== null
   for (let stop = 1; stop <= stops; stop += 1) {
     const share = stop / stops
-    const cell = cellNear({
+    const place = {
       x: from.cursor.x + (cursor.x - from.cursor.x) * share,
       y: from.cursor.y + (cursor.y - from.cursor.y) * share,
-    })
-    if (cell === last) continue
+    }
+    const cell = cellNear(place)
+    const isOver = cellAt(place) !== null
+    if (cell === last && isOver === wasOver) continue
     const way = wayBetween(last, cell)
-    if (!hasMoved) things = clear(things, last, way)
-    things = clear(things, cell, way)
+    if (!hasMoved && wasOver) things = clear(things, last, way)
+    if (isOver) things = clear(things, cell, way)
     hasMoved = true
     last = cell
+    wasOver = isOver
   }
   if (!secondary.isDown && !hasMoved && cellAt(cursor) !== null) {
     things = clearLine(things, here)

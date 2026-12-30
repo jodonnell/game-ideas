@@ -912,6 +912,24 @@ describe("a line that is laid backwards", () => {
   })
 })
 
+describe("sweeping", () => {
+  it("clears nothing from outside of the ground", () => {
+    const low = rowOf(CELLS - 1)
+    const line = drag(START, at(8, low), at(14, low))
+    const below = (column: number) => {
+      const { x, y } = centreOf(at(column, low))
+      return { x, y: y + CELL }
+    }
+    const state = play(
+      line,
+      { pointer: below(7), secondary: PRESS },
+      { pointer: below(15), secondary: HOLD },
+      {},
+    )
+    expect(count(state)).toBe(count(line))
+  })
+})
+
 describe("undoing", () => {
   const tap = { isDown: false, isPressed: true, isReleased: true }
   const undo = (state: State) => play(state, { use: tap })
