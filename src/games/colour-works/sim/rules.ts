@@ -2,8 +2,6 @@ import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   beginDrag,
-  clear,
-  clearLine,
   click,
   dragTo,
   endDrag,
@@ -11,6 +9,7 @@ import {
   restore,
   type Drag,
 } from "./building"
+import { clear, clearLine } from "./clearing"
 import { EMPTY, flow, isAllPainted, type Factory } from "./factory"
 import {
   cellAt,

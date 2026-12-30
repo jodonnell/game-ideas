@@ -126,8 +126,11 @@ export const forked = <Forking extends Belt | Mixer>(
     : { ...thing, lanes: [{ ...thing.lanes[0], fork }] }
 }
 
-const hasWay = (exits: Readonly<{ to: Side; fork: Fork | null }>, side: Side) =>
-  exits.to === side || exits.fork?.to === side
+/** Whether a belt's lane or a mixer lets paint out by a side. */
+export const hasWay = (
+  exits: Readonly<{ to: Side; fork: Fork | null }>,
+  side: Side,
+) => exits.to === side || exits.fork?.to === side
 
 export const isPainted = ({ parts }: Factory, part: number): boolean =>
   parts[part].filled >= PARTS[part].amount
