@@ -54,7 +54,7 @@ export const createPlaying = () => {
       count[name] += 1
     },
     update(band: ReturnType<typeof bandOf>, time: number): Playing {
-      const passed = clamp(time - lastTime, 0, 6)
+      const passed = clamp(Math.abs(time - lastTime), 0, 6)
       lastTime = time
       let all = 0
       flood = { ...flood, share: flood.share * 0.968 ** passed }

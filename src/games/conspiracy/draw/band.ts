@@ -84,7 +84,7 @@ export const createBand = () => {
       /** Whoever isn't in it was knocked out, and didn't just go. */
       isKnocked = true,
     ) {
-      const passed = Math.min(6, Math.max(0, time - lastTime))
+      const passed = Math.min(6, Math.abs(time - lastTime))
       lastTime = time
       lights.forEach((each, i) => {
         const isIn = band.includes(each.name)

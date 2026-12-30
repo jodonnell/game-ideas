@@ -27,8 +27,16 @@ import { createScenery } from "./draw/scenery"
 import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
 import { createSparks } from "./draw/sparks"
 import { createTroll } from "./draw/troll"
+import { createWindow, WINDOW_CLOSES } from "./draw/window"
 import { CUES } from "./sim/course"
-import { bandOf, HEARD_FROM, PAUSE_STEPS, type State } from "./sim/rules"
+import {
+  bandOf,
+  FARCE,
+  HEARD_FROM,
+  PAUSE_STEPS,
+  REWIND_STEPS,
+  type State,
+} from "./sim/rules"
 import { BEATS_PER_BAR } from "./sim/score"
 import { beatAt, stepAt } from "./sim/tempo"
 import { createPerformer } from "./sound/performer"
@@ -57,10 +65,11 @@ const runsOut = ({ end, dodges }: State, caughtFor: number) => {
   return end.at + rest * clamp(caughtFor / RUNS_OUT)
 }
 
-/** How long it takes to go back to the beginning, before it is heard again. */
-const REWIND = 96
-/** How long the iris takes to close on them before that, and then to open again */
-const IRIS = 24
+/** How dark it is meanwhile, from 0 to 1 */
+const DUSK = 0.72
+
+/** How long the iris takes to open again on who was caught */
+const IRIS = 30
 
 /** And to get to the end, when the player has heard enough */
 const SKIPS_TO_END = 110
@@ -89,6 +98,11 @@ export const createView = (field: Container): View<State> => {
   const shadow = new Graphics().ellipse(0, 0, 54, 9).fill("#000000")
   const giant = new Container()
   const bank = createBank()
+  /** Before all but who runs. On the way back, the halls would flicker else. */
+  const dusk = new Graphics()
+    .rect(-300, -300, FIELD.width + 600, FIELD.height + 600)
+    .fill(0x0a0820)
+  dusk.alpha = 0
   const farce = createFarce()
   const lesson = createLesson()
   world.addChild(
@@ -97,6 +111,7 @@ export const createView = (field: Container): View<State> => {
     course,
     giant,
     bank.container,
+    dusk,
     shadow,
     band.container,
     figure,
@@ -125,7 +140,7 @@ export const createView = (field: Container): View<State> => {
   let punch = 0
   let drawnAt = 0
   let memory: ReturnType<typeof createMemory> | null = null
-  /** Between the sunrise and the way back through the night */
+  let sight: ReturnType<typeof createWindow> | null = null
   const iris = new Graphics()
   field.addChild(iris)
   /** How many instruments had dropped out from when on */
@@ -251,7 +266,11 @@ export const createView = (field: Container): View<State> => {
     })
     const blow = now.dodges[LAST_BLOW]
     const struck = blow && !blow.isHit ? beatAt(blow.at) : null
-    if (beat >= CUES[LEAP].at) giant.addChild(king.container)
+    const isNear = beat >= CUES[LEAP].at
+    if (isNear) giant.addChild(king.container)
+    else if (king.container.parent === giant) {
+      scenery.king.addChildAt(king.container, 0)
+    }
     const blows = SPAT.map((cue) => {
       const dodge = now.dodges[CUES.indexOf(cue)]
       return dodge && !dodge.isHit ? backAt(beatAt(dodge.at)) : null
@@ -414,45 +433,70 @@ export const createView = (field: Container): View<State> => {
       performer.onFrame(now.steps + alpha)
       const { end, replay } = now
       const time = now.steps - 1 + alpha
-      const rewinds =
-        end && !end.isCaught
-          ? ramp(time - end.at, PAUSE_STEPS - REWIND, PAUSE_STEPS)
-          : 0
-      const turnsBack = (end?.at ?? Infinity) + PAUSE_STEPS - REWIND
-      const isTurning =
-        end?.isCaught === false && Math.abs(time - turnsBack) < IRIS
-      iris.visible = isTurning
-      if (isTurning) {
-        const open = smooth(clamp(Math.abs(time - turnsBack) / IRIS))
-        const isBack = time >= turnsBack
-        drawIris(
-          iris,
-          isBack ? { x: 480, y: 330 } : { x: RUNNER_X + 20, y: GROUND - 120 },
-          WIDE_OPEN * open ** 1.6,
-        )
-      }
-      if (!end || (replay === null && rewinds === 0)) {
+      const turnsBack = !end
+        ? Infinity
+        : replay !== null
+          ? replay - REWIND_STEPS
+          : end.at + (end.isCaught ? FARCE.until : PAUSE_STEPS)
+      if (!end || time < turnsBack) {
         drawRun(before, now, alpha)
         return
       }
       if (!memory) {
         memory = createMemory(now, losses)
-        field.addChild(memory.container, iris)
-        world.visible = false
+        field.addChildAt(memory.container, 0)
+        farce.front.visible = false
+        farce.curtain.visible = false
+        sight = createWindow(
+          world,
+          Math.min(WINDOW_CLOSES, end.at - 60),
+          now.dodges.filter(({ isHit }) => isHit).map(({ at }) => at),
+        )
+        field.addChildAt(sight.container, 1)
+      }
+      /** The hall as it was at a step */
+      const drawPast = (step: number) => {
+        const past = memory!.stateAt(step)
+        drawRun(past, past, 0)
+      }
+      const opens = end.isCaught ? ramp(time, turnsBack, turnsBack + IRIS) : 1
+      iris.visible = opens < 1
+      if (iris.visible) {
+        const middle = { x: RUNNER_X + 20, y: GROUND - 120 }
+        drawIris(iris, middle, WIDE_OPEN * smooth(opens) ** 1.6)
       }
       if (replay === null) {
-        const back = mix(end.at, HEARD_FROM, smooth(rewinds))
-        memory.draw(back, time, 0, rewinds)
+        // All that was comes by once more, the other way round.
+        const rewinds = ramp(time, turnsBack, turnsBack + REWIND_STEPS)
+        memory.container.visible = false
+        sight!.draw(HEARD_FROM, 0)
+        dusk.alpha =
+          DUSK * ramp(rewinds, 0, 0.08) * (1 - ramp(rewinds, 0.86, 1))
+        // First they are only shown to stop, and then it goes.
+        drawPast(mix(end.at, HEARD_FROM, smooth(ramp(rewinds, 0.06, 1))))
         return
       }
+      memory.container.visible = true
+      dusk.alpha = 0
       const { overAt } = now
       // The first of its frames is still before its first step.
       const heardAt = (at: number) =>
         clamp(at - replay + HEARD_FROM, HEARD_FROM, end.at)
       if (overAt === null) {
-        memory.draw(heardAt(time), time, 0)
+        const step = heardAt(time)
+        const since = time - replay
+        memory.draw(step, time, 0)
+        const isOpen = sight!.openAt(step, since) && step < end.at
+        sight!.container.visible = isOpen
+        if (!isOpen) return
+        drawPast(step)
+        sight!.draw(step, since)
+        // Once it is in the sky, all that is there on the stairs is before it.
+        const above = sight!.isShrinking(since) ? field : memory.sky
+        if (sight!.container.parent !== above) above.addChild(sight!.container)
         return
       }
+      sight!.container.visible = false
       // Whoever has heard enough is taken to where it ended all the same.
       const since = Math.max(0, time - overAt)
       const share = smooth(ramp(since, 0, SKIPS_TO_END))

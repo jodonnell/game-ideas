@@ -8,6 +8,7 @@ import {
   IGNORED,
   MOST_LOST,
   outcome,
+  REWIND_STEPS,
   SKIP_AFTER,
   step,
   type State,
@@ -412,7 +413,7 @@ describe("being caught", () => {
       until,
     ]
     expect(times).toEqual([...times].sort((a, b) => a - b))
-    expect(heardAgain.replay! - caught.end!.at).toBe(until)
+    expect(heardAgain.replay! - caught.end!.at).toBe(until + REWIND_STEPS)
   })
 })
 
@@ -442,6 +443,26 @@ describe("the end", () => {
     const waits = first.at - heardAt(again)!
     expect(waits).toBeGreaterThan(0)
     expect(waits).toBeLessThan(STEPS_PER_SECOND)
+  })
+
+  it.each([
+    ["got out", onTime],
+    ["was caught", (i: number) => (i < 40 ? onTime(i) : null)],
+  ])("goes back to the beginning first, for who %s", (_, player) => {
+    const ended = playUntil(player, hasEnded)
+    const again = playUntil(never, (each) => each.replay !== null, ended)
+    const turns = again.replay! - REWIND_STEPS
+    const farce = ended.notes.map(({ at, steps }) => at + steps)
+    expect(turns).toBeGreaterThan(Math.max(...farce.slice(-1)))
+    // Their own notes run by, the last one first.
+    const own = ended.notes.filter((note) => note.isWritten && isMelody(note))
+    const back = again.notes.filter(({ at }) => at >= turns)
+    const from = back.map(({ pitches }) =>
+      own.findLastIndex((note) => note.pitches === pitches),
+    )
+    expect(back.length).toBeGreaterThan(5)
+    expect(from).toEqual(from.toSorted((a, b) => b - a))
+    expect(from).not.toContain(-1)
   })
 
   it("lets the player skip that, but not by accident", () => {

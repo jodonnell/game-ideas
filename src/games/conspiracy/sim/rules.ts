@@ -108,8 +108,12 @@ const AHEAD = 6
 const IDLE_STEPS = { jump: 22, slide: 20, strike: 14 } as const
 /** For how long the feet stop after a hit. */
 const STUMBLE_STEPS = 18
-/** From getting out until it is heard again. */
-export const PAUSE_STEPS = 270
+/** From getting out until it goes back to the beginning, to be heard again. */
+export const PAUSE_STEPS = 170
+/** How long it takes to get back there. */
+export const REWIND_STEPS = 156
+/** How many of their notes run by meanwhile, one so long after the other */
+const RUNS_BY = { notes: 19, apart: 8 } as const
 /** How long the last of it may ring, when it was heard again. */
 const RINGS_STEPS = 100
 /**
@@ -502,7 +506,7 @@ const beCarried = (
       note.at >= to &&
       note.at < state.dodges[cue].at &&
       note.isWritten &&
-      ["jump", "slide", "strike"].includes(note.voice),
+      isOwn(note),
   )
   return {
     ...there,
@@ -547,6 +551,23 @@ const run = (state: State, presses: readonly Action[]): State => {
 export const heardAt = ({ steps, replay }: State): number | null =>
   replay === null ? null : steps - replay + HEARD_FROM
 
+const isOwn = ({ voice }: Note) =>
+  voice === "jump" || voice === "slide" || voice === "strike"
+
+/** All that they played, backwards and in a hurry */
+const playBack = (state: State): Note[] => {
+  const own = state.notes.filter((note) => note.isWritten && isOwn(note))
+  const count = Math.min(RUNS_BY.notes, own.length)
+  return Array.from({ length: count }, (_, i) => ({
+    at: state.steps + i * RUNS_BY.apart,
+    steps: RUNS_BY.apart,
+    pitches: own[Math.floor(((count - i) * own.length) / count) - 1].pitches,
+    force: 0.3,
+    voice: "jump",
+    isWritten: false,
+  }))
+}
+
 const listen = (
   state: State,
   { at, isCaught }: { at: number; isCaught: boolean },
@@ -555,8 +576,11 @@ const listen = (
   const now = state.steps
   const heard = heardAt(state)
   if (state.replay === null || heard === null) {
-    const pause = isCaught ? FARCE.until : PAUSE_STEPS
-    return now >= at + pause ? { ...state, replay: now } : state
+    const turns = at + (isCaught ? FARCE.until : PAUSE_STEPS)
+    if (now === turns) {
+      return { ...state, notes: [...state.notes, ...playBack(state)] }
+    }
+    return now >= turns + REWIND_STEPS ? { ...state, replay: now } : state
   }
   const isSkipped = isPressed && now - state.replay >= SKIP_AFTER
   return isSkipped || heard > at + RINGS_STEPS

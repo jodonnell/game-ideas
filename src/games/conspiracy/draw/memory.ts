@@ -1,3 +1,4 @@
+import { WINDOW, WINDOW_CLOSES } from "./window"
 import { Container, FillGradient, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { CUES } from "../sim/course"
@@ -157,6 +158,9 @@ const wholeField = () =>
     FIELD.height + 2 * MARGIN,
   )
 
+/** From which share of the piece on the moon is there */
+const MOON_FROM = WINDOW_CLOSES / LENGTH
+
 const createSky = () => {
   const container = new Container()
   const low = wholeField().fill(0xffffff)
@@ -231,9 +235,11 @@ const createSky = () => {
       low.tint = sky.low
       high.tint = sky.high
       stars.alpha = 0.8 * (1 - ramp(share, 0.35, 0.8))
-      // The moon goes down while they climb.
-      moon.position.set(1010 - 160 * share, 150 + 900 * share ** 1.3)
-      moon.visible = share < 0.6
+      // It is there once the window has closed, and goes down while they climb.
+      const risen = Math.max(0, share - MOON_FROM)
+      moon.position.set(WINDOW.x + 200 * risen, WINDOW.y + 900 * risen ** 1.3)
+      moon.scale.set(overshoot(ramp(risen, 0, 0.004)))
+      moon.visible = risen > 0 && share < 0.6
       sun.visible = share > 0.95 && out > 0
       sun.position.set(TOP.x, mix(700, TOP.y - 10, out))
       ranges.forEach((range, layer) => {
@@ -430,6 +436,8 @@ export const createMemory = (
   }
 
   /** What they did at that moment. */
+  const lostAt = (now: number) =>
+    losses.findLast((each) => each.from <= now)?.lost ?? 0
   const stateAt = (now: number): State => {
     const dodges = state.dodges.filter(({ at }) => at <= now)
     const moveOf = (isStrike: boolean) => {
@@ -445,7 +453,18 @@ export const createMemory = (
         cue: dodge.cue,
       }
     }
-    return { ...state, body: moveOf(false), flair: moveOf(true), dodges }
+    return {
+      ...state,
+      steps: now,
+      body: moveOf(false),
+      flair: moveOf(true),
+      next: dodges.length,
+      dodges,
+      lost: lostAt(now),
+      end: null,
+      replay: null,
+      overAt: null,
+    }
   }
 
   const drawMountain = (
@@ -859,16 +878,11 @@ export const createMemory = (
   let isSettled = false
   return {
     container,
-    /**
-     * `now` is how many steps of the run have been heard again. Before that, all of
-     * it goes back down to where it began, and `rewinds` from 0 to 1.
-     */
-    draw(now: number, time: number, sinceOver: number, rewinds = 1) {
-      const isBack = rewinds === 1
-      const out = isBack
-        ? smooth(ramp(sinceOver, 0, 150))
-        : // From further away, so that it can be seen which way it goes
-          0.52 * Math.sin(Math.PI * rewinds) ** 0.7
+    sky: sky.container,
+    stateAt,
+    /** `now` is how many steps of the run have been heard again. */
+    draw(now: number, time: number, sinceOver: number) {
+      const out = smooth(ramp(sinceOver, 0, 150))
       const high = wayOf(now)
       const beat = beatAt(now)
       const view = mix(viewAt(beat), 1, ramp(out, 0, 0.35))
@@ -889,8 +903,7 @@ export const createMemory = (
 
       const share = now / LENGTH
       sky.draw(share, share ** 1.6, out, time)
-      const lost = losses.findLast((each) => each.from <= now)?.lost ?? 0
-      const members = bandOf({ ...state, steps: now, lost })
+      const members = bandOf(stateAt(now))
       const playing = orchestra.update(members, time)
       if (!isSettled) drawMountain(now, xAt, yAt, out, playing)
       drawChoir(now, time, xAt, yAt, out)
@@ -899,7 +912,7 @@ export const createMemory = (
       isSettled = out === 1
       const reads = smooth(ramp(sinceOver, 120, 200))
       veil.alpha = reads
-      drawCompany(isBack ? sinceOver : 0, time, now)
+      drawCompany(sinceOver, time, now)
       face.visible = out > 0
       face.alpha = ramp(out, 0.97, 1)
       const yields = smooth(ramp(sinceOver, 230, 290))
@@ -941,7 +954,7 @@ export const createMemory = (
         )
       }
 
-      for (; isBack && sounded < written.length; sounded += 1) {
+      for (; sounded < written.length; sounded += 1) {
         if (written[sounded].at > now) break
         band.sound(written[sounded].voice, written[sounded].force)
         orchestra.sound(written[sounded].voice, written[sounded].force)
@@ -967,7 +980,6 @@ export const createMemory = (
         },
         time,
         time / 40,
-        isBack,
       )
     },
   }
