@@ -54,7 +54,15 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
   }
   spikes.fill(DANGER).stroke({ width: 4, color: DARK, join: "round" })
   const hole = new Graphics()
-  container.addChild(spikes, ...blocks.map(({ block }) => block), hole, face)
+  /** Hides what of it is still in the ground, or again. */
+  const above = new Graphics().rect(-300, -900, 700, 900).fill(0xffffff)
+  container.addChild(
+    spikes,
+    ...blocks.map(({ block }) => block),
+    hole,
+    face,
+    above,
+  )
 
   const place = cue.at * BEAT_WIDTH + REACH + 8
   /** When the runner is where it stands. */
@@ -74,6 +82,10 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
       container.x = place - camera
       container.y = GROUND + 6 + (TALL + 20) * (1 - comes) * 1 + TALL * sinks
       const isWhole = struck === null
+      const isRising = isWhole && (comes < 1 || sinks > 0)
+      above.visible = isRising
+      above.y = GROUND + 2 - container.y
+      container.mask = isRising ? above : null
       spikes.visible = isWhole && missed === null
       const stone = mixColors(palette.middle, palette.rim, 0.42)
       for (const { block, x, y, row, shade } of blocks) {
