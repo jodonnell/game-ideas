@@ -725,7 +725,7 @@ export const createKing = () => {
                 (i === 0 ? 0.5 : 0) * doubts)
         eye.scale.y = Math.max(0.02, open)
         eye.visible = awake[i] > 0.01 && (!isShut || isBroken)
-        ball.tint = mixColors(palette.glow, color, 0.22 * haze)
+        ball.tint = mixColors(palette.glow, color, 0.5 * haze)
         const to = clamp((runnerX - container.x - eye.x) / 14, -40, 40)
         pupil.x = to + 6 * Math.sin(beat * 0.7) * (1 - rage)
         pupil.y = 8
