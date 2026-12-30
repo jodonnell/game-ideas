@@ -114,7 +114,9 @@ describe("the whole picture", () => {
       ],
       [
         [15, 7],
-        [20, 7],
+        [18, 7],
+        [18, 6],
+        [20, 6],
       ],
       // The trunk.
       [[16, 10]],
@@ -137,7 +139,9 @@ describe("the whole picture", () => {
       ],
       [
         [16, 10],
-        [20, 10],
+        [18, 10],
+        [18, 9],
+        [20, 9],
       ],
       // The walls: purple, and red once more.
       [[9, 14]],
@@ -165,7 +169,8 @@ describe("the whole picture", () => {
       ],
       [
         [18, 13],
-        [20, 13],
+        [18, 12],
+        [20, 12],
       ],
     )
     const five = paint(firstFive, 0, 1, 2, 3, 4)
@@ -211,8 +216,8 @@ describe("the whole picture", () => {
       [
         [15, 8],
         [18, 8],
-        [18, 16],
-        [20, 16],
+        [18, 15],
+        [20, 15],
       ],
     )
     expect(outcome(paint(roof, 5))).toContain("Painted")
