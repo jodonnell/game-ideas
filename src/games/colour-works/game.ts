@@ -6,7 +6,7 @@ export default defineGame({
   title: "Colour Works",
   pitch: "Pump, carry and mix paint until a grey picture has its colours.",
   controls:
-    "Drag: belts · Click: mixer, pump or turn · Right click: remove · E: undo · Or WASD, Space and Shift",
+    "Drag: lay belts · Click: mixer · Right click: remove · E: undo · Keys: WASD, Space and Shift",
   begin,
   step,
   outcome,
