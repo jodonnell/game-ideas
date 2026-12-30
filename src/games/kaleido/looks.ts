@@ -70,10 +70,10 @@ export const LOOKS: readonly Look[] = [
     flow: { inward: 0.8, along: 0 },
     bend: { far: 0.12, often: 3 },
     wonder: "breathes",
-    ripples: 7,
+    ripples: 2.5,
     swirl: 0,
     panes: ["#087a5a", "#10a873", "#0b86a3", "#104f80"],
-    paint: ["#5a6cff", "#3aeac0"],
+    paint: ["#9a6cff", "#48d8ff"],
   },
   {
     folds: 6,
@@ -84,8 +84,8 @@ export const LOOKS: readonly Look[] = [
     wonder: "turns",
     ripples: 8,
     swirl: -0.012,
-    panes: ["#0a6e78", "#0b4f8a", "#0c8a6a", "#123a78"],
-    paint: ["#f04bc0", "#30e0d8"],
+    panes: ["#1c2a94", "#401f9e", "#0f4c98", "#661f94"],
+    paint: ["#f04bc0", "#4a9cff"],
   },
   {
     folds: 12,
