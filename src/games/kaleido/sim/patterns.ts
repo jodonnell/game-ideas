@@ -27,64 +27,32 @@ const arc = (from: number, to: number): readonly number[] =>
 const allBut = (open: readonly number[]): readonly number[] =>
   arc(0, SECTORS - 1).filter((sector) => !open.includes(sector))
 
-/** For the first two bars of a run. */
+/** For the first bars with a reflection. */
 const GENTLE: readonly Pattern[] = [
   {
-    name: "one side, then the other",
+    name: "one end, then the other",
     rows: [
       { beat: 0, blocked: arc(-1, 1) },
       { beat: 2, blocked: arc(5, 7) },
     ],
   },
   {
-    name: "from two sides",
+    // Only one of the two would be hit
+    name: "a side, then an end",
+    rows: [
+      { beat: 0, blocked: arc(2, 4) },
+      { beat: 2, blocked: arc(-1, 1) },
+    ],
+  },
+  {
+    name: "both ends, then both sides",
     rows: [
       { beat: 0, blocked: [0, 6] },
       { beat: 2, blocked: [3, 9] },
     ],
   },
-  {
-    name: "one side, then beside it",
-    rows: [
-      { beat: 0, blocked: arc(-1, 1) },
-      { beat: 2, blocked: arc(2, 4) },
-    ],
-  },
 ]
-const GENTLE_BARS = 2
-
-const FOR_ONE: readonly Pattern[] = [
-  {
-    name: "crescents",
-    rows: [
-      { beat: 0, blocked: arc(-3, 3) },
-      { beat: 2, blocked: arc(3, 9) },
-    ],
-  },
-  {
-    name: "stairs",
-    rows: [
-      { beat: 0, blocked: allBut([0, 1, 2]) },
-      { beat: 1, blocked: allBut([2, 3, 4]) },
-      { beat: 2, blocked: allBut([4, 5, 6]) },
-    ],
-  },
-  {
-    name: "wheel",
-    rows: [
-      { beat: 0, blocked: [0, 3, 6, 9] },
-      { beat: 1, blocked: [1, 4, 7, 10] },
-      { beat: 2, blocked: [2, 5, 8, 11] },
-    ],
-  },
-  {
-    name: "doors",
-    rows: [
-      { beat: 0, blocked: [...arc(-2, 1), ...arc(4, 7)] },
-      { beat: 2, blocked: [...arc(1, 4), ...arc(7, 10)] },
-    ],
-  },
-]
+const GENTLE_BARS = 3
 
 const FOR_TWO: readonly Pattern[] = [
   {
@@ -182,17 +150,12 @@ const KEYS_FROM = 4
 
 /** What can come in a bar of a stage. Its first bar is 1, after the empty one. */
 export const patternsIn = (stage: number, bar: number): readonly Pattern[] => {
-  if (stage === 0) return bar <= GENTLE_BARS ? GENTLE : FOR_ONE
-  if (stage === 1) return FOR_TWO
+  if (stage === 1) return bar <= GENTLE_BARS ? GENTLE : FOR_TWO
   return stage < KEYS_FROM ? FOR_THREE : [...FOR_THREE, ...KEYS]
 }
 
-/**
- * By how many sectors a pattern can come turned. With a mirror, only as far as it
- * leaves the mirrors where they are.
- */
-export const turnsIn = (stage: number): readonly number[] =>
-  stage === 0 ? arc(0, SECTORS - 1) : [0, SECTORS / 2]
+/** By how many sectors a pattern can come turned, with the mirrors where they are. */
+export const TURNS = [0, SECTORS / 2]
 
 type Coming = Readonly<{
   stage: number
@@ -253,7 +216,7 @@ export const drawStage = (
     const pattern = draw(patternsIn(stage, bar).filter((each) => each !== last))
     const starts =
       stageStart(stage) + bar * BAR_BEATS * stageAt(stage).beatSteps
-    const turned = draw(turnsIn(stage))
+    const turned = draw(TURNS)
     const isFlipped = draw([false, true])
     shapes.push(...shapesOf(pattern, { stage, starts, turned, isFlipped }))
     last = pattern

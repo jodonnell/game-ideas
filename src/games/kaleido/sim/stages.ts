@@ -13,9 +13,10 @@ type Stage = Readonly<{
   speed: number
 }>
 
-// The first is short, as the game is about what comes after it.
+// In the first the player is alone. It is over in a breath, and nothing comes in it, as
+// the game is about what comes after.
 const STAGES: readonly Stage[] = [
-  { bars: 4, beatSteps: 28, speed: 2.7 },
+  { bars: 0.5, beatSteps: 28, speed: 2.7 },
   { bars: 6, beatSteps: 27, speed: 2.7 },
   { bars: 6, beatSteps: 26, speed: 2.8 },
   { bars: 6, beatSteps: 25, speed: 3.1 },

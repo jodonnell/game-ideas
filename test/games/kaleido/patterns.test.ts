@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { TURN } from "@/src/games/kaleido/sim/circle"
-import { patternsIn, shapesOf, turnsIn } from "@/src/games/kaleido/sim/patterns"
+import { patternsIn, shapesOf, TURNS } from "@/src/games/kaleido/sim/patterns"
 import { isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
 import { BAR_BEATS, stageAt } from "@/src/games/kaleido/sim/stages"
 import { dangerIn, placesHit, placesWithAWay, withRoom } from "./wayThrough"
 
-/** From the eighth on, only the mirrors turn, and the patterns turn with them. */
-const STAGES = [0, 1, 2, 3, 4, 5, 6, 7]
+/**
+ * Nothing comes in the very first. From the eighth on, only the mirrors turn, and the
+ * patterns turn with them.
+ */
+const STAGES = [1, 2, 3, 4, 5, 6, 7]
 
 const barsOf = (stage: number) =>
   Array.from({ length: stageAt(stage).bars - 1 }, (_, i) => i + 1)
@@ -15,7 +18,7 @@ const barsOf = (stage: number) =>
 const allIn = (stage: number, bars: readonly number[]) =>
   [...new Set(bars.flatMap((bar) => patternsIn(stage, bar)))].flatMap(
     (pattern) =>
-      turnsIn(stage).flatMap((turned) =>
+      TURNS.flatMap((turned) =>
         [false, true].map((isFlipped) => ({
           name: `${pattern.name}, turned by ${turned}${isFlipped ? ", flipped" : ""}`,
           shapes: shapesOf(pattern, { stage, starts: 0, turned, isFlipped }),

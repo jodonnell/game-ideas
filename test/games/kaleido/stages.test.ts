@@ -19,8 +19,8 @@ describe("the stages", () => {
     }
   })
 
-  it("each last about ten seconds, but for a shorter first one", () => {
-    expect(stageStart(1)).toBeLessThan(stageStart(2) - stageStart(1))
+  it("each last about ten seconds, but the first is over in a breath", () => {
+    expect(stageStart(1)).toBeLessThan(STEPS_PER_SECOND)
     for (const stage of STAGES.slice(1)) {
       const steps = stageStart(stage + 1) - stageStart(stage)
       expect(Math.round(steps / STEPS_PER_SECOND)).toBeGreaterThanOrEqual(8)

@@ -11,9 +11,8 @@ const MINOR = [0, 2, 3, 5, 7, 8, 10]
 const inScale = (degree: number) =>
   MINOR[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7)
 
-/** The step of the scale that a bar is built on. The first stage is shorter. */
-const rootOf = (stage: number, bar: number) =>
-  (stage === 0 ? [0, 5, 6, 4] : [0, 0, 5, 2, 6, 4])[bar]
+/** The step of the scale that each bar of a stage is built on. */
+const ROOTS = [0, 0, 5, 2, 6, 4]
 /** Each crack lifts the music to another key, and each run begins in another. */
 const KEYS = [0, 3, 5, -4, -2, 1]
 const keyOf = ({ stage, run }: Pick<Moment, "stage" | "run">) =>
@@ -84,7 +83,7 @@ export const playMoment = (
   const bar = Math.floor(sixteenth / PER_BAR)
   const inBar = sixteenth % PER_BAR
   const inBeat = sixteenth % PER_BEAT
-  const root = rootOf(stage, bar)
+  const root = ROOTS[bar]
   const key = keyOf({ stage, run })
   const note = (degree: number) => key + inScale(root + degree)
   /** After a crack there is only the tune, before all of it comes back at once. */
@@ -150,7 +149,7 @@ export const playArrival = (
   { stage, sixteenth, at, run }: Moment,
   stones: number,
 ) => {
-  const root = rootOf(stage, Math.floor(sixteenth / PER_BAR))
+  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
   const key = keyOf({ stage, run })
   const up = (Math.floor(sixteenth / PER_BEAT) % BAR_BEATS) * 2
   const volume = 0.07 + stones * 0.008

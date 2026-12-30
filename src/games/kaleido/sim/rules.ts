@@ -1,6 +1,6 @@
 import type { GameInput } from "@/src/sim/input"
 import { seedRandom } from "@/src/sim/random"
-import { placeAt } from "./circle"
+import { placeAt, TURN } from "./circle"
 import { selvesAt } from "./mirrors"
 import { drawStage } from "./patterns"
 import { hits, isPast, type Shape } from "./shapes"
@@ -46,7 +46,11 @@ const beginAt = (place: number, seed: number): State => {
   }
 }
 
-export const begin = (seed: number): State => beginAt(0, seedRandom(seed))
+/** Off the mirror, so that the first reflection is seen to be another one. */
+const FIRST_PLACE = TURN / 8
+
+export const begin = (seed: number): State =>
+  beginAt(FIRST_PLACE, seedRandom(seed))
 
 const findHit = (
   shapes: readonly Shape[],

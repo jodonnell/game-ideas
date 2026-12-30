@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
+import { distance, SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
+import { selvesAt } from "@/src/games/kaleido/sim/mirrors"
 import {
   AGAIN_AFTER,
   begin,
@@ -43,7 +44,8 @@ describe("the player", () => {
     const start = begin(1)
     expect(after(start, right, TURN).place).toBe(start.place)
     expect(after(start, left, TURN).place).toBe(start.place)
-    expect(step(start, left).place).toBe(start.place + TURN - 1)
+    const atTop = { ...start, place: 0 }
+    expect(step(atTop, left).place).toBe(TURN - 1)
   })
 
   it("goes at one speed, however far a stick is pushed", () => {
@@ -61,6 +63,15 @@ const untilHit = (start: State) => {
 }
 
 describe("a run", () => {
+  it("begins with the first reflection apart from the player, before any danger", () => {
+    const { place, shapes } = begin(1)
+    const [self, reflection] = selvesAt(place, 1)
+    expect(distance(self, reflection)).toBeGreaterThan(2 * SECTOR)
+    for (const { arrives } of shapes) {
+      expect(arrives).toBeGreaterThan(stageStart(1))
+    }
+  })
+
   it("counts the steps that the player lasts", () => {
     const start = begin(1)
     expect(start.lasted).toBe(0)
@@ -70,7 +81,7 @@ describe("a run", () => {
   it("ends as a shape hits, and says which one and which self", () => {
     const { hit, shapes, lasted } = untilHit(begin(1))
     expect(shapes[hit?.shape ?? -1]).toBeDefined()
-    expect(hit?.self).toBe(0)
+    expect(hit?.self).toBeLessThan(2)
     const later = after(untilHit(begin(1)), right, 60)
     expect(later).toMatchObject({ hit, lasted, place: begin(1).place })
   })
@@ -102,14 +113,14 @@ describe("a run", () => {
   })
 
   it("begins gently, with more than half of the circle open", () => {
-    const twoBars = stageAt(0).beatSteps * 3 * BAR_BEATS
+    const gentle = stageStart(1) + stageAt(1).beatSteps * 4 * BAR_BEATS
     for (const seed of [1, 2, 3, 4, 5]) {
       const rows = new Map<number, number>()
       for (const { arrives, stones } of begin(seed).shapes) {
-        if (arrives >= twoBars) continue
+        if (arrives >= gentle) continue
         rows.set(arrives, (rows.get(arrives) ?? 0) + stones)
       }
-      expect(rows.size).toBeGreaterThan(2)
+      expect(rows.size).toBe(6)
       for (const stones of rows.values()) {
         expect(stones * SECTOR).toBeLessThan(TURN / 2)
       }
