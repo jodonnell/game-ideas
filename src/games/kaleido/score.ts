@@ -18,73 +18,26 @@ const KEYS = [0, 3, 5, -4, -2, 1]
 const keyOf = ({ stage, run }: Pick<Moment, "stage" | "run">) =>
   KEYS[(stage + run) % KEYS.length]
 
-type Tune = readonly (readonly [sixteenth: number, degree: number])[]
 /**
- * A run sings one of these: a call, its answer, and a close that comes to rest. The
- * notes are steps above the root of the bar, and each rings until the next.
+ * A run sings one of these: a call, its answer, and a close that comes to rest. There
+ * is a sign for each sixteenth, a point if no note begins there. The notes are steps
+ * above the root of the bar, and each rings until the next.
  */
-const TUNES: readonly Readonly<{ call: Tune; answer: Tune; close: Tune }>[] = [
+const TUNES = [
   {
-    call: [
-      [0, 0],
-      [3, 2],
-      [6, 4],
-      [12, 3],
-      [14, 2],
-    ],
-    answer: [
-      [0, 4],
-      [6, 3],
-      [8, 2],
-      [12, 1],
-    ],
-    close: [
-      [0, 4],
-      [3, 3],
-      [6, 2],
-      [8, 0],
-    ],
+    call: "0..2..4.....3.2.",
+    answer: "4.....3.2...1...",
+    close: "4..3..2.0.......",
   },
   {
-    call: [
-      [0, 4],
-      [2, 4],
-      [6, 2],
-      [8, 3],
-      [10, 4],
-    ],
-    answer: [
-      [0, 2],
-      [2, 2],
-      [6, 0],
-      [8, 1],
-      [10, 2],
-    ],
-    close: [
-      [0, 4],
-      [4, 2],
-      [8, 0],
-    ],
+    call: "4.4...2.3.4.....",
+    answer: "2.2...0.1.2.....",
+    close: "4...2...0.......",
   },
   {
-    call: [
-      [0, 0],
-      [4, 4],
-      [7, 3],
-      [10, 2],
-    ],
-    answer: [
-      [0, 2],
-      [4, 4],
-      [7, 1],
-      [10, 0],
-    ],
-    close: [
-      [0, 2],
-      [3, 3],
-      [6, 4],
-      [8, 4],
-    ],
+    call: "0...4..3..2.....",
+    answer: "2...4..1..0.....",
+    close: "2..3..4.4.......",
   },
 ]
 /** What is sung in a bar. The last of a stage closes the tune. */
@@ -172,11 +125,10 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
   }
 
   const tune = sungIn(moment, bar)
-  const nth = tune.findIndex(([when]) => when === inBar)
-  if (nth >= 0) {
-    const degree = tune[nth][1]
-    const until = tune[nth + 1]?.[0] ?? PER_BAR
-    const rings = Math.max(0.4, (until - inBar) * length * 1.3)
+  if (tune[inBar] !== ".") {
+    const degree = Number(tune[inBar])
+    const lasts = 1 + tune.slice(inBar + 1).search(/\d|$/)
+    const rings = Math.max(0.4, lasts * length * 1.3)
     // It stays in one place while the roots leap, so that it goes in small steps.
     const low = root > 3 ? root - 7 : root
     const sing = (step: number) => key + inScale(low + step)
