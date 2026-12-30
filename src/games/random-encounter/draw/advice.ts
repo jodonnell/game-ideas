@@ -42,9 +42,11 @@ export const createAdvice = (parent: Container) => {
   }
 
   return {
-    step({ landed, player }: State) {
+    step({ landed, enemies }: State) {
       hasBlocked ||= landed.some(({ on, isBlocked }) => on === 0 && isBlocked)
-      hasThrown ||= player.act === "hold"
+      hasThrown ||= enemies.some(
+        ({ act, hasShield }) => act === "held" && hasShield,
+      )
     },
     /** `fighters` are where they are drawn. */
     draw(now: State, fighters: readonly Fighter[]) {

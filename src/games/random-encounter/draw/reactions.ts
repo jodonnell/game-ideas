@@ -24,13 +24,16 @@ export const createReactions = (
   /** How much health was given back for this fight */
   let given = 0
 
+  /** What is heard of all blows in one step: each sound once, or it would be loud. */
+  const heard = new Set<() => void>()
+
   const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
     const y = -height
     if (isBlocked) {
       effects.ring(x, y, 62, "#9fe8ff")
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
-      SOUNDS.block()
+      heard.add(SOUNDS.block)
       if (on === 0) numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
       return
     }
@@ -47,7 +50,7 @@ export const createReactions = (
         ray: "#ffcf5c",
         steps: BODY.stop + 6,
       })
-      SOUNDS.crash()
+      heard.add(SOUNDS.crash)
       return
     }
     const isBig = ATTACKS[how].lift > 0
@@ -61,11 +64,11 @@ export const createReactions = (
     }
     camera.jolt(isBig ? 1 : 0.3, way)
     if (on === 0) {
-      SOUNDS.hurt()
+      heard.add(SOUNDS.hurt)
       camera.jolt(isBig ? 1.1 : 0.7, way)
     }
-    if (isBig) SOUNDS.heavy()
-    else if (on !== 0) SOUNDS.light()
+    if (isBig) heard.add(SOUNDS.heavy)
+    else if (on !== 0) heard.add(SOUNDS.light)
   }
 
   const onAttack = (fighter: Fighter, lights: number) => {
@@ -156,7 +159,9 @@ export const createReactions = (
       const y = -BODIES.player.tall - 20
       numbers.say(`+${given}`, now.player.x, y, "#8df06a", 1)
     }
+    heard.clear()
     now.landed.forEach(onLanding)
+    heard.forEach((play) => play())
     if (before.stop > 0) return
     const was = [before.player, ...before.enemies]
     const are = [now.player, ...now.enemies]
