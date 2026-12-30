@@ -85,7 +85,7 @@ const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
   )
   signs
     .poly(sweep(path, 0, FIELD.width))
-    .fill(danger(0.24 * shown))
+    .fill(danger(0.16 * shown))
     .stroke({ ...danger(0.55 * shown), width: 4, join: "round" })
   for (const mark of left) {
     signs.rect(mark - BOSS.reach, FLOOR, 2 * BOSS.reach, 10).fill(danger(shown))

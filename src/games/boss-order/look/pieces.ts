@@ -13,7 +13,7 @@ const BIT_REACH = 7 * GROWN
 /** Its eye, before it is grown. */
 const SEEN = EYE.reach / GROWN
 /** Bits are gone after a while: a floor full of them looks dangerous. */
-const BIT_STEPS = 100
+const BIT_STEPS = 70
 const SLAB_REACH = 17 * GROWN
 const GRAVITY = 0.55
 
@@ -97,7 +97,7 @@ export const createPieces = () => {
       const isLarge = size === "large"
       // Without an outline: only what hurts looks solid.
       const shape = drawBit()
-      if (isLarge) shape.scale.set(1.9)
+      if (isLarge) shape.scale.set(1.4)
       add(shape, isLarge ? SLAB_REACH : BIT_REACH, from, {
         speedX: -direction * (3 + Math.random() * 5),
         speedY: -7 - Math.random() * 5,
