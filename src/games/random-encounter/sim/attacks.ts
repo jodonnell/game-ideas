@@ -94,8 +94,8 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     high: 80,
     damage: 7,
     stun: 0,
-    push: 15,
-    lift: 5,
+    push: 17,
+    lift: 1,
     stop: 5,
   },
   // It hits until they land.

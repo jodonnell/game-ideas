@@ -84,6 +84,15 @@ describe("a throw", () => {
     expect(lost(start, thrown, 0)).toBeGreaterThan(lost(alone, aloneThrown, 0))
   })
 
+  it("flies over nobody, however near they stand", () => {
+    for (const distance of [90, 130, 170, 220, 280]) {
+      const start = withAnother(facing(CLOSE), -distance)
+      const held = until(step(start, THROW), isHeld)
+      const thrown = until(held, isLying, push(-1))
+      expect(lost(start, thrown, 1)).toBeGreaterThan(0)
+    }
+  })
+
   it("so does somebody whom a heavy blow sent flying", () => {
     const start = withAnother(facing(CLOSE), 200)
     const flung = until(step(start, HEAVY), isLying)

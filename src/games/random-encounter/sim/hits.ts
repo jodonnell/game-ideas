@@ -40,12 +40,15 @@ const isFlying = ({ act, kind, vx }: Fighter) =>
 
 const LAST_LIFT = 7
 
-/** Whether one's body is in the other's. */
+/** Whoever is thrown takes those along too who are this far under them. */
+const UNDER = 50
+
+/** Whether one who flies gets the other. */
 const touches = (one: Fighter, other: Fighter): boolean => {
   const [a, b] = [BODIES[one.kind], BODIES[other.kind]]
   return (
     Math.abs(one.x - other.x) < a.half + b.half &&
-    one.height < other.height + b.tall &&
+    one.height < other.height + b.tall + UNDER &&
     other.height < one.height + a.tall
   )
 }
