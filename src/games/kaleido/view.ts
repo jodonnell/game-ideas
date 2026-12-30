@@ -3,7 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { drawCrack } from "./cracks"
-import { drawShape, drawTargets } from "./danger"
+import { drawShape, drawTargets, smooth } from "./danger"
 import { createFigures, createWords } from "./figures"
 import { theGlass } from "./glass"
 import { angleOf, pointAt } from "./polar"
@@ -69,8 +69,6 @@ const between = (from: number, to: number, alpha: number) => {
   const way = ((to - from + TURN * 1.5) % TURN) - TURN / 2
   return from + way * alpha
 }
-
-const smooth = (part: number) => part * part * (3 - 2 * part)
 
 const tiltAt = (stage: number) => angleOf(mirrorsAt(stage)[0] ?? 0)
 
@@ -227,13 +225,9 @@ export const createView = (field: Container): View<State> => {
       .arc(0, 0, SHARE, -Math.PI / 2, (2 * part - 0.5) * Math.PI)
       .stroke({ width: 5, color: "#a9c4f2" })
   }
-  const onCrack = (state: State, stage: number) => {
+  const onCrack = (stage: number) => {
     changeGlass(stage, "breaks")
     bloom(130, 48)
-    for (const place of selvesAt(state.place, stage).slice(1)) {
-      const at = pointAt(angleOf(place), ORBIT)
-      splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#5cc8f0" })
-    }
     punch = 0.7
   }
 
@@ -265,12 +259,12 @@ export const createView = (field: Container): View<State> => {
       const isLeaving = !now.hit && left < LEAVING_BEATS
       const real = isLeaving ? here.slice(0, 1) : here
       selves.show(real.filter((_, i) => i !== now.hit?.self))
-      const [, ...next] = selvesAt(place, stage + 1).map(onCircle)
+      const [, ...coming] = selvesAt(place, stage + 1).map(onCircle)
       const gone = (LEAVING_BEATS - left) / (LEAVING_BEATS - THERE_BEATS)
-      const part = smooth(Math.min(1, gone))
+      const part = smooth(gone)
       ghosts.show(
         isLeaving
-          ? next.map((to, i) => onTheWay(here[i + 1] ?? here[0], to, part))
+          ? coming.map((to, i) => onTheWay(here[i + 1] ?? here[0], to, part))
           : here.filter((_, i) => i === now.hit?.self),
       )
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
@@ -307,9 +301,9 @@ export const createView = (field: Container): View<State> => {
 
       danger.clear()
       if (!now.hit) drawTargets(danger, now.shapes, at)
-      const arrivals = now.shapes
-        .map(({ arrives }) => arrives)
-        .toSorted((a, b) => a - b)
+      const next = Math.min(
+        ...now.shapes.map(({ arrives }) => arrives).filter((each) => each > at),
+      )
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
         // At the end only what ended it is left.
@@ -318,8 +312,7 @@ export const createView = (field: Container): View<State> => {
             time: at,
             hasHit,
             isCalm: isCalm.matches,
-            before:
-              arrivals.findLast((each) => each < shape.arrives) ?? at - 99,
+            isNext: shape.arrives <= next,
           })
         }
       })
@@ -365,7 +358,7 @@ export const createView = (field: Container): View<State> => {
         changeGlass(0, "joins")
         music?.begin()
       } else if (stage !== beatAt(before.lasted).stage) {
-        onCrack(now, stage)
+        onCrack(stage)
         music?.crack()
       }
       punch = Math.max(0, punch - 0.06)

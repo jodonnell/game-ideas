@@ -1,4 +1,4 @@
-import { Color, type Graphics } from "pixi.js"
+import type { Graphics } from "pixi.js"
 import { cutAt, cutOnTheWay, type Way } from "./cuts"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
@@ -6,25 +6,12 @@ import { CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
 import { beatAt, stageAt } from "./sim/stages"
 
 const DARK = "#07060c"
-/** The facets of a stone: to the left and right, before and behind. */
-const NEAR = ["#ffc452", "#ff9d28", "#ffb03c", "#ff7212"]
-const FAR = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
-/** The next row to come is the one to look at. Those behind it are darker. */
-const SHADES = 12
-const FACETS = Array.from({ length: SHADES }, (_, shade) =>
-  NEAR.map((near, i) => {
-    const [from, to] = [new Color(near).toArray(), new Color(FAR[i]).toArray()]
-    const part = shade / (SHADES - 1)
-    return new Color(from.map((each, j) => each + (to[j] - each) * part))
-  }),
-)
-/** In how many steps a row lights up, once the one before it has arrived. */
-const LIGHTS_UP = 7
-/** The facets of a row at a time: when it arrives, and when the one before did. */
-const facetsOf = (arrives: number, before: number, time: number) => {
-  const part = arrives <= time ? 1 : Math.max(0, (time - before) / LIGHTS_UP)
-  return FACETS[Math.round((1 - Math.min(1, part)) * (SHADES - 1))]
-}
+/**
+ * The facets of a stone: to the left and right, before and behind. The next row to come
+ * is the one to look at. Those behind it are darker.
+ */
+const NEXT = ["#ffc452", "#ff9d28", "#ffb03c", "#ff7212"]
+const LATER = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
 /** Shapes fade in here, a little further out than the screen is high. */
 const BEGINS = 480
 const GROWN = 410
@@ -36,8 +23,8 @@ type Drawing = Readonly<{
   hasHit: boolean
   /** Whether all come straight in, for who asked for less motion. */
   isCalm: boolean
-  /** When the row before it arrived, or arrives. */
-  before: number
+  /** Whether no other row comes before it. */
+  isNext: boolean
 }>
 
 type Row = Readonly<{
@@ -48,7 +35,7 @@ type Row = Readonly<{
   back: readonly number[]
   /** How much of it is to be seen, from 0 to 1. */
   alpha: number
-  facets: readonly Color[]
+  facets: readonly string[]
 }>
 
 const drawStone = (
@@ -88,7 +75,7 @@ const STRAIGHT = 95
 /** Nearer than this, they look like just what hits. */
 const PLAIN = 25
 
-const smooth = (part: number) => {
+export const smooth = (part: number) => {
   const within = Math.max(0, Math.min(1, part))
   return within * within * (3 - 2 * within)
 }
@@ -143,7 +130,7 @@ export const drawShape = (
     to,
     ...cutOnTheWay(cut, isPlain),
     alpha: Math.min(1, (BEGINS - points) / (BEGINS - GROWN)),
-    facets: facetsOf(shape.arrives, drawing.before, drawing.time),
+    facets: drawing.isNext ? NEXT : LATER,
   }
   for (let i = 0; i < shape.stones; i += 1) {
     const aside = (i + 0.5 - shape.stones / 2) * SECTOR * stray.apart
@@ -170,6 +157,6 @@ export const drawTargets = (
     graphics
       .moveTo(start.x, start.y)
       .arc(0, 0, ORBIT, from - Math.PI / 2, to - Math.PI / 2)
-      .stroke({ width: 3 + 4 * near, color: NEAR[1], alpha: 0.35 + 0.6 * near })
+      .stroke({ width: 3 + 4 * near, color: NEXT[1], alpha: 0.35 + 0.6 * near })
   }
 }
