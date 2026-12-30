@@ -22,7 +22,10 @@ export type Look = Readonly<{
    * is danger, white is a self.
    */
   panes: readonly [string, string, string, string]
-  /** The colour that is painted on it by what moves. */
+  /**
+   * The colours that are painted on it by what moves. Pure ones: pale ones turn grey,
+   * as they are only shown as bright as danger leaves room for.
+   */
   paint: readonly [string, string]
 }>
 
@@ -37,7 +40,7 @@ const LOOKS: readonly Look[] = [
     ripples: 9,
     swirl: 0.006,
     panes: ["#0b2a7a", "#0d4fa8", "#0a7f96", "#2b1f7d"],
-    paint: ["#b04cff", "#2fc4ff"],
+    paint: ["#a030ff", "#00a8ff"],
   },
   {
     folds: 8,
@@ -49,7 +52,7 @@ const LOOKS: readonly Look[] = [
     ripples: 9,
     swirl: 0,
     panes: ["#1c3cb8", "#5a2ed0", "#0a86a0", "#8a2cc4"],
-    paint: ["#22d8a8", "#9a5cff"],
+    paint: ["#00d08c", "#8a3cff"],
   },
   {
     folds: 6,
@@ -61,7 +64,7 @@ const LOOKS: readonly Look[] = [
     ripples: 10,
     swirl: 0.014,
     panes: ["#4d0f7a", "#8c1a94", "#38189a", "#6a0f5c"],
-    paint: ["#2fbfff", "#f04bd8"],
+    paint: ["#00a0ff", "#e820c8"],
   },
   {
     folds: 4,
@@ -72,8 +75,8 @@ const LOOKS: readonly Look[] = [
     wonder: "breathes",
     ripples: 2.5,
     swirl: 0,
-    panes: ["#087a5a", "#10a873", "#0b86a3", "#104f80"],
-    paint: ["#9a6cff", "#48d8ff"],
+    panes: ["#006e52", "#00a060", "#0070a0", "#083c8c"],
+    paint: ["#8a3cff", "#00a8ff"],
   },
   {
     folds: 6,
@@ -85,7 +88,7 @@ const LOOKS: readonly Look[] = [
     ripples: 8,
     swirl: -0.012,
     panes: ["#1c2a94", "#401f9e", "#0f4c98", "#661f94"],
-    paint: ["#f04bc0", "#4a9cff"],
+    paint: ["#e820a8", "#2080ff"],
   },
   {
     folds: 12,
@@ -97,7 +100,7 @@ const LOOKS: readonly Look[] = [
     ripples: 8,
     swirl: 0.02,
     panes: ["#8c1258", "#2a1a7c", "#5c1090", "#1c4a9c"],
-    paint: ["#6cb4ff", "#e83aa8"],
+    paint: ["#2090ff", "#e01c98"],
   },
 ]
 
