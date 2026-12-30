@@ -18,6 +18,26 @@ const SOUNDS = {
     { from: 520, to: 1500, seconds: 0.13, wave: "sine", volume: 0.13 },
     { from: 780, to: 2200, seconds: 0.1, wave: "sine", volume: 0.07, after: 4 },
   ],
+  /** Somebody else is awake as well. */
+  bird: [
+    { from: 2300, to: 3100, seconds: 0.07, wave: "sine", volume: 0.05 },
+    {
+      from: 3000,
+      to: 2400,
+      seconds: 0.08,
+      wave: "sine",
+      volume: 0.05,
+      after: 6,
+    },
+    {
+      from: 2500,
+      to: 3300,
+      seconds: 0.07,
+      wave: "sine",
+      volume: 0.05,
+      after: 13,
+    },
+  ],
   creak: [
     { from: 210, to: 150, seconds: 0.12, wave: "sawtooth", volume: 0.035 },
     {

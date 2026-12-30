@@ -7,6 +7,7 @@ import { BREAK_STEPS, createBossLook, seesSomebody } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
 import { createMusic } from "./look/music"
+import { smooth } from "./look/motion"
 import { show } from "./look/show"
 import { createPieces } from "./look/pieces"
 import { createPlayerLook } from "./look/player"
@@ -41,6 +42,13 @@ const PLAYER_MIDDLE = 36
 const NEAR_WAVE = 160
 /** The same for the boss, from its edge. */
 const NEAR_BOSS = 110
+
+/** Once the morning has come. */
+const BIRDS_AT: readonly number[] = [170, 210, 236]
+/** How much closer one is to the boss just before it breaks. */
+const CLOSER = 0.45
+/** In so many steps after that, one is back where one was. */
+const BACK_STEPS = 14
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -329,6 +337,7 @@ export const createView = (field: Container): View<State> => {
         shakeBy(0.15 + (0.5 * stepsOver) / BREAK_STEPS)
         if (stepsOver % 6 === 0) chips(x, y, 5, 12)
       }
+      if (BIRDS_AT.includes(stepsOver)) sounds.play("bird")
       if (stepsOver === BREAK_STEPS) {
         sounds.play("broken")
         sounds.play("won")
@@ -537,9 +546,21 @@ export const createView = (field: Container): View<State> => {
       hud.draw(now, at)
       const shaken = shake ** 2 * 22
       const shaking = steps + alpha
+      // One comes closer to what is about to break, and is thrown back.
+      const since = Math.max(0, now.stepsOver + part - BREAK_STEPS)
+      const near =
+        now.boss.health > 0
+          ? 0
+          : smooth(breaking) * Math.max(0, 1 - since / BACK_STEPS)
+      const size = 1 + CLOSER * near
+      const seen = (at: number, whole: number) =>
+        Math.max(whole * (1 - size), Math.min(0, whole / 2 - at * size))
+      world.scale.set(size)
       world.position.set(
-        Math.sin(shaking * 1.9) * shaken,
-        Math.sin(shaking * 2.7 + 1) * shaken,
+        seen(now.boss.x, FIELD.width) * Math.min(1, near * 4) +
+          Math.sin(shaking * 1.9) * shaken,
+        seen(now.boss.y, FIELD.height) * Math.min(1, near * 4) +
+          Math.sin(shaking * 2.7 + 1) * shaken,
       )
     },
   }
