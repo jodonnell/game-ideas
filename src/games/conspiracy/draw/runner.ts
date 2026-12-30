@@ -370,7 +370,9 @@ type Leap = Readonly<{ from: number; until: number; isIdle: boolean }>
 export const jumpHeightAt = ({ from, until, isIdle }: Leap, time: number) => {
   const share = clamp((time - from) / (until - from))
   const long = Math.min(1.5, (until - from) / 60)
-  const highest = isIdle ? IDLE_JUMP_HEIGHT : JUMP_HEIGHT * Math.max(1, long)
+  // While all is seen from near, a leap mustn't take them out of the picture.
+  const wide = 1 + 2 * Math.max(0, long - 1) ** 2
+  const highest = isIdle ? IDLE_JUMP_HEIGHT : JUMP_HEIGHT * wide
   return highest * 4 * share * (1 - share)
 }
 
