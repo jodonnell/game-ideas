@@ -13,6 +13,7 @@ const QUIET_SECONDS = 12
 
 /** Rows for the words, the nearest to what they are about first. */
 const ROWS_FOR_WORDS = [3, 5.5, 9, 11, 14.5]
+const ROWS_ANYWHERE = [15, 14, 13, 11, 10, 8, 7, 5, 3, 2, 0]
 /** Where words hide nothing that was built, and no line or place to click. */
 const placeForWords = (things: Things, hint: Hint): Vector => {
   const columns = [8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -42,7 +43,11 @@ const placeForWords = (things: Things, hint: Hint): Vector => {
       )
     )
   }
-  return place(12, ROWS_FOR_WORDS.find(isClear) ?? 15)
+  const hiddenBy = (row: number) =>
+    columns.filter((column) => things[row * COLUMNS + column]).length
+  // Where all is built up, it goes where it hides the least.
+  const least = ROWS_ANYWHERE.toSorted((a, b) => hiddenBy(a) - hiddenBy(b))[0]
+  return place(12, ROWS_FOR_WORDS.find(isClear) ?? least)
 }
 
 const DASH = 16
