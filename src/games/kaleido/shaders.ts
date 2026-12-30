@@ -203,13 +203,13 @@ void main() {
   color *= 1.0 - 0.44 * lit * smoothstep(0.5 - soft, 0.5 + soft, wave);
 
   // As the look changes, the old panes shrink into nothing and the new ones grow.
-  float gone = 1.0 - smoothstep(0.0, which == 1 ? 260.0 : 150.0, abs(radius - uWave));
+  float gone = 1.0 - smoothstep(0.0, 80.0, abs(radius - uWave));
   float lead = smoothstep(0.02, 0.05, pane.edge - gone * 0.5);
   // Near the circle the lead is fainter, so that its lines aren't in the way there.
-  color *= mix(mix(0.5, 0.08, smoothstep(110.0, 260.0, radius)) * (1.0 - gone), 1.0, lead);
+  color *= mix(mix(0.5, 0.08, smoothstep(150.0, 300.0, radius)) * (1.0 - gone), 1.0, lead);
 
   // It is calm around the circle where the selves are, and black in the middle.
-  color *= mix(0.4, 1.0, smoothstep(90.0, 300.0, radius)) * smoothstep(8.0, 60.0, radius);
+  color *= mix(0.4, 1.0, smoothstep(130.0, 340.0, radius)) * smoothstep(8.0, 60.0, radius);
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
   finalColor = vec4(min(color, vec3(0.68)) * uLight, 1.0);
 }

@@ -1,11 +1,27 @@
-import type { Graphics } from "pixi.js"
+import { Color, type Graphics } from "pixi.js"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
 import { CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
 
 const DARK = "#07060c"
 /** The facets of a stone: to the left and right, before and behind. */
-const FACETS = ["#ffb13d", "#ff8a1c", "#ff9a28", "#f4600c"] as const
+const NEAR = ["#ffb13d", "#ff8a1c", "#ff9a28", "#f4600c"]
+const FAR = ["#d96a12", "#c24a08", "#cc5a0c", "#a83404"]
+/** Far out they are darker, so that the next row to come is the one to look at. */
+const SHADES = 12
+const FACETS = Array.from({ length: SHADES }, (_, shade) =>
+  NEAR.map((near, i) => {
+    const [from, to] = [new Color(near).toArray(), new Color(FAR[i]).toArray()]
+    const part = shade / (SHADES - 1)
+    return new Color(from.map((each, j) => each + (to[j] - each) * part))
+  }),
+)
+/** How far from the circle a stone still has its full light, and has none more. */
+const LIT = { near: 60, far: 300 }
+const facetsAt = (radius: number) => {
+  const part = (radius - ORBIT - LIT.near) / (LIT.far - LIT.near)
+  return FACETS[Math.round(Math.max(0, Math.min(1, part)) * (SHADES - 1))]
+}
 /** Shapes grow out of nothing here, as far out as the screen is high. */
 const BEGINS = 480
 const GROWN = 410
@@ -62,7 +78,7 @@ const drawStone = (
       .poly(outline)
       .stroke({ width: 5, color: DARK, alpha: 0.6 })
       .poly(outline)
-      .stroke({ width: 1.5, color: FACETS[1], alpha: 0.8 })
+      .stroke({ width: 1.5, color: NEAR[1], alpha: 0.8 })
     return
   }
   graphics.poly(outline).stroke({
@@ -70,12 +86,13 @@ const drawStone = (
     color: hasHit ? "#ffffff" : DARK,
     join: "round",
   })
+  const facets = facetsAt(from)
   for (const [i, { near: front, far: back, heart }] of sides.entries()) {
     graphics
       .poly([tips.near, front, heart, tips.heart])
-      .fill(FACETS[i])
+      .fill(facets[i])
       .poly([tips.heart, heart, back, tips.far])
-      .fill(FACETS[2 + i])
+      .fill(facets[2 + i])
   }
 }
 

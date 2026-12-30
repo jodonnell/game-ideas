@@ -15,13 +15,13 @@ type Stage = Readonly<{
 
 // The first is short, as the game is about what comes after it.
 const STAGES: readonly Stage[] = [
-  { bars: 4, beatSteps: 28, speed: 3 },
-  { bars: 6, beatSteps: 27, speed: 3 },
-  { bars: 6, beatSteps: 26, speed: 3.1 },
-  { bars: 6, beatSteps: 25, speed: 3.4 },
-  { bars: 6, beatSteps: 24, speed: 3.8 },
-  { bars: 6, beatSteps: 23, speed: 4.2 },
-  { bars: 6, beatSteps: 22, speed: 4.6 },
+  { bars: 4, beatSteps: 28, speed: 2.7 },
+  { bars: 6, beatSteps: 27, speed: 2.7 },
+  { bars: 6, beatSteps: 26, speed: 2.8 },
+  { bars: 6, beatSteps: 25, speed: 3.1 },
+  { bars: 6, beatSteps: 24, speed: 3.5 },
+  { bars: 6, beatSteps: 23, speed: 3.9 },
+  { bars: 6, beatSteps: 22, speed: 4.2 },
 ]
 
 /** The last one goes on and on. */

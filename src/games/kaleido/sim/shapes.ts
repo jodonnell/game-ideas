@@ -13,9 +13,9 @@ export type Shape = Readonly<{
 }>
 
 /** How far a stone is cut in at its sides, before and behind. */
-export const CUT = 11
+export const CUT = 13
 /** How long a stone is, from point to point. */
-export const DEPTH = 28
+export const DEPTH = 30
 /** How far a self reaches in and out. It is a little less than it looks. */
 const REACH = 7
 

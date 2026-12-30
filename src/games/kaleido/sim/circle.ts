@@ -10,7 +10,7 @@ export const TURN = 72
 export const placeAt = (place: number): number => ((place % TURN) + TURN) % TURN
 
 /** How far from the middle the circle is, in units of the field. */
-export const ORBIT = 100
+export const ORBIT = 140
 
 /** How many places a sector has. Shapes are as wide as one, or several. */
 export const SECTOR = 6
