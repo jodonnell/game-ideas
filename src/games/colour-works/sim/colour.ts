@@ -6,7 +6,7 @@ export const YELLOW: Colour = { red: 0, yellow: 1, blue: 0 }
 export const BLUE: Colour = { red: 0, yellow: 0, blue: 1 }
 
 /** How far each paint's share may be off for two colours to pass as the same. */
-const TOLERANCE = 0.1
+const TOLERANCE = 0.08
 
 /** Mixes the same amount of each. */
 export const blend = (colours: readonly Colour[]): Colour => {
