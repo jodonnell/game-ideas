@@ -50,7 +50,7 @@ export const createHud = () => {
         shownHealth = Math.min(1, shownHealth + 0.03)
       }
     },
-    draw({ player, boss }: State) {
+    draw({ player, boss }: State, time: number) {
       name.alpha = shownHealth
       const wide = (health: number) =>
         BAR.width * Math.min(health / BOSS.health, shownHealth)
@@ -70,7 +70,11 @@ export const createHud = () => {
       for (let i = 0; i < PLAYER.health; i += 1) {
         const x = BAR.x - 150 + i * 34
         const y = BAR.y + BAR.height / 2
-        bars.circle(x, y, 14).fill(COLORS.outline)
+        const isLast = player.health === 1 && i === 0
+        const beat = isLast ? Math.max(0, Math.sin(time * 0.18)) * 4 : 0
+        bars
+          .circle(x, y, 14 + beat)
+          .fill(isLast ? COLORS.white : COLORS.outline)
         bars
           .circle(x, y, 10)
           .fill(i < player.health ? COLORS.player : COLORS.wallLight)

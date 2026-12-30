@@ -173,6 +173,8 @@ export const createView = (field: Container): View<State> => {
         })
       }
       sounds.play("hurt")
+      sounds.play("laugh")
+      boss.gloat()
       shakeBy(0.75)
       sparks.burst({
         x,
@@ -429,7 +431,7 @@ export const createView = (field: Container): View<State> => {
       signs.draw(before, now, part, at)
       player.draw(before.player, now.player, part, at)
       sparks.draw(part)
-      hud.draw(now)
+      hud.draw(now, at)
       const shaken = shake ** 2 * 22
       const shaking = steps + alpha
       world.position.set(

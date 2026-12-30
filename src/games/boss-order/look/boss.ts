@@ -23,6 +23,7 @@ import { between, createSpring, smooth } from "./motion"
 const TURN = Math.PI * 2
 /** How long it bursts at the seams, once beaten, before it breaks. */
 export const BREAK_STEPS = 62
+const GLOAT_STEPS = 90
 const TEETH = 4
 /** As far out as nothing ever breaks off. */
 const SHADED = BOSS.reach - 14
@@ -85,12 +86,12 @@ const CALM: Mood = { lid: 0.32, frown: 0.12, gape: 0, squash: 0, tremble: 0 }
 
 const progressOf = (boss: Boss) => 1 - boss.stepsLeft / signSteps(boss)
 
-const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
+const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
   const laugh = Math.abs(Math.sin(time * 0.22))
   if (boss.health === 0) {
     return { lid: 0, frown: -0.3, gape: 1, squash: 0, tremble: 5 }
   }
-  if (isAlone && boss.act === "rest") {
+  if (isGlad && boss.act === "rest") {
     return { ...CALM, lid: 0.45, gape: laugh * 0.8, squash: laugh * 0.07 }
   }
   if (boss.act === "enter") {
@@ -210,6 +211,8 @@ export const createBossLook = () => {
   let spin = 0
   /** It ran into a wall, and sees stars for this many steps. */
   let dizzy = 0
+  /** It hit the player, and is glad for this many steps. */
+  let gloating = 0
 
   const turnOn = (before: Boss, now: Boss) => {
     if (isBounding(now) && now.act === "attack") {
@@ -234,8 +237,13 @@ export const createBossLook = () => {
     view,
     /** Breaks a bit off where it was hit, seen from its middle. */
     chip: ({ x, y }: Vector) => stone.chip(Math.atan2(y, x) - turn.at(1)),
+    gloat() {
+      gloating = GLOAT_STEPS
+    },
     onStep(before: Boss, now: Boss, eyed: Vector | null, time: number) {
-      const mood = moodOf(now, eyed === null, time)
+      gloating = Math.max(0, gloating - 1)
+      const isGlad = eyed === null || gloating > 0
+      const mood = moodOf(now, isGlad, time)
       lid.goTo(mood.lid, 0.25)
       frown.goTo(mood.frown, 0.25)
       gape.goTo(mood.gape, 0.35)

@@ -19,6 +19,14 @@ const SOUNDS = {
     { from: 420, to: 60, seconds: 0.4, wave: "sawtooth", volume: 0.2 },
     { from: 150, to: 40, seconds: 0.3, wave: "square", volume: 0.16 },
   ],
+  laugh: [28, 38, 48, 58].map((after, i) => ({
+    from: 150 - i * 9,
+    to: 78,
+    seconds: 0.13,
+    wave: "sawtooth" as const,
+    volume: 0.13,
+    after,
+  })),
   slam: [
     { from: 130, to: 26, seconds: 0.55, volume: 0.6 },
     { from: 70, to: 22, seconds: 0.4, wave: "sawtooth", volume: 0.25 },
