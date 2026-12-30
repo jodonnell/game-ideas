@@ -1,19 +1,270 @@
-import { Graphics, type Container } from "pixi.js"
+import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
-import type { State } from "./sim/rules"
+import { createBand } from "./draw/band"
+import { createKing } from "./draw/king"
+import { createMemory } from "./draw/memory"
+import { createObstacle, type Obstacle } from "./draw/obstacles"
+import { paletteAt } from "./draw/palette"
+import { BEAT_WIDTH, GROUND, RUNNER_X } from "./draw/place"
+import { createRunner } from "./draw/runner"
+import { createScenery } from "./draw/scenery"
+import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
+import { createSparks } from "./draw/sparks"
+import { createTroll } from "./draw/troll"
+import { CUES } from "./sim/course"
+import { bandOf, type State } from "./sim/rules"
+import { BEATS_PER_BAR } from "./sim/score"
+import { beatAt } from "./sim/tempo"
 import { createPerformer } from "./sound/performer"
 
+const barStart = (bar: number) => (bar - 1) * BEATS_PER_BAR
+const CHASE = barStart(50)
+const LEAP = CUES.length - 2
+const LAST_BLOW = CUES.length - 1
+
+/** How many beats before and after its moment an obstacle is there. */
+const SEEN_BEFORE = 7
+const SEEN_AFTER = 5
+
+const CROWD = 7
+const CROWD_PARALLAX = 0.5
+
 export const createView = (field: Container): View<State> => {
-  field.addChild(
-    new Graphics().rect(0, 0, FIELD.width, FIELD.height).fill("#1b1b26"),
-  )
   const performer = createPerformer()
   field.once("destroyed", performer.stop)
+
+  const world = new Container()
+  const scenery = createScenery()
+  const king = createKing()
+  scenery.king.addChild(king.container)
+  const course = new Container()
+  const band = createBand()
+  const runner = createRunner()
+  const sparks = createSparks()
+  const figure = new Container()
+  figure.addChild(runner.graphics)
+  const shadow = new Graphics().ellipse(0, 0, 40, 7).fill("#000000")
+  const giant = new Container()
+  const dark = new Graphics()
+  world.addChild(
+    scenery.behind,
+    course,
+    giant,
+    shadow,
+    band.container,
+    figure,
+    sparks.graphics,
+    scenery.front,
+  )
+  // It turns about its middle, so that it can lean and shake.
+  world.pivot.set(FIELD.width / 2, FIELD.height / 2)
+  field.addChild(world, dark)
+
+  const crowd = Array.from({ length: CROWD }, (_, i) => {
+    const troll = createTroll(i + 40)
+    scenery.crowd.addChild(troll.container)
+    return troll
+  })
+
+  const obstacles = new Map<number, Obstacle>()
+  let first = 0
+  let shake = 0
+  let memory: ReturnType<typeof createMemory> | null = null
+  let overAt: number | null = null
+
+  const placeObstacles = (beat: number) => {
+    while (first < CUES.length && CUES[first].until < beat - SEEN_AFTER) {
+      obstacles.get(first)?.container.destroy({ children: true })
+      obstacles.delete(first)
+      first += 1
+    }
+    for (let i = first; i < CUES.length; i += 1) {
+      if (CUES[i].at > beat + SEEN_BEFORE) break
+      if (obstacles.has(i)) continue
+      const obstacle = createObstacle(i)
+      if (!obstacle) continue
+      obstacles.set(i, obstacle)
+      // What comes later is behind what is there already.
+      course.addChildAt(obstacle.container, 0)
+    }
+  }
+
+  const drawCrowd = (
+    beat: number,
+    camera: number,
+    palette: ReturnType<typeof paletteAt>,
+    wildness: number,
+  ) => {
+    const gap = 330
+    crowd.forEach((troll, i) => {
+      const all = gap * CROWD
+      const place = i * gap + 90 * scatter(i, 9) - camera * CROWD_PARALLAX
+      const x = place - all * Math.floor((place + 200) / all)
+      // They peep out, look at each other, and are gone again.
+      const turn = Math.floor(beat / 4 + i * 0.37)
+      const isUp = scatter(turn, i) < mix(0.35, 0.95, wildness)
+      const within = (beat / 4 + i * 0.37) % 1
+      const peep = isUp
+        ? smooth(ramp(within, 0, 0.12)) * (1 - smooth(ramp(within, 0.86, 1)))
+        : 0
+      const bob = 12 * wildness * pulse(beat + (i % 2) * 0.5, 3)
+      troll.container.position.set(
+        x,
+        mix(GROUND + 100, GROUND + 10, peep) - bob,
+      )
+      troll.container.visible = peep > 0
+      const isWhispering = within < 0.45 && wildness < 0.7
+      troll.look({
+        at: isWhispering
+          ? { x: i % 2 === 0 ? 100 : -100, y: 0 }
+          : { x: RUNNER_X - x, y: 30 },
+        open: beat % 7 < 0.2 ? 0 : 1,
+        color: palette.near,
+        glow: palette.glow,
+      })
+      troll.raise(wildness > 0.6 ? 0.6 + 0.4 * pulse(beat, 2) : 0.1)
+      troll.say(isWhispering ? 0.4 + 0.6 * pulse(beat * 2) : 0.5)
+    })
+  }
+
+  const drawRun = (before: State, now: State, alpha: number) => {
+    const time = before.steps + (now.steps - before.steps) * alpha
+    // Once caught, they get no further.
+    const isCaught = now.end?.isCaught === true
+    const beat = beatAt(isCaught && now.end ? now.end.at : time)
+    const bar = beat / BEATS_PER_BAR + 1
+    const camera = beat * BEAT_WIDTH - RUNNER_X
+    const palette = paletteAt(bar)
+    const wildness = ramp(bar, 18, 74)
+    const hurry = ramp(bar, 14, 60)
+
+    scenery.draw(camera, palette, beat, wildness, {
+      ruin: ramp(bar, 49.4, 50.6),
+      escape: smooth(ramp(bar, 88.3, 89.3)),
+    })
+    const blow = now.dodges[LAST_BLOW]
+    const struck = blow && !blow.isHit ? beatAt(blow.at) : null
+    if (beat >= CUES[LEAP].at) giant.addChild(king.container)
+    king.draw(beat, palette, RUNNER_X, struck)
+    drawCrowd(beat, camera, palette, wildness)
+    placeObstacles(beat)
+    for (const obstacle of obstacles.values()) {
+      obstacle.draw({ beat, camera, palette, state: now })
+    }
+    // Two feet for two beats while sneaking, and twice that in the chase
+    const stride = beat < CHASE ? beat / 2 : beat
+    const height = runner.draw(now, time, stride, hurry)
+    figure.position.set(RUNNER_X, GROUND)
+    shadow.position.set(RUNNER_X + 4, GROUND + 6)
+    shadow.alpha = 0.35 * clamp(1 - height / 260)
+    shadow.scale.set(clamp(1 - height / 400, 0.3))
+    band.draw(bandOf(now), { x: RUNNER_X, y: GROUND - height }, time, beat)
+    sparks.draw(time, camera)
+
+    shake *= 0.86
+    const lean = wildness * 0.011 * Math.sin((beat * Math.PI) / 2)
+    world.rotation = lean
+    world.scale.set(1.02 + 0.008 * wildness * pulse(beat))
+    world.position.set(
+      FIELD.width / 2 + shake * Math.sin(time * 2.1),
+      FIELD.height / 2 + shake * Math.cos(time * 2.7),
+    )
+
+    dark.clear()
+    if (isCaught && now.end) {
+      const closing = smooth(ramp(time - now.end.at, 20, 110))
+      const radius = mix(1100, 0, closing)
+      dark.rect(-10, -10, FIELD.width + 20, FIELD.height + 20).fill("#07050a")
+      if (radius > 1) dark.circle(RUNNER_X, GROUND - 60, radius).cut()
+    }
+  }
+
   return {
-    onStep: (_, now) => performer.onStep(now),
-    draw(_, now, alpha) {
+    onStep(before, now) {
+      performer.onStep(now)
+      if (now.replay !== null) return
+      const camera = beatAt(now.steps) * BEAT_WIDTH
+      for (const note of now.notes.slice(before.notes.length)) {
+        band.sound(note.voice, note.force)
+      }
+      const palette = paletteAt(beatAt(now.steps) / BEATS_PER_BAR + 1)
+      const dodge = now.dodges.at(-1)
+      if (dodge && now.dodges.length > before.dodges.length) {
+        const cue = CUES[dodge.cue]
+        if (dodge.isHit) {
+          shake = 16
+          sparks.burst(
+            {
+              x: camera + 20,
+              y: GROUND - 60,
+              count: 14,
+              colors: [0xffffff, palette.glow, palette.rim],
+              force: 420,
+              shape: "shard",
+            },
+            now.steps,
+          )
+        } else if (cue.action === "strike") {
+          const isCrash = cue.at >= barStart(74)
+          shake = isCrash ? 12 : 4
+          sparks.burst(
+            {
+              x: camera + 80,
+              y: GROUND - 70,
+              count: isCrash ? 26 : 12,
+              colors: [0xffcf3f, 0xfff3b8, 0x6a5d78],
+              force: isCrash ? 700 : 460,
+              shape: "shard",
+              size: isCrash ? 13 : 8,
+            },
+            now.steps,
+          )
+        }
+      }
+      const { body } = now
+      if (
+        body &&
+        ((body.until <= now.steps && body.until > before.steps) ||
+          body.from === now.steps ||
+          (body.action === "slide" &&
+            now.steps < body.until &&
+            now.steps % 3 === 0))
+      ) {
+        sparks.burst(
+          {
+            x: camera - 6,
+            y: GROUND + 2,
+            count: body.action === "slide" ? 2 : 6,
+            colors: [palette.rim],
+            force: 170,
+            shape: "dust",
+            size: 9,
+          },
+          now.steps,
+        )
+      }
+    },
+    draw(before, now, alpha) {
       performer.onFrame(now.steps + alpha)
+      if (now.replay === null || !now.end) {
+        drawRun(before, now, alpha)
+        return
+      }
+      if (!memory) {
+        memory = createMemory(now, now.end.at)
+        field.addChild(memory.container)
+        world.visible = false
+        dark.visible = false
+      }
+      if (now.isOver) overAt ??= now.steps
+      const heard = Math.min(now.end.at, now.steps - 1 + alpha - now.replay)
+      memory.draw(
+        heard,
+        now.isOver,
+        overAt === null ? 0 : now.steps + alpha - overAt,
+        beatAt(heard),
+      )
     },
   }
 }

@@ -1,0 +1,15 @@
+import { FIELD } from "@/src/sim/field"
+import { CUES } from "../sim/course"
+import { beatAt } from "../sim/tempo"
+
+/** How far the runner gets in a beat, so that they are faster as the music is. */
+export const BEAT_WIDTH = 190
+/** Where the ground is, and where the runner is on it. */
+export const GROUND = 575
+export const RUNNER_X = 330
+/** What is drawn beyond the edges of the field, for when it shakes. */
+export const MARGIN = 90
+export const RIGHT = FIELD.width + MARGIN
+
+/** The beat in which a cue is met by someone who does nothing. */
+export const MET_AT: readonly number[] = CUES.map((cue) => beatAt(cue.closes))

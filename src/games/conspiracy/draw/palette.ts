@@ -1,0 +1,129 @@
+import { mix, ramp } from "./shapes"
+
+/** The colours of the world in one part of the piece. */
+type Palette = Readonly<{
+  /** The air, at the top and at the bottom. */
+  high: number
+  low: number
+  far: number
+  middle: number
+  near: number
+  ground: number
+  /** The edge that light falls on. */
+  rim: number
+  /** Eyes, fires and whatever else glows. */
+  glow: number
+}>
+
+/** From which bar on it looks like this. */
+const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
+  {
+    bar: 1,
+    high: 0x0a1a24,
+    low: 0x2b5a5e,
+    far: 0x1f474d,
+    middle: 0x15343c,
+    near: 0x0f2630,
+    ground: 0x0a1820,
+    rim: 0x6fb3a4,
+    glow: 0xffd977,
+  },
+  {
+    bar: 10,
+    high: 0x0b1530,
+    low: 0x35618c,
+    far: 0x274b76,
+    middle: 0x1b3459,
+    near: 0x132543,
+    ground: 0x0c172c,
+    rim: 0x86b7e0,
+    glow: 0xffd977,
+  },
+  {
+    bar: 26,
+    high: 0x1c0f38,
+    low: 0x84509a,
+    far: 0x5f3b80,
+    middle: 0x412764,
+    near: 0x2c1a49,
+    ground: 0x190e2e,
+    rim: 0xe0a3d8,
+    glow: 0xffc65c,
+  },
+  {
+    bar: 42,
+    high: 0x360d2c,
+    low: 0xc9524f,
+    far: 0x8f3650,
+    middle: 0x5f2142,
+    near: 0x3e1532,
+    ground: 0x230b1f,
+    rim: 0xffb08a,
+    glow: 0xffd35c,
+  },
+  {
+    bar: 50,
+    high: 0x6b1420,
+    low: 0xff9a3c,
+    far: 0xc8472f,
+    middle: 0x861f2c,
+    near: 0x4d1022,
+    ground: 0x260913,
+    rim: 0xffdc8a,
+    glow: 0xfff2b0,
+  },
+  {
+    bar: 74,
+    high: 0x25050f,
+    low: 0xe2322b,
+    far: 0x8e1622,
+    middle: 0x540d1b,
+    near: 0x2f0813,
+    ground: 0x15040a,
+    rim: 0xff8f5e,
+    glow: 0xfff2b0,
+  },
+  {
+    bar: 88.3,
+    high: 0x5b8fc4,
+    low: 0xffe3b0,
+    far: 0xc7b3c4,
+    middle: 0x8d86a8,
+    near: 0x5a5a80,
+    ground: 0x2f3557,
+    rim: 0xfff4d6,
+    glow: 0xffd35c,
+  },
+]
+
+export const mixColors = (from: number, to: number, share: number) => {
+  const part = (shift: number) =>
+    Math.round(mix((from >> shift) & 255, (to >> shift) & 255, share)) << shift
+  return part(16) | part(8) | part(0)
+}
+
+/** The colours at a bar. One goes over into the next in a bar or so. */
+export const paletteAt = (bar: number): Palette => {
+  const i = Math.max(
+    0,
+    PALETTES.findLastIndex((each) => each.bar <= bar),
+  )
+  const to = PALETTES[i]
+  const from = PALETTES[i - 1] ?? to
+  const share = ramp(
+    bar,
+    to.bar,
+    to.bar + (i === PALETTES.length - 1 ? 0.5 : 1.2),
+  )
+  if (share === 1) return to
+  return {
+    high: mixColors(from.high, to.high, share),
+    low: mixColors(from.low, to.low, share),
+    far: mixColors(from.far, to.far, share),
+    middle: mixColors(from.middle, to.middle, share),
+    near: mixColors(from.near, to.near, share),
+    ground: mixColors(from.ground, to.ground, share),
+    rim: mixColors(from.rim, to.rim, share),
+    glow: mixColors(from.glow, to.glow, share),
+  }
+}

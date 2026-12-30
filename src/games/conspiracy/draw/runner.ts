@@ -1,0 +1,370 @@
+import { Graphics } from "pixi.js"
+import type { Vector } from "@/src/sim/input"
+import { CUES } from "../sim/course"
+import type { State } from "../sim/rules"
+import { clamp, jointBetween, mix, ramp, smooth } from "./shapes"
+
+const HAT = 0xe8412f
+const HAT_SHADE = 0xb3261f
+const SKIN = 0xf6d3a8
+const COAT = 0x2f6f63
+const COAT_SHADE = 0x1f4d49
+const LEGS = 0x1b2030
+const BOOTS = 0x8a4b2a
+const GOLD = 0xffcf3f
+const GOLD_LIGHT = 0xfff3b8
+const OUTLINE = 0x120d18
+
+const JUMP_HEIGHT = 165
+const IDLE_JUMP_HEIGHT = 70
+/** For how long it can be seen that something hit them. */
+const HURT_STEPS = 32
+
+const add = (a: Vector, x: number, y: number): Vector => ({
+  x: a.x + x,
+  y: a.y + y,
+})
+const turn = (length: number, angle: number): Vector => ({
+  x: Math.cos(angle) * length,
+  y: Math.sin(angle) * length,
+})
+
+type Pose = Readonly<{
+  hip: Vector
+  /** Which way the body goes from the hip up: -π/2 is upright. */
+  spine: number
+  feet: readonly [Vector, Vector]
+  hands: readonly [Vector, Vector]
+  /** Which way the spoon points from the hand that holds it. */
+  spoon: number
+}>
+
+const mixVectors = (a: Vector, b: Vector, share: number): Vector => ({
+  x: mix(a.x, b.x, share),
+  y: mix(a.y, b.y, share),
+})
+const mixPoses = (a: Pose, b: Pose, share: number): Pose => ({
+  hip: mixVectors(a.hip, b.hip, share),
+  spine: mix(a.spine, b.spine, share),
+  feet: [
+    mixVectors(a.feet[0], b.feet[0], share),
+    mixVectors(a.feet[1], b.feet[1], share),
+  ],
+  hands: [
+    mixVectors(a.hands[0], b.hands[0], share),
+    mixVectors(a.hands[1], b.hands[1], share),
+  ],
+  spoon: mix(a.spoon, b.spoon, share),
+})
+
+/** Sneaking at first, with high knees, and running for their life at the end. */
+const runPose = (stride: number, hurry: number): Pose => {
+  const footAt = (phase: number): Vector => {
+    const turned = phase - Math.floor(phase)
+    const length = mix(26, 44, hurry)
+    if (turned < 0.5) {
+      // On the ground, it goes back as fast as the ground does.
+      return { x: length * (1 - 4 * turned), y: 0 }
+    }
+    const share = (turned - 0.5) * 2
+    const lift = mix(34, 40, hurry) * Math.sin(Math.PI * share ** 0.8)
+    return { x: mix(-length, length, smooth(share)), y: -lift }
+  }
+  const bounce = Math.abs(Math.sin(2 * Math.PI * stride))
+  const swing = Math.sin(2 * Math.PI * stride)
+  const hip = { x: 0, y: mix(-38, -42, hurry) - bounce * mix(5, 9, hurry) }
+  const spine = -Math.PI / 2 + mix(0.42, 0.5, hurry)
+  return {
+    hip,
+    spine,
+    feet: [footAt(stride), footAt(stride + 0.5)],
+    hands: [
+      add(hip, mix(26, 16 + 22 * swing, hurry), mix(-30, -20, hurry)),
+      add(hip, mix(6, -6 - 10 * swing, hurry), mix(-34, -30, hurry)),
+    ],
+    spoon: mix(-2.45, -2.75, hurry) + 0.07 * bounce,
+  }
+}
+
+const jumpPose = (share: number): Pose => {
+  const hip = { x: 0, y: -46 }
+  const reach = Math.sin(Math.PI * share)
+  return {
+    hip,
+    spine: -Math.PI / 2 + mix(0.1, 0.35, share),
+    feet: [
+      { x: mix(30, 34, share), y: mix(-34, -6, share ** 2) - 14 * reach },
+      { x: mix(-34, 6, share), y: mix(4, -14, share) - 18 * reach },
+    ],
+    hands: [add(hip, 34, -40 - 14 * reach), add(hip, -26, -44 - 10 * reach)],
+    spoon: mix(-2.2, -2.7, share),
+  }
+}
+
+const SLIDE_POSE: Pose = {
+  hip: { x: -6, y: -13 },
+  spine: -Math.PI + 0.42,
+  feet: [
+    { x: 44, y: -8 },
+    { x: 36, y: -2 },
+  ],
+  hands: [
+    { x: -26, y: -8 },
+    { x: 8, y: -28 },
+  ],
+  spoon: -3.05,
+}
+
+const strikePose = (pose: Pose, share: number): Pose => {
+  // It is already past the front as soon as it can be seen: it answers at once.
+  const angle = mix(-0.95, 1.15, 1 - (1 - share) ** 3)
+  const shoulder = add(pose.hip, 14, -30)
+  const hand = add(shoulder, turn(24, angle).x, turn(24, angle).y)
+  return {
+    ...pose,
+    spine: pose.spine + 0.22,
+    hands: [hand, add(hand, -8, 6)],
+    spoon: angle,
+  }
+}
+
+type RunnerView = Readonly<{
+  graphics: Graphics
+  /** Draws them, and says how far above the ground they are. */
+  draw: (state: State, time: number, stride: number, hurry: number) => number
+}>
+
+export const createRunner = (): RunnerView => {
+  const graphics = new Graphics()
+  /** The tip of the hat lags behind. */
+  let tip: Vector = { x: -40, y: -110 }
+  let lastTime = 0
+
+  const limb = (
+    from: Vector,
+    joint: Vector,
+    to: Vector,
+    width: number,
+    color: number,
+  ) => {
+    for (const [extra, shade] of [
+      [5, OUTLINE],
+      [0, color],
+    ]) {
+      graphics
+        .moveTo(from.x, from.y)
+        .lineTo(joint.x, joint.y)
+        .lineTo(to.x, to.y)
+        .stroke({
+          width: width + extra,
+          color: shade,
+          cap: "round",
+          join: "round",
+        })
+    }
+  }
+  const boot = (foot: Vector, lift: number) => {
+    const toe = add(foot, 15, -4 + lift)
+    graphics
+      .moveTo(foot.x - 3, foot.y - 6)
+      .lineTo(toe.x, toe.y - 2)
+      .stroke({ width: 15, color: OUTLINE, cap: "round" })
+      .moveTo(foot.x - 3, foot.y - 6)
+      .lineTo(toe.x, toe.y - 2)
+      .stroke({ width: 10, color: BOOTS, cap: "round" })
+  }
+  const spoonFrom = (hand: Vector, angle: number) => {
+    const back = turn(-14, angle)
+    const neck = turn(58, angle)
+    const bowl = turn(74, angle)
+    const from = add(hand, back.x, back.y)
+    const to = add(hand, neck.x, neck.y)
+    const middle = add(hand, bowl.x, bowl.y)
+    const oval = (long: number, wide: number) => {
+      const points: number[] = []
+      for (let i = 0; i < 20; i += 1) {
+        const along = turn(long * Math.cos((i / 10) * Math.PI), angle)
+        const aside = turn(
+          wide * Math.sin((i / 10) * Math.PI),
+          angle + Math.PI / 2,
+        )
+        points.push(middle.x + along.x + aside.x, middle.y + along.y + aside.y)
+      }
+      return points
+    }
+    graphics
+      .moveTo(from.x, from.y)
+      .lineTo(to.x, to.y)
+      .stroke({ width: 11, color: OUTLINE, cap: "round" })
+      .poly(oval(23, 16))
+      .fill(OUTLINE)
+      .moveTo(from.x, from.y)
+      .lineTo(to.x, to.y)
+      .stroke({ width: 6, color: GOLD, cap: "round" })
+      .poly(oval(20, 13))
+      .fill(GOLD)
+      .poly(oval(13, 7))
+      .fill(GOLD_LIGHT)
+  }
+
+  const drawPose = (pose: Pose, time: number, isHurt: boolean) => {
+    const { hip, spine, feet, hands, spoon } = pose
+    const chest = add(hip, turn(30, spine).x, turn(30, spine).y)
+    const neck = add(hip, turn(38, spine).x, turn(38, spine).y)
+    // The head stays more upright than the body.
+    const tilt = mix(spine, -Math.PI / 2, 0.55)
+    const head = add(neck, turn(15, tilt).x + 3, turn(15, tilt).y)
+
+    const leg = (foot: Vector, color: number) => {
+      const ankle = add(foot, 0, -8)
+      limb(hip, jointBetween(hip, ankle, 24, 24, -1), ankle, 9, color)
+      boot(foot, 0)
+    }
+    const arm = (hand: Vector, color: number) => {
+      limb(chest, jointBetween(chest, hand, 20, 20, 1), hand, 8, color)
+      graphics.circle(hand.x, hand.y, 7).fill(OUTLINE)
+      graphics.circle(hand.x, hand.y, 5).fill(SKIN)
+    }
+
+    leg(feet[1], LEGS)
+    arm(hands[1], COAT_SHADE)
+    spoonFrom(hands[0], spoon)
+    leg(feet[0], LEGS)
+
+    // A coat that flares out below the belt
+    const side = spine + Math.PI / 2
+    const at = (up: number, out: number): readonly number[] => {
+      const along = turn(up, spine)
+      const aside = turn(out, side)
+      return [hip.x + along.x + aside.x, hip.y + along.y + aside.y]
+    }
+    const coat = [
+      ...at(-14, -19),
+      ...at(-15, 15),
+      ...at(8, 15),
+      ...at(34, 12),
+      ...at(38, 0),
+      ...at(34, -12),
+      ...at(8, -14),
+    ]
+    graphics
+      .poly(coat)
+      .fill(COAT)
+      .stroke({ width: 5, color: OUTLINE, join: "round", alignment: 0 })
+      .poly([...at(2, -15), ...at(2, 15), ...at(8, 15), ...at(8, -14)])
+      .fill(GOLD)
+
+    // The hat: its tip hangs behind, and swings
+    const rest = add(head, -34, -30)
+    const passed = clamp(time - lastTime, 0, 6)
+    tip = mixVectors(tip, rest, 1 - 0.86 ** passed)
+    lastTime = time
+    const brim = turn(18, tilt + Math.PI / 2)
+    const up = turn(20, tilt)
+    const crown = add(head, up.x * 1.25, up.y * 1.25)
+    const hat = () =>
+      graphics
+        .moveTo(head.x - brim.x * 1.05, head.y - brim.y * 1.05 - 4)
+        .quadraticCurveTo(crown.x - 16, crown.y - 8, tip.x, tip.y)
+        .quadraticCurveTo(
+          crown.x + 14,
+          crown.y - 16,
+          head.x + brim.x * 1.05,
+          head.y + brim.y * 1.05 - 4,
+        )
+        .closePath()
+    graphics.circle(head.x, head.y, 18).fill(OUTLINE)
+    graphics.circle(head.x, head.y, 15.5).fill(SKIN)
+    hat().fill(HAT).stroke({ width: 4, color: OUTLINE, join: "round" })
+    graphics
+      .moveTo(head.x - brim.x * 1.1, head.y - brim.y * 1.1 - 4)
+      .lineTo(head.x + brim.x * 1.15, head.y + brim.y * 1.15 - 4)
+      .stroke({ width: 10, color: OUTLINE, cap: "round" })
+      .moveTo(head.x - brim.x * 1.1, head.y - brim.y * 1.1 - 4)
+      .lineTo(head.x + brim.x * 1.15, head.y + brim.y * 1.15 - 4)
+      .stroke({ width: 6, color: HAT_SHADE, cap: "round" })
+    graphics.circle(tip.x, tip.y, 7).fill(OUTLINE).circle(tip.x, tip.y, 5)
+    graphics.fill(0xfff6e0)
+    // A big nose, and an eye that says how it is going
+    graphics
+      .ellipse(head.x + 17, head.y + 6, 9.5, 7.5)
+      .fill(OUTLINE)
+      .ellipse(head.x + 17, head.y + 6, 7.5, 5.5)
+      .fill(0xf0a183)
+    if (isHurt) {
+      graphics
+        .moveTo(head.x + 3, head.y - 1)
+        .lineTo(head.x + 10, head.y + 5)
+        .moveTo(head.x + 10, head.y - 1)
+        .lineTo(head.x + 3, head.y + 5)
+        .stroke({ width: 2.5, color: OUTLINE, cap: "round" })
+    } else {
+      graphics
+        .circle(head.x + 7, head.y, 5)
+        .fill(0xffffff)
+        .circle(head.x + 8.5, head.y, 2.6)
+        .fill(OUTLINE)
+    }
+
+    arm(hands[0], COAT)
+  }
+
+  return {
+    graphics,
+    draw(state, time, stride, hurry) {
+      const { body, flair, dodges } = state
+      graphics.clear()
+      graphics.visible = true
+      let pose = runPose(stride, hurry)
+      let height = 0
+      let spin = 0
+      let squash = 0
+
+      if (body && time < body.until + 7) {
+        const share = clamp((time - body.from) / (body.until - body.from))
+        const after = ramp(time, body.until, body.until + 7)
+        if (body.action === "jump") {
+          const long = Math.min(1.5, (body.until - body.from) / 60)
+          const highest =
+            body.cue === null
+              ? IDLE_JUMP_HEIGHT
+              : JUMP_HEIGHT * Math.max(1, long)
+          height = highest * 4 * share * (1 - share)
+          squash = share < 1 ? -0.1 * Math.cos(Math.PI * share) ** 2 : 0
+          if (after > 0) squash = 0.24 * Math.sin(Math.PI * after)
+          pose = mixPoses(jumpPose(share), pose, after)
+        } else {
+          const into = ramp(time, body.from - 1, body.from + 3)
+          pose = mixPoses(pose, SLIDE_POSE, into * (1 - after))
+        }
+      }
+      if (flair && time < flair.until) {
+        const share = clamp((time - flair.from) / (flair.until - flair.from))
+        if (flair.action === "strike") pose = strikePose(pose, share)
+        else spin = 2 * Math.PI * smooth(share)
+      }
+
+      const hit = dodges.at(-1)
+      const hurt = hit?.isHit ? ramp(time, hit.at, hit.at + HURT_STEPS) : 1
+      const isBusy = body && hit && body.from > hit.at
+      if (hurt < 1 && !isBusy) {
+        const isEaten = hit !== undefined && CUES[hit.cue].action === "jump"
+        // A mouth takes them in for a moment, and spits them out.
+        height += isEaten
+          ? mix(-130, 0, Math.abs(ramp(hurt, 0, 0.36) - 0.5) * 2) +
+            130 * Math.sin(Math.PI * ramp(hurt, 0.3, 1))
+          : 52 * Math.sin(Math.PI * hurt)
+        graphics.visible = !isEaten || hurt < 0.12 || hurt > 0.3
+        spin = -2 * Math.PI * smooth(hurt)
+        pose = mixPoses(jumpPose(0.5), pose, ramp(hurt, 0.8, 1))
+      }
+
+      drawPose(pose, time, hurt < 1)
+      graphics.pivot.set(0, spin === 0 ? 0 : -46)
+      graphics.rotation = spin
+      graphics.scale.set(1 + squash * 0.7, 1 - squash)
+      graphics.y = -height + (spin === 0 ? 0 : -46)
+      return height
+    },
+  }
+}
