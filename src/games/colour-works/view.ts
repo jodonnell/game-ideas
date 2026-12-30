@@ -3,6 +3,7 @@ import type { View } from "@/src/session/game"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { createBelts } from "./look/belts"
 import { createGround } from "./look/ground"
+import { createHints } from "./look/hints"
 import { createInlets } from "./look/inlets"
 import { createMachines } from "./look/machines"
 import { createPicture } from "./look/picture"
@@ -50,6 +51,7 @@ export const createView = (field: Container): View<State> => {
   const machines = createMachines()
   const picture = createPicture()
   const inlets = createInlets()
+  const hints = createHints()
   const cursor = createCursor()
   const playSounds = createSounds()
   field.addChild(
@@ -58,6 +60,7 @@ export const createView = (field: Container): View<State> => {
     machines.machines,
     picture.picture,
     inlets.inlets,
+    hints.hints,
     cursor.cursor,
   )
   /** Counted on when the picture is painted, too, as the lakes don't stop. */
@@ -72,6 +75,7 @@ export const createView = (field: Container): View<State> => {
       machines.draw(now.factory, time, alpha)
       picture.draw(now.factory, seconds)
       inlets.draw(now.factory)
+      hints.draw(now, seconds)
       cursor.draw(now, time)
     },
     onStep(before, now) {
