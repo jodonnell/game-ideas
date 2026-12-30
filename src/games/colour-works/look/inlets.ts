@@ -22,7 +22,9 @@ const SPACE = 7
 const NOT_QUITE = 0.85
 
 /** How long a bubble stays when no more of the wrong colour comes. */
-const STAY_SECONDS = 4
+const STAY_SECONDS = 7
+/** How long a player can look at a new mix before being told what it lacks. */
+const LOOK_SECONDS = 4
 /** Colours that are off by less are hard to tell apart by eye. */
 const NEAR = 0.2
 
@@ -35,11 +37,30 @@ const isNear = (a: Colour, b: Colour) =>
   Math.abs(a.yellow - b.yellow) < NEAR &&
   Math.abs(a.blue - b.blue) < NEAR
 
+/**
+ * What an inlet has to say: the two colours, for the player to compare, then what
+ * is missing, or that paints come in turns, or that all is well by now.
+ */
+type Answer = "look" | "lacks" | "mixed" | "right"
+
+/** Two halves of a circle, of what came and what was wanted. */
+const createHalves = (wants: Colour) => {
+  const halves = new Container()
+  const half = (from: number) =>
+    new Graphics().arc(0, 0, 14, from, from + Math.PI).fill(0xffffff)
+  const [left, right] = [half(Math.PI / 2), half(-Math.PI / 2)]
+  right.tint = paintOf(wants)
+  const rim = new Graphics().circle(0, 0, 17).fill(0xf0ede6)
+  halves.addChild(rim, left, right)
+  return { halves, show: (got: Colour) => (left.tint = paintOf(got)) }
+}
+
 /** Comes out over an inlet that got a wrong colour, and tells what it lacks. */
 const createAdvice = (wants: Colour) => {
   const bubble = new Container()
   const back = new Graphics()
   const got = createMarked()
+  const { halves, show } = createHalves(wants)
   const drops = [0, 1].map(createMarked)
   const row = new Container()
   let out = 0
@@ -54,15 +75,19 @@ const createAdvice = (wants: Colour) => {
     const spare = lackOf(wants, wrong).filter((paint) => asked.includes(paint))
     const isOver = spare.length > 0
     if (!isOver) asked = lacks
-    const isPlain = isMixed || isMended
-    const told = isPlain ? [] : isOver ? spare : lacks
-    got.look.visible = !isPlain
-    words.text = isMended
-      ? "the right one is coming"
-      : isMixed
-        ? "mix these paints first"
-        : `${isOver ? "has" : "needs"} ${isNear(wrong, wants) ? "a bit " : ""}${isOver ? "too much" : "more"}`
+    const isTold = answer === "lacks"
+    const told = isTold ? (isOver ? spare : lacks) : []
+    got.look.visible = isTold
+    halves.visible = answer === "look"
+    const isAlmost = isNear(wrong, wants)
+    words.text = {
+      look: isAlmost ? "almost" : "not yet",
+      lacks: `${isOver ? "has" : "needs"} ${isAlmost ? "a bit " : ""}${isOver ? "too much" : "more"}`,
+      mixed: "mix these paints first",
+      right: "the right one is coming",
+    }[answer]
     got.show(wrong)
+    show(wrong)
     drops.forEach((drop, i) => {
       drop.look.visible = i < told.length
       if (i < told.length) drop.show(told[i])
@@ -81,15 +106,15 @@ const createAdvice = (wants: Colour) => {
       .fill(DARK)
   }
   const words = createWords("", 16, () => shown && arrange(shown))
-  row.addChild(got.look, words, ...drops.map(({ look }) => look))
+  row.addChild(halves, got.look, words, ...drops.map(({ look }) => look))
   bubble.addChild(back, row)
   bubble.position.set(8, -36)
   let shown: Colour | null = null
   let cameAt = 0
   /** When the colour that came last changed. */
   let flips: readonly number[] = []
-  let isMixed = false
-  let isMended = false
+  let answer: Answer = "look"
+  let triedAt = 0
   return {
     bubble,
     draw(
@@ -101,7 +126,12 @@ const createAdvice = (wants: Colour) => {
     ) {
       if (isMore || wrong !== shown) cameAt = moment.seconds
       const isFresh = moment.seconds - cameAt < STAY_SECONDS
-      out = ease(out, (wrong || isMixed) && isFresh ? 1 : 0, 0.15, moment)
+      out = ease(
+        out,
+        (wrong || answer === "mixed") && isFresh ? 1 : 0,
+        0.15,
+        moment,
+      )
       bubble.visible = out > 0.02
       bubble.scale.set(out)
       // Each blob is a new object, but the same paint is no new try.
@@ -110,14 +140,17 @@ const createAdvice = (wants: Colour) => {
       flips = [...flips, ...(hasFlipped ? [moment.seconds] : [])].filter(
         (flip) => moment.seconds - flip < FLIP_SECONDS,
       )
-      const [wasMixed, wasMended] = [isMixed, isMended]
-      isMended = isRight
-      isMixed = flips.length >= FLIPS
-      // A new try gets a new answer, that is seen to be new.
-      if (wrong && ((isNew && !isMixed) || isMended !== wasMended))
-        out = Math.min(out, 0.3)
-      if (wrong && (isNew || isMixed !== wasMixed || isMended !== wasMended))
+      if (isNew) triedAt = moment.seconds
+      const before = answer
+      if (isRight) answer = "right"
+      else if (flips.length >= FLIPS) answer = "mixed"
+      else if (moment.seconds - triedAt < LOOK_SECONDS) answer = "look"
+      else answer = "lacks"
+      if (wrong && (isNew || answer !== before)) {
+        // A new try gets a new answer, that is seen to be new.
+        if (answer !== "mixed") out = Math.min(out, 0.3)
         arrange(wrong)
+      }
       shown = wrong
     },
   }
