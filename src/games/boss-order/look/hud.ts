@@ -38,6 +38,8 @@ export const createHud = () => {
   const bars = new Graphics()
   const name = drawName(1)
   const card = drawName(CARD.size)
+  // Neither is drawn before it is seen: the font may not be there yet.
+  show(name, 0)
   show(card, 0)
   card.anchor.x = 0.5
   card.position.set(FIELD.width / 2, 366)
@@ -78,7 +80,7 @@ export const createHud = () => {
         ? 1 - smooth((named - CARD.comes - CARD.stays) / CARD.goes)
         : 0
       const comes = Math.min(1, named / CARD.comes)
-      name.alpha = shownHealth * (1 - large)
+      show(name, shownHealth * (1 - large))
       show(card, comes * large)
       card.scale.set(1.3 - 0.3 * comes)
       const wide = (health: number) =>
