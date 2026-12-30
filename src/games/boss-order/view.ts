@@ -296,7 +296,7 @@ export const createView = (field: Container): View<State> => {
       })
     }
     if (hasCrashed(last, next)) {
-      sounds.play("crash")
+      if (!hasBounced(last)) sounds.play("crash")
       shakeBy(0.7)
       chips(x + last.facing * BOSS.reach, y, 16, 10)
       // The wall is full of old flour.
