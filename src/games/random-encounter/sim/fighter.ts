@@ -2,7 +2,7 @@ import { FIELD } from "@/src/sim/field"
 import { ATTACKS, type AttackName } from "./attacks"
 
 export type Side = -1 | 1
-export type Kind = "player" | "slime" | "knight"
+export type Kind = "player" | "slime" | "knight" | "mage"
 
 /** What someone is in the middle of. */
 type Act =
@@ -56,6 +56,7 @@ export const BODIES: Readonly<
   player: { health: 100, half: 24, tall: 100 },
   slime: { health: 60, half: 34, tall: 56 },
   knight: { health: 55, half: 30, tall: 116 },
+  mage: { health: 30, half: 24, tall: 104 },
 }
 
 /** How close to the walls anyone can get. */

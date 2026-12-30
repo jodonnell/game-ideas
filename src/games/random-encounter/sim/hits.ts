@@ -1,4 +1,4 @@
-import { BLOCK_STOP, BODY, DAZED, type Blow } from "./attacks"
+import { ATTACKS, BLOCK_STOP, BODY, DAZED, SHOT, type Blow } from "./attacks"
 import {
   attackOf,
   beginAct,
@@ -7,6 +7,7 @@ import {
   type Fighter,
   type Side,
 } from "./fighter"
+import type { Shot } from "./shots"
 
 const SAFE: ReadonlySet<Fighter["act"]> = new Set([
   "flung",
@@ -79,6 +80,16 @@ export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => ({
   height: blow.lift > 0 ? Math.max(1, target.height) : target.height,
 })
 
+/** What comes of a blow for somebody who may block it. */
+const strikeOrBlock = (target: Fighter, blow: Blow, way: Side) =>
+  blocks(target, way)
+    ? {
+        fighter: { ...target, vx: (way * blow.push) / 2 },
+        isBlocked: true,
+        stop: BLOCK_STOP,
+      }
+    : { fighter: strike(target, blow, way), isBlocked: false, stop: blow.stop }
+
 /** Whoever leaps at someone bounces off them, and is dazed by a block. */
 const bounced = (from: Fighter): Fighter => ({
   ...(from.isBlocked
@@ -109,15 +120,40 @@ export const landBlows = (fighters: readonly Fighter[]) => {
         continue
       }
       const attack = attackOf(from)
-      if (!attack || from.act === "throw" || !reaches(from, to)) continue
-      const isBlocked = blocks(to, from.facing)
+      const isDirect = from.act !== "throw" && from.act !== "cast"
+      if (!attack || !isDirect || !reaches(from, to)) continue
+      const struck = strikeOrBlock(to, attack, from.facing)
+      const { isBlocked } = struck
       const after = { ...from, isBlocked, hit: [...from.hit, to.id] }
       now[i] = attack.leap > 0 ? bounced(after) : after
-      now[j] = isBlocked
-        ? { ...to, vx: (from.facing * attack.push) / 2 }
-        : strike(to, attack, from.facing)
-      stop = Math.max(stop, isBlocked ? BLOCK_STOP : attack.stop)
+      now[j] = struck.fighter
+      stop = Math.max(stop, struck.stop)
     }
   }
   return { fighters: now, stop }
+}
+
+const isShotIn = (shot: Shot, { kind, x, height }: Fighter): boolean =>
+  Math.abs(shot.x - x) < BODIES[kind].half + SHOT.radius &&
+  SHOT.height + SHOT.radius > height &&
+  SHOT.height - SHOT.radius < height + BODIES[kind].tall
+
+/** Lands each shot on the first one that it gets to, who may be another enemy. */
+export const landShots = (
+  fighters: readonly Fighter[],
+  shots: readonly Shot[],
+) => {
+  const now = [...fighters]
+  let stop = 0
+  const flying = shots.filter((shot) => {
+    const who = now.findIndex(
+      (each) => each.id !== shot.from && canBeHit(each) && isShotIn(shot, each),
+    )
+    if (who < 0) return true
+    const struck = strikeOrBlock(now[who], ATTACKS.cast, shot.way)
+    now[who] = struck.fighter
+    stop = Math.max(stop, struck.stop)
+    return false
+  })
+  return { fighters: now, shots: flying, stop }
 }

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest"
+import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
+import { step, type State } from "@/src/games/random-encounter/sim/rules"
+import { FIELD } from "@/src/sim/field"
+import { NO_INPUT } from "@/src/sim/input"
+import {
+  after,
+  attacking,
+  facing,
+  LIGHT,
+  push,
+  until,
+  withAnother,
+} from "./hands"
+
+const FAR = 450
+const hurt = (before: State, now: State) =>
+  before.player.health - now.player.health
+const hasShot = ({ shots }: State) => shots.length > 0
+const isShotGone = ({ shots }: State) => shots.length === 0
+const isNear = ({ shots, player }: State) => shots[0].x - player.x < 130
+
+describe("a mage", () => {
+  it("shoots from afar after a wind-up", () => {
+    const start = attacking(facing(FAR, "mage"))
+    const winding = after(start, NO_INPUT, ATTACKS.cast.windUp - 1)
+    expect(hasShot(winding)).toBe(false)
+    const over = until(until(start, hasShot), isShotGone)
+    expect(hurt(start, over)).toBe(ATTACKS.cast.damage)
+  })
+
+  it("his shot can be blocked", () => {
+    const start = attacking(facing(FAR, "mage"))
+    const shot = until(start, hasShot)
+    expect(hurt(start, until(shot, isShotGone, push(-1)))).toBe(0)
+  })
+
+  it("his shot can be jumped, and flies on out of the field", () => {
+    const start = attacking(facing(FAR, "mage"))
+    const near = until(until(start, hasShot), isNear)
+    const jumped = until(step(near, push(0, -1)), isShotGone)
+    expect(hurt(start, jumped)).toBe(0)
+  })
+
+  it("shoots nothing if he is hit first", () => {
+    const start = attacking(facing(70, "mage"))
+    const now = after(step(start, LIGHT), NO_INPUT, ATTACKS.cast.windUp)
+    expect(hasShot(now)).toBe(false)
+  })
+
+  it("hits another enemy who stands in between", () => {
+    const start = attacking(withAnother(facing(FAR, "mage"), 200))
+    const over = until(until(start, hasShot), isShotGone)
+    expect(hurt(start, over)).toBe(0)
+    expect(over.enemies[1].health).toBeLessThan(start.enemies[1].health)
+  })
+
+  it("stays away, and shoots again and again", () => {
+    const start = { ...facing(200, "mage"), calm: 0 }
+    const once = until(until(start, hasShot), isShotGone)
+    const away = until(once, hasShot)
+    expect(away.enemies[0].x).toBeGreaterThan(start.enemies[0].x)
+    expect(away.enemies[0].x).toBeLessThan(FIELD.width)
+  })
+})

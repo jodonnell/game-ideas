@@ -11,13 +11,31 @@ type Habit = Readonly<{
   /** They come closer than `far`, and go back from closer than `near`. */
   near: number
   far: number
+  /** From how far away they attack. */
+  range: number
   /** How long they wait between two attacks: this, and up to as much again. */
   rest: number
 }>
 
 export const HABITS: Readonly<Record<Enemy, Habit>> = {
-  slime: { attack: "lunge", walk: 3, near: 120, far: 200, rest: 45 },
-  knight: { attack: "swing", walk: 2.4, near: 60, far: 115, rest: 45 },
+  slime: {
+    attack: "lunge",
+    walk: 3,
+    near: 120,
+    far: 200,
+    range: 215,
+    rest: 45,
+  },
+  knight: {
+    attack: "swing",
+    walk: 2.4,
+    near: 60,
+    far: 115,
+    range: 120,
+    rest: 45,
+  },
+  // Anywhere
+  mage: { attack: "cast", walk: 2, near: 420, far: 560, range: 1280, rest: 60 },
 }
 
 /** Goes to where they like to be from the player. */
@@ -44,7 +62,7 @@ export const decide = (
     const habit = HABITS[enemy.kind]
     const near = approach(enemy, player, habit)
     if (enemy.rest > 0) return { ...near, rest: enemy.rest - 1 }
-    if (Math.abs(player.x - enemy.x) > habit.far) return near
+    if (Math.abs(player.x - enemy.x) > habit.range) return near
     const extra = randomBelow(drawn, habit.rest)
     drawn = extra.random
     return {

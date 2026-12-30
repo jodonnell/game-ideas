@@ -1,6 +1,7 @@
 import type { GameInput } from "@/src/sim/input"
 import { MOST_LIGHTS, type AttackName } from "./attacks"
 import { beginAct, type Fighter, type Side } from "./fighter"
+import type { Shot } from "./shots"
 import { isThreatened } from "./threat"
 
 const WALK = 5
@@ -84,10 +85,11 @@ export const control = (
   hands: Hands,
   input: GameInput,
   enemies: readonly Fighter[],
+  shots: readonly Shot[],
 ): Readonly<{ player: Fighter; hands: Hands }> => {
   const waiting = { player, hands: forgetInTime(hands) }
   const way = pushedSide(input)
-  const isGuarding = way !== 0 && isThreatened(player, way, enemies)
+  const isGuarding = way !== 0 && isThreatened(player, way, enemies, shots)
   const facing = isGuarding ? (-way as Side) : turned(player, way, enemies)
   // Whoever is held is thrown the way that is pushed.
   if (player.act === "hold" && way !== 0) {
