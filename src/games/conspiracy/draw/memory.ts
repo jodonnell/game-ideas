@@ -25,6 +25,8 @@ const SIZE = 1.45
 /** Where the whole mountain is in the end: its foot on the left, and its top. */
 const FOOT = { x: 40, y: 740 }
 const TOP = { x: 850, y: 432 }
+/** When whoever was thrown out comes down again, in steps after all was heard */
+const COMES_DOWN = 215
 /** How much of the last row its face needs to each side */
 const FACE_ROOM = 165
 const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
@@ -872,8 +874,9 @@ export const createMemory = (
       const yields = smooth(ramp(sinceOver, 230, 290))
       if (out > 0.97) drawFace(face, isCaught, time, yields)
 
-      // Once they are caught, there is nobody left to show.
-      figure.visible = !(isCaught && now >= ended)
+      // Once they are caught, there is nobody left to show, for a while.
+      const isGone = isCaught && now >= ended
+      figure.visible = !isGone || sinceOver > COMES_DOWN
       const cheer = isCaught ? 0 : ramp(now, LENGTH - 60, LENGTH)
       const height = runner.draw(
         stateAt(now),
@@ -886,6 +889,23 @@ export const createMemory = (
       figure.scale.set(size)
       // The highest leap stays on the screen.
       figure.position.set(place.x, yAt(high) + Math.max(0, height * size - 165))
+
+      if (isGone && figure.visible) {
+        // He was only thrown up very high, and has plans already.
+        const falls = ramp(sinceOver, COMES_DOWN, COMES_DOWN + 26)
+        const lands = ramp(sinceOver, COMES_DOWN + 26, COMES_DOWN + 40)
+        figure.position.set(TOP.x, mix(-160, TOP.y + 16, falls ** 1.6))
+        runner.act(
+          falls < 1 ? "tumbles" : "sits",
+          time,
+          {
+            spin: falls < 1 ? 9 * (1 - falls) : 0,
+            squash: 0.5 * Math.sin(Math.PI * lands),
+            isHurt: lands < 1,
+          },
+          { holds: "fork", hasHat: false, isGlad: sinceOver > COMES_DOWN + 90 },
+        )
+      }
 
       for (; isBack && sounded < written.length; sounded += 1) {
         if (written[sounded].at > now) break
@@ -904,7 +924,7 @@ export const createMemory = (
       band.front.alpha = band.container.alpha
       band.draw(
         members,
-        { x: place.x, y: figure.y - height * size },
+        { x: figure.x, y: figure.y - (isGone ? 0 : height * size) },
         time,
         time / 40,
         isBack,
