@@ -49,7 +49,8 @@ export const createStars = (isReal: boolean) => {
       while (all.length < stars.length) {
         const star = newStar(isReal)
         all.push(star)
-        element.addChild(star)
+        // The player is the first one, and in front of the others.
+        element.addChildAt(star, 0)
       }
       for (const [i, star] of all.entries()) {
         star.visible = i < stars.length
