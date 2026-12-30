@@ -84,7 +84,7 @@ export const createBird = () => {
       if (!graphics.visible) return
       const away = 1 - smooth(ramp(since, 0, FLIES))
       graphics.position.set(perch.x + 900 * away, perch.y - 300 * away)
-      graphics.scale.set(-1.2, 1.2)
+      graphics.scale.set(-0.9, 0.9)
       paint(since, away > 0, 0)
     },
     /** `perch` is where the end of the spoon is. */

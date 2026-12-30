@@ -31,8 +31,9 @@ const TOP = { x: 850, y: 432 }
 const HIGHEST = 165
 /** When whoever was thrown out comes down again, in steps after all was heard */
 const COMES_DOWN = 160
-/** And when the bird sits down with whoever got out: once one has read who it was */
+/** And when the bird sits down on the mountain that they got out of, and where */
 const BIRD_COMES = 330
+const SHOULDER = { x: TOP.x + 80, y: TOP.y + 74 }
 /** How much of the last row its face needs to each side */
 const FACE_ROOM = 165
 const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
@@ -371,7 +372,7 @@ export const createMemory = (
   const runner = createRunner()
   const figure = new Container()
   const bird = createBird()
-  figure.addChild(runner.graphics, bird.graphics)
+  figure.addChild(runner.graphics)
   const company = new Container()
   const players = PARTS.map(({ name, joins }) => ({
     ...createMarcher(name),
@@ -421,6 +422,7 @@ export const createMemory = (
     band.container,
     figure,
     band.front,
+    bird.graphics,
   )
 
   /** When each stair was lit, or null. */
@@ -972,7 +974,7 @@ export const createMemory = (
         clamp(share * 1.4),
         { beat: time / 40, share: cheer },
       )
-      bird.sit(isCaught ? 0 : sinceOver - BIRD_COMES, runner.spoonEnd())
+      bird.sit(isCaught ? 0 : sinceOver - BIRD_COMES, SHOULDER)
       const size = mix(SIZE, 0.68, out)
       figure.scale.set(size)
       // The highest leap stays on the screen.
