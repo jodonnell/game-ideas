@@ -85,7 +85,7 @@ const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
   signs
     .poly(sweep(path, 0, FIELD.width))
     .fill(danger(0.16 * shown))
-    .stroke({ ...danger(0.55 * shown), width: 4, join: "round" })
+    .stroke({ ...danger(0.85 * shown), width: 4, join: "round" })
   for (const mark of left) {
     signs.rect(mark - BOSS.reach, FLOOR, 2 * BOSS.reach, 10).fill(danger(shown))
   }
@@ -104,7 +104,7 @@ const drawFlight = (signs: Graphics, boss: Boss, to: number, shown: number) => {
   signs
     .poly(sweep(path, from, until))
     .fill(danger(0.18 * shown))
-    .stroke({ ...danger(0.55 * shown), width: 4, join: "round" })
+    .stroke({ ...danger(0.85 * shown), width: 4, join: "round" })
 }
 
 /** Where it will come down. It is faint while that still follows the player. */
