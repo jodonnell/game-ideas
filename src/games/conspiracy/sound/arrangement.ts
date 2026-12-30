@@ -1,0 +1,147 @@
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import type { Note } from "../sim/rules"
+
+type Pitched =
+  | "pluck"
+  | "bow"
+  | "shiver"
+  | "bassoon"
+  | "horn"
+  | "call"
+  | "piccolo"
+  | "pan"
+  | "timpani"
+type Unpitched = "boom" | "cymbal" | "footfall" | "swish"
+export type Instrument = Pitched | Unpitched
+
+type Ways = Readonly<{
+  volume: number
+  /** In seconds. Without it, it rings for as long as it likes. */
+  length?: number
+  /** By how much it ends lower than it began, in half tones. */
+  fall?: number
+  /** How much later than the note it begins, in seconds. */
+  late?: number
+}>
+
+/** One instrument's share of a note. */
+export type Sound = Ways &
+  Readonly<{ instrument: Instrument; pitch: number | null }>
+
+const on = (instrument: Pitched, pitch: number, ways: Ways): Sound => ({
+  instrument,
+  pitch,
+  ...ways,
+})
+const noise = (instrument: Unpitched, ways: Ways): Sound => ({
+  instrument,
+  pitch: null,
+  ...ways,
+})
+
+/** From how loud on more instruments join in what the player plays. */
+const FULL = 0.42
+const WILD = 0.65
+
+/** Low strings are hard to hear, unless there are others an octave above. */
+const LOW = 42
+
+/** The bassoon can't go up as high as the melody: it plays that octaves lower. */
+const HIGHEST_BASSOON = 58
+const forBassoon = (pitch: number) =>
+  pitch - 12 * Math.max(0, Math.ceil((pitch - HIGHEST_BASSOON) / 12))
+
+const RIP_SECONDS = 0.018
+
+/** Which instruments play a note, and how. */
+export const arrange = (note: Note): readonly Sound[] => {
+  const { voice, pitches, force, isWritten } = note
+  const seconds = note.steps / STEPS_PER_SECOND
+  const low = pitches[0] ?? 0
+  const top = pitches.at(-1) ?? 0
+  const isFull = isWritten && force > FULL
+  const isWild = isWritten && force > WILD
+  // At its wildest, the melody is so high that most play it an octave lower.
+  const main = isWild && top > 80 ? top - 12 : top
+  const isLow = top < LOW
+  const flute = isWild
+    ? [on("piccolo", top, { volume: 0.2, length: 0.8 * seconds })]
+    : []
+
+  switch (voice) {
+    case "step":
+      return [
+        on("pluck", low, { volume: 0.9 }),
+        ...(low < LOW ? [on("pluck", low + 12, { volume: 0.55 })] : []),
+        noise("footfall", { volume: 0.25 }),
+      ]
+    case "jump":
+      return [
+        on("pluck", main, { volume: 1 }),
+        ...(isLow ? [on("pluck", top + 12, { volume: 0.6 })] : []),
+        ...(isFull
+          ? [on("bow", main, { volume: 0.6, length: 0.7 * seconds })]
+          : []),
+        ...flute,
+      ]
+    case "slide":
+      return [
+        on("bow", main, { volume: 0.95, length: seconds }),
+        ...(isLow
+          ? [on("bow", top + 12, { volume: 0.5, length: seconds })]
+          : []),
+        ...(isFull ? [on("pluck", main, { volume: 0.5 })] : []),
+        ...flute,
+      ]
+    case "strike": {
+      // Grieg has a chord ripped from below: three quick notes lead up to it.
+      const rip = pitches.length > 1 ? [3, 2, 1, 0] : [0]
+      return [
+        ...rip.flatMap((below, i) => [
+          on("pan", main - below, { volume: 0.55, late: i * RIP_SECONDS }),
+          on("pluck", main - below, { volume: 0.6, late: i * RIP_SECONDS }),
+        ]),
+        ...(isLow ? [on("pan", top + 12, { volume: 0.4 })] : []),
+        ...(isFull
+          ? [on("bow", main, { volume: 0.55, length: 0.7 * seconds })]
+          : []),
+        ...flute,
+      ]
+    }
+    case "clash":
+      return [
+        noise("cymbal", { volume: 0.5, length: isWild ? 0.9 : 0.35 }),
+        ...(isWild ? [noise("boom", { volume: 0.7 })] : []),
+      ]
+    case "hit":
+      return [
+        on("horn", low, { volume: 0.7, length: seconds, fall: 5 }),
+        noise("boom", { volume: 0.7 }),
+      ]
+    case "call":
+      return pitches.map((pitch) => on("call", pitch, { volume: 0.7 }))
+    case "bassoon":
+      return [
+        on("bassoon", forBassoon(low), { volume: 0.5, length: 0.8 * seconds }),
+      ]
+    case "plucks":
+      return pitches.map((pitch) => on("pluck", pitch, { volume: 0.35 }))
+    case "bows":
+      return pitches.map((pitch) =>
+        on(seconds > 0.4 ? "shiver" : "bow", pitch, {
+          volume: 0.3,
+          length: 0.85 * seconds,
+        }),
+      )
+    case "horns":
+      return pitches.map((pitch) =>
+        on("horn", pitch, { volume: 0.26, length: 0.85 * seconds }),
+      )
+    case "drums":
+      return [on("timpani", low, { volume: seconds < 0.1 ? 0.35 : 0.7 })]
+    case "cymbal":
+      return [
+        noise("cymbal", { volume: 0.16, length: force > 0.8 ? 0.16 : 0.05 }),
+      ]
+  }
+}
