@@ -99,6 +99,7 @@ export const createView = (field: Container): View<State> => {
     shadow,
     band.container,
     figure,
+    band.front,
     farce.front,
     lesson.container,
     sparks.graphics,

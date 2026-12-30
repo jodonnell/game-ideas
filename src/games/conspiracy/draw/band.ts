@@ -4,15 +4,19 @@ import type { bandOf, State } from "../sim/rules"
 import { PARTS } from "../sim/score"
 import { GROUND } from "./place"
 import { PART_COLORS } from "./playing"
-import { mix } from "./shapes"
+import { clamp, mix } from "./shapes"
 
 const DARK = 0x120d18
 /** For how long one can be seen that is knocked away, in steps */
 const GONE_STEPS = 75
+/** How long a ring is seen around one that joins, or is back, in steps */
+const JOINS = 30
 
 /** The small lights that follow the runner, one for each instrument. */
 export const createBand = () => {
   const container = new Container()
+  /** Whoever is knocked away flies past in front of the runner. */
+  const front = new Container()
   const lights = PARTS.map(({ name }, i) => {
     const color = PART_COLORS[name]
     const light = new Container()
@@ -58,12 +62,15 @@ export const createBand = () => {
       energy: 0,
       /** When it was knocked away, in steps. */
       lostAt: null as number | null,
+      /** When it came in, in steps. */
+      cameAt: null as number | null,
     }
   })
   let lastTime = 0
 
   return {
     container,
+    front,
     /** An instrument is heard, so its light jumps. */
     sound(voice: State["notes"][number]["voice"], force: number) {
       const own = lights.find(({ name }) => name === voice)
@@ -88,7 +95,9 @@ export const createBand = () => {
             // It comes flying in from behind.
             if (!each.light.visible) each.place = { x: -60, y: runner.y - 200 }
             each.lostAt = null
+            each.cameAt = time
             each.light.visible = true
+            container.addChild(each.light)
           }
           const to = {
             x: runner.x - 112 - i * 27,
@@ -112,11 +121,12 @@ export const createBand = () => {
         } else if (each.light.visible) {
           if (each.lostAt === null) {
             each.lostAt = time
+            front.addChild(each.light)
             each.from = each.place
           }
           gone = (time - each.lostAt) / GONE_STEPS
           // Knocked away, it goes head over heels past the runner, and is left behind.
-          const high = 210 * 4 * gone * (1 - gone)
+          const high = 290 * 4 * gone * (1 - gone)
           each.place = {
             x: mix(each.from.x, 40, gone) + 250 * Math.sin(Math.PI * gone),
             y: mix(each.from.y, GROUND - 10, gone) - high,
@@ -130,9 +140,14 @@ export const createBand = () => {
           1.15 + 0.35 * each.energy + 1.1 * Math.sin(Math.PI * gone),
         )
         each.gasp.visible = gone > 0
-        each.ring.visible = gone > 0 && gone < 0.3
-        each.ring.scale.set(1 + 7 * gone)
-        each.ring.alpha = 1 - gone / 0.3
+        const came =
+          each.cameAt === null ? 1 : clamp((time - each.cameAt) / JOINS)
+        const isLeaving = gone > 0 && gone < 0.3
+        const isJoining = isIn && isKnocked && came < 1
+        each.ring.visible = isLeaving || isJoining
+        // Away from the one that goes, and towards the one that comes
+        each.ring.scale.set(isJoining ? 3.4 - 2.6 * came : 1 + 7 * gone)
+        each.ring.alpha = isJoining ? came : 1 - gone / 0.3
         each.halo.scale.set(1 + 1.2 * each.energy)
       })
     },
