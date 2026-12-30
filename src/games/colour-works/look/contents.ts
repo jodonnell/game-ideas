@@ -1,5 +1,5 @@
 import { Container, Graphics } from "pixi.js"
-import { MOST_PARTS, partsOf } from "../sim/colour"
+import { MOST_PARTS, partsOf, type Colour } from "../sim/colour"
 import { CELL, cellAt, centreOf, rowOf } from "../sim/ground"
 import type { State } from "../sim/rules"
 import { createMarked } from "./marked"
@@ -17,12 +17,20 @@ export const createContents = () => {
   contents.addChild(back, ...drops.map(({ look }) => look))
   let out = 0
   let written = ""
+  let last: { cell: number | null; mix: Colour | null } = {
+    cell: null,
+    mix: null,
+  }
   return {
     contents,
     draw({ cursor, factory, drag, sweep }: State, moment: Moment) {
       const cell = cellAt(cursor)
       const thing = cell === null || drag || sweep ? null : factory.things[cell]
-      const mix = thing?.kind === "mixer" ? thing.colour : null
+      // Between two mixes a mixer is empty.
+      const isSame = thing?.kind === "mixer" && cell === last.cell
+      const held = isSame ? last.mix : null
+      const mix = thing?.kind === "mixer" ? (thing.colour ?? held) : null
+      last = { cell, mix }
       out = ease(out, mix && moment.sinceEnd === null ? 1 : 0, 0.2, moment)
       contents.visible = out > 0.02
       contents.scale.set(out)
