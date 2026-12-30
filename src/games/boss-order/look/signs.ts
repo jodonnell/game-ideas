@@ -1,5 +1,6 @@
 import { Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
+import type { Vector } from "@/src/sim/input"
 import { BULLET_SPEED } from "../sim/bullets"
 import { FLOOR, PLATFORMS } from "../sim/arena"
 import {
@@ -55,21 +56,30 @@ const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
   const isPast = (place: number) => (boss.x - place) * boss.facing > -1
   const left = boss.act === "attack" ? marks.filter((x) => !isPast(x)) : marks
   if (left.length === 0) return
-  // One band as wide as the boss: what is under it is free.
-  signs.moveTo(left[0] - length, FLOOR - BOSS.reach)
-  for (const mark of left) {
-    for (let i = 1; i <= 16; i += 1) {
-      const progress = i / 16
-      const up = BOUND_HEIGHT * 4 * progress * (1 - progress)
-      signs.lineTo(mark - length * (1 - progress), FLOOR - BOSS.reach - up)
-    }
+  // All that it passes through, as wide as it is: what is under it is free.
+  const path = left.flatMap((mark) =>
+    Array.from({ length: 21 }, (_, i) => ({
+      x: mark - length * (1 - i / 20),
+      y: FLOOR - BOSS.reach - (BOUND_HEIGHT * 4 * i * (20 - i)) / 400,
+    })),
+  )
+  const top: Vector[] = []
+  const bottom: Vector[] = []
+  for (let x = 0; x <= FIELD.width; x += 10) {
+    const near = path
+      .filter((each) => Math.abs(each.x - x) < BOSS.reach)
+      .map(({ x: middle, y }) => ({
+        y,
+        half: Math.sqrt(BOSS.reach ** 2 - (middle - x) ** 2),
+      }))
+    if (near.length === 0) continue
+    top.push({ x, y: Math.min(...near.map(({ y, half }) => y - half)) })
+    bottom.push({ x, y: Math.max(...near.map(({ y, half }) => y + half)) })
   }
-  signs.stroke({
-    ...danger(0.2 * shown),
-    width: 2 * BOSS.reach,
-    cap: "round",
-    join: "round",
-  })
+  signs
+    .poly([...top, ...bottom.toReversed()])
+    .fill(danger(0.24 * shown))
+    .stroke({ ...danger(0.55 * shown), width: 4, join: "round" })
   for (const mark of left) {
     signs.rect(mark - BOSS.reach, FLOOR, 2 * BOSS.reach, 10).fill(danger(shown))
   }
@@ -265,6 +275,10 @@ export const createSigns = () => {
         warnings
           .rect(x - STONE.reach, FLOOR, 2 * STONE.reach, 10)
           .fill(COLORS.danger)
+        const top = Math.max(0, at)
+        warnings
+          .rect(x - STONE.reach, top, 2 * STONE.reach, FLOOR - top)
+          .fill(danger(0.16))
         markPlatforms(warnings, x, y, 1)
         const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
