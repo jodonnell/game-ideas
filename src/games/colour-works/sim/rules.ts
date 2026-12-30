@@ -6,6 +6,7 @@ import { beginDrag, dragTo, endDrag, joinOf } from "./laying"
 import type { Drag } from "./turning"
 import { clear, clearLine } from "./clearing"
 import { EMPTY, flow, isAllPainted, type Factory, type Things } from "./factory"
+import type { Colour } from "./colour"
 import {
   CELL,
   cellAt,
@@ -53,8 +54,8 @@ export type State = Readonly<{
   isKept: boolean
   /** How long it took so far, until the picture is painted. */
   steps: number
-  /** The most mixers that held paint at once: fewer is cleverer. */
-  mixers: number
+  /** What the mixers held when most of them worked at once: fewer is cleverer. */
+  mixers: readonly Colour[]
   /** How often the painted world was poked, last where the cursor is. */
   pokes: number
 }>
@@ -78,7 +79,7 @@ export const begin = (_seed: number): State => ({
   past: [],
   isKept: false,
   steps: 0,
-  mixers: 0,
+  mixers: [],
   pokes: 0,
 })
 
@@ -246,13 +247,13 @@ export const step = (state: State, input: GameInput): State => {
   if (isAllPainted(state.factory)) return poke(state, input)
   const pointed = undo(point(state, input), input)
   const built = keep(pointed, sweep(lay(pointed, input), input))
-  const mixers = built.factory.things.filter(
-    (thing) => thing?.kind === "mixer" && thing.colour,
+  const mixes = built.factory.things.flatMap((thing) =>
+    thing?.kind === "mixer" && thing.colour ? [thing.colour] : [],
   )
   return {
     ...built,
     factory: flow(built.factory, built.drag && joinOf(built.drag)),
-    mixers: Math.max(built.mixers, mixers.length),
+    mixers: mixes.length >= built.mixers.length ? mixes : built.mixers,
     steps: built.steps + 1,
   }
 }

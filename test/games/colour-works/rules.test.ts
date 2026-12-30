@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { blend, BLUE, RED, YELLOW } from "@/src/games/colour-works/sim/colour"
 import { isPainted, PUMP_STEPS } from "@/src/games/colour-works/sim/factory"
 import { CELLS, centreOf, inletOf } from "@/src/games/colour-works/sim/ground"
 import { PARTS } from "@/src/games/colour-works/sim/picture"
@@ -53,13 +54,13 @@ describe("the end", () => {
     )
     const wait = Array(20 * STEPS_PER_SECOND).fill({})
     const two = play(built, ...wait)
-    expect(two.mixers).toBe(2)
+    expect(two.mixers).toEqual([blend([BLUE, YELLOW]), blend([RED, YELLOW])])
     const none = [green, orange].reduce(remove, two)
-    expect(play(none, ...wait).mixers).toBe(2)
+    expect(play(none, ...wait).mixers).toHaveLength(2)
   })
 
   it("doesn't count a mixer that never mixed", () => {
-    expect(play(click(begin(1), at(10, 5)), {}, {}).mixers).toBe(0)
+    expect(play(click(begin(1), at(10, 5)), {}, {}).mixers).toEqual([])
   })
 
   it("counts the steps until then", () => {

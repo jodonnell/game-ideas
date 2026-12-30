@@ -1,6 +1,8 @@
 import { Container, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { mixerBody, pool } from "./machines"
+import { paintOf } from "./paint"
+import type { Colour } from "../sim/colour"
 import type { Moment } from "./moment"
 import { createWords } from "./words"
 
@@ -9,6 +11,13 @@ const FEWEST = 1
 const APART = 50
 /** Steps after the end, when the time has been read. */
 const COMES_AFTER = 70
+
+const dareFor = (count: number): string => {
+  if (count <= FEWEST) return "Nobody can do it with fewer"
+  // It sounds impossible, so it had better be said that it isn't.
+  if (count === FEWEST + 1) return "It can be done with just one!"
+  return `Can you do it with ${count - 1}?`
+}
 
 const drawBoard = (width: number) =>
   new Graphics()
@@ -19,7 +28,6 @@ const drawBoard = (width: number) =>
     .roundRect(-width / 2 + 5, -73, width - 10, 142, 12)
     .fill(0xfbf6e9)
 
-/** In the colours of the parts after the sky, which is painted without one. */
 const createMixer = (colour: number) => {
   const mixer = new Container()
   const paint = new Graphics(pool)
@@ -35,25 +43,19 @@ export const createSign = () => {
   sign.position.set(FIELD.width / 2, 392)
   sign.visible = false
   let mixers: readonly Container[] = []
-  const write = (count: number, paints: readonly number[]) => {
+  const write = (mixes: readonly Colour[]) => {
+    const count = mixes.length
     const isBest = count <= FEWEST
     const used = createWords(
       isBest ? "with a single mixer!" : `with ${count} mixers at once`,
       22,
     )
-    const dare = createWords(
-      isBest
-        ? "Nobody can do it with fewer"
-        : `Can you do it with ${count - 1}?`,
-      30,
-    )
+    const dare = createWords(dareFor(count), 30)
     used.tint = 0x6b5836
     dare.tint = 0x33343a
     used.y = 8
     dare.y = 42
-    mixers = Array.from({ length: count }, (_, i) =>
-      createMixer(paints[1 + (i % (paints.length - 1))]),
-    )
+    mixers = mixes.map((mix) => createMixer(paintOf(mix)))
     mixers.forEach((mixer, i) => {
       mixer.position.set((i - (count - 1) / 2) * APART, -36)
     })
@@ -66,11 +68,12 @@ export const createSign = () => {
   }
   return {
     sign,
-    draw(count: number, { sinceEnd, paints, seconds }: Moment) {
+    draw(mixes: readonly Colour[], { sinceEnd, seconds }: Moment) {
+      const count = mixes.length
       const age = (sinceEnd ?? 0) - COMES_AFTER
       sign.visible = age > 0
       if (age <= 0) return
-      if (mixers.length === 0) write(count, paints)
+      if (mixers.length === 0) write(mixes)
       const share = Math.min(1, age / 24)
       sign.scale.set(share + Math.sin(share * Math.PI) * 0.18)
       // The last one could be left out.
