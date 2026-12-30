@@ -20,7 +20,7 @@ const nearlyWon = (): State => {
 
 const nearlyLost = (): State => {
   const start = begun()
-  const x = start.boss.x - BOSS.reach
+  const x = start.boss.x - BOSS.reach / 2
   return { ...start, player: { ...start.player, x, health: 1 } }
 }
 

@@ -3,6 +3,9 @@ import { BOSS } from "../sim/boss"
 import { COLORS } from "./colors"
 
 const TURN = Math.PI * 2
+/** How large the boss is drawn, before it is grown to its real size. */
+export const DRAWN = 70
+export const GROWN = BOSS.reach / DRAWN
 const CORNERS = 60
 const PARTS = 8
 /** How far each corner of a broken place is in from the rim. */
@@ -49,7 +52,7 @@ export const createStone = () => {
     const shape = (inwards: number) =>
       bites.map((bite, i) => {
         const angle = (i / CORNERS) * TURN
-        const out = BOSS.reach - bite - inwards
+        const out = DRAWN - bite - inwards
         return { x: Math.cos(angle) * out, y: Math.sin(angle) * out }
       })
     disc

@@ -10,7 +10,7 @@ const GRAVITY = {
   up: 3000 / STEPS_PER_SECOND ** 2,
   down: 4200 / STEPS_PER_SECOND ** 2,
 }
-const JUMP_SPEED = 1130 / STEPS_PER_SECOND
+const JUMP_SPEED = 1240 / STEPS_PER_SECOND
 /** A jump that is let go of rises no faster than this from then on. */
 const CUT_SPEED = 480 / STEPS_PER_SECOND
 /** A jump pressed this many steps too early is still done on landing. */

@@ -4,9 +4,10 @@ import { randomBelow, seedRandom } from "@/src/sim/random"
 import { FIELD } from "@/src/sim/field"
 import { betweenWalls, FLOOR } from "./arena"
 
-export const BOSS = { reach: 70, health: 120 } as const
+/** Its very rim is only stone dust: it hurts a little further in. */
+export const BOSS = { reach: 96, hurts: 86, health: 120 } as const
 /** `y` is from the middle of the boss. */
-export const EYE = { y: -14, reach: 27 } as const
+export const EYE = { y: -19, reach: 37 } as const
 const EYE_DAMAGE = 3
 const CROUCH = 0.32
 

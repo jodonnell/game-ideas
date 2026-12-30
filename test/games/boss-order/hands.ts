@@ -34,7 +34,7 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
   const jumps = wave && "low"
   if (boss.act !== "rest" && boss.attack === "leap") {
     const from = boss.act === "sign" ? boss.x : boss.target
-    return { x: awayFrom(from, x, 3.2 * BOSS.reach), jumps }
+    return { x: awayFrom(from, x, BOSS.reach + 190), jumps }
   }
   if (jumps) return { x, jumps }
   if (isBounding(boss)) {
@@ -59,11 +59,13 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
     const free = Array.from({ length: COLUMNS }, (_, i) => i)
       .filter((column) => !isMarked(boss, column))
       .map(columnMiddle)
-      .filter((middle) => Math.abs(middle - boss.x) > 1.4 * BOSS.reach)
+      .filter((middle) => Math.abs(middle - boss.x) > BOSS.reach + 25)
     return { x: nearest(free, x) }
   }
   const beside = Math.abs(x - boss.x)
-  return { x: beside < 280 ? awayFrom(boss.x, x, 330) : x }
+  return {
+    x: beside < BOSS.reach + 210 ? awayFrom(boss.x, x, BOSS.reach + 260) : x,
+  }
 }
 
 /** Someone who plays well, and knows no more than what can be seen. */

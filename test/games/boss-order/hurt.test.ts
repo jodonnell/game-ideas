@@ -18,10 +18,10 @@ import {
 import { NO_INPUT } from "@/src/sim/input"
 import { after, begun, jump, tapShot } from "./helpers"
 
-/** Standing right against the boss, on its left. */
+/** Standing against the boss, on its left. */
 const touching = (): State => {
   const start = begun()
-  const x = start.boss.x - BOSS.reach
+  const x = start.boss.x - BOSS.reach / 2
   return { ...start, player: { ...start.player, x } }
 }
 

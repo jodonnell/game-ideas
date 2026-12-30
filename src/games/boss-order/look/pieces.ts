@@ -2,16 +2,19 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { FIELD } from "@/src/sim/field"
 import { FLOOR } from "../sim/arena"
-import { BOSS, EYE } from "../sim/boss"
+import { EYE } from "../sim/boss"
 import { COLORS } from "./colors"
 import { lidShape } from "./lid"
 import { between } from "./motion"
+import { DRAWN, GROWN } from "./stone"
 
 const PIECES = 9
-const BIT_REACH = 7
+const BIT_REACH = 7 * GROWN
+/** Its eye, before it is grown. */
+const SEEN = EYE.reach / GROWN
 /** Bits are gone after a while: a floor full of them looks dangerous. */
 const BIT_STEPS = 100
-const SLAB_REACH = 17
+const SLAB_REACH = 17 * GROWN
 const GRAVITY = 0.55
 
 type Piece = {
@@ -38,9 +41,9 @@ const drawPiece = (from: number, to: number) => {
   return new Graphics()
     .poly([
       at(24, from + 0.1),
-      at(BOSS.reach, from),
-      at(BOSS.reach + 1, middle),
-      at(BOSS.reach, to),
+      at(DRAWN, from),
+      at(DRAWN + 1, middle),
+      at(DRAWN, to),
       at(30, to - 0.1),
     ])
     .fill(COLORS.stone)
@@ -81,6 +84,7 @@ export const createPieces = () => {
     from: Vector,
     flight: Flight,
   ) => {
+    shape.scale.set(shape.scale.x * GROWN)
     view.addChild(shape)
     const at = { x: from.x, y: from.y, turn: 0 }
     const left = age === null ? BIT_STEPS : null
@@ -117,10 +121,10 @@ export const createPieces = () => {
         const angle = (from + to) / 2
         const speed = 7 + Math.random() * 9
         const at = {
-          x: x + Math.cos(angle) * 45,
-          y: y + Math.sin(angle) * 45,
+          x: x + Math.cos(angle) * 45 * GROWN,
+          y: y + Math.sin(angle) * 45 * GROWN,
         }
-        add(drawPiece(from, to), 17, at, {
+        add(drawPiece(from, to), SLAB_REACH, at, {
           speedX: Math.cos(angle) * speed,
           speedY: Math.sin(angle) * speed - 7,
           spin: (Math.random() - 0.5) * 0.5,
@@ -130,6 +134,7 @@ export const createPieces = () => {
       const speedX = x < FIELD.width / 2 ? 5 : -5
       const spin = speedX / EYE.reach
       add(eye, EYE.reach, { x, y: y - 45 }, { speedX, speedY: -17, spin })
+      pupil.scale.set(GROWN)
       view.addChild(pupil)
     },
     /** Nothing comes to lie on the player. */
@@ -182,9 +187,9 @@ export const createPieces = () => {
       const shut = Math.max(0, Math.min(1, (age - 95) / 30))
       eye
         .clear()
-        .circle(0, 0, EYE.reach + 4)
+        .circle(0, 0, SEEN + 4)
         .fill(COLORS.outline)
-        .circle(0, 0, EYE.reach)
+        .circle(0, 0, SEEN)
         .fill(COLORS.eye)
         .circle(-12, 14, 4)
         .fill(COLORS.dangerLight)
@@ -198,7 +203,7 @@ export const createPieces = () => {
         .fill(COLORS.white)
       if (shut > 0) {
         pupil
-          .poly(lidShape({ x: 0, y: 0 }, EYE.reach + 1, shut, 0))
+          .poly(lidShape({ x: 0, y: 0 }, SEEN + 1, shut, 0))
           .fill(COLORS.stoneLight)
           .stroke({ color: COLORS.outline, width: 4, join: "round" })
       }

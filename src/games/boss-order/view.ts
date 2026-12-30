@@ -148,7 +148,7 @@ export const createView = (field: Container): View<State> => {
         sparks.ring({
           ...eye,
           life: 14,
-          size: 170,
+          size: 215,
           color: COLORS.player,
           width: 22,
         })
@@ -280,14 +280,14 @@ export const createView = (field: Container): View<State> => {
     arena.shakeUp(amount)
     arena.crack(x, amount)
     // Along the floor, to both sides.
-    dust(x - 40, FLOOR, 22, Math.PI + 0.1, 19)
-    dust(x + 40, FLOOR, 22, -0.1, 19)
+    dust(x - 60, FLOOR, 30, Math.PI + 0.1, 24)
+    dust(x + 60, FLOOR, 30, -0.1, 24)
     chips(x, FLOOR, 12, 11)
     sparks.ring({
       x,
       y: FLOOR,
       life: 24,
-      size: 210,
+      size: 280,
       color: COLORS.floorTop,
       width: 16,
     })

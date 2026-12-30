@@ -255,7 +255,7 @@ describe("bringing down stones", () => {
     for (const marksOdd of [true, false]) {
       const sign = about("stones")
       const marked = { ...sign, boss: { ...sign.boss, marksOdd } }
-      const away = 1.4 * BOSS.reach
+      const away = BOSS.reach + PLAYER.width / 2
       for (let x = PLAYER.width; x < FIELD.width - PLAYER.width; x += 40) {
         if (Math.abs(x - marked.boss.x) < away) continue
         const start = under(marked, x)
@@ -354,7 +354,7 @@ describe("the boss below half its health", () => {
       let { boss } = back()
       expect(boss.x).toBe(BOSS.reach)
       while (boss.act !== "rest") boss = stepBoss(boss, 0)
-      expect(boss.x).toBe(FIELD.width - BOSS.reach)
+      expect(boss.x).toBeCloseTo(FIELD.width - BOSS.reach)
       expect(boss.y).toBeCloseTo(FLOOR - BOSS.reach)
     })
 

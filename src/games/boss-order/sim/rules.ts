@@ -89,7 +89,7 @@ const strike = (state: State): State => {
   const { player, boss, waves, stones } = state
   if (player.safe > 0) return state
   const dangers = [
-    { x: boss.x, y: boss.y, reach: BOSS.reach },
+    { x: boss.x, y: boss.y, reach: BOSS.hurts },
     ...waves.map(({ x, y }) => ({ x, y, reach: WAVE.reach })),
     ...stones.map(({ x, y }) => ({ x, y, reach: STONE.reach })),
   ]

@@ -9,7 +9,6 @@ import {
   boundMarks,
   isBounding,
   LEAP_HEIGHT,
-  LANDED_STEPS,
   signSteps,
   type Boss,
 } from "../sim/boss"
@@ -271,12 +270,18 @@ export const createSigns = () => {
           drawTarget(warnings, target, time, isSign ? shown : 1, !isSign)
         }
       }
-      if (boss.act === "enter" && boss.stepsLeft > LANDED_STEPS) {
-        // Its shadow, which grows until it is there.
-        const reach = BOSS.reach * (1 - (boss.stepsLeft - LANDED_STEPS) / 60)
+      if (boss.health > 0) {
+        // Its shadow, which is small and faint while it is high up.
+        const y = between(before.boss.y, boss.y, alpha)
+        const near = Math.max(0.15, 1 - (FLOOR - BOSS.reach - y) / 600)
         warnings
-          .ellipse(boss.x, FLOOR + 5, reach * 1.2, 7)
-          .fill({ color: COLORS.outline, alpha: 0.7 })
+          .ellipse(
+            between(before.boss.x, boss.x, alpha),
+            FLOOR + 5,
+            BOSS.reach * 1.15 * near,
+            10 * near,
+          )
+          .fill({ color: COLORS.outline, alpha: 0.7 * near })
       }
       const isStill = before.stopped > 0
       for (const { x, y, wait } of now.stones) {

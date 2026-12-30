@@ -19,7 +19,7 @@ import {
 } from "../sim/boss"
 import { COLORS } from "./colors"
 import { lidShape } from "./lid"
-import { createStone } from "./stone"
+import { createStone, DRAWN, GROWN } from "./stone"
 import { between, createSpring, smooth } from "./motion"
 
 const TURN = Math.PI * 2
@@ -30,7 +30,9 @@ const RAYS = 9
 const RAY = { length: 1300, width: 130 } as const
 const TEETH = 4
 /** As far out as nothing ever breaks off. */
-const SHADED = BOSS.reach - 21
+const SHADED = DRAWN - 21
+/** Its eye, before all of it is grown. */
+const SEEN = { y: EYE.y / GROWN, reach: EYE.reach / GROWN } as const
 const MOUTH = { y: 34, width: 62 } as const
 
 const CRACKS: readonly (readonly (readonly [number, number])[])[] = [
@@ -366,7 +368,7 @@ export const createBossLook = () => {
         between(before.y, now.y, alpha) + BOSS.reach,
       )
       const squashed = squash.at(alpha)
-      shape.scale.set(1 + squashed * 0.8, 1 - squashed)
+      shape.scale.set(GROWN * (1 + squashed * 0.8), GROWN * (1 - squashed))
       // Squashed against a wall, it still shows all of itself.
       const wide = BOSS.reach * (1 + squashed * 0.8)
       shape.position.x =
@@ -409,18 +411,18 @@ export const createBossLook = () => {
         // In the player's own colour: it can be shot there now.
         const lights = 0.65 + 0.35 * Math.sin(time * 0.35)
         face
-          .circle(0, EYE.y, EYE.reach + 12)
+          .circle(0, SEEN.y, SEEN.reach + 12)
           .fill({ color: COLORS.player, alpha: lights })
       }
       face
-        .circle(0, EYE.y, EYE.reach + 6)
+        .circle(0, SEEN.y, SEEN.reach + 6)
         .fill(COLORS.outline)
-        .circle(0, EYE.y, EYE.reach)
+        .circle(0, SEEN.y, SEEN.reach)
         .fill(angry ? COLORS.dangerLight : COLORS.eye)
       const seenX = lookX.at(alpha)
       const seenY = lookY.at(alpha)
       const pupilX = seenX * 12
-      const pupilY = EYE.y + seenY * 12
+      const pupilY = SEEN.y + seenY * 12
       face
         .circle(pupilX, pupilY, angry ? 8 : 11)
         .fill(COLORS.outline)
@@ -432,7 +434,7 @@ export const createBossLook = () => {
       const down = isBlinking ? 1 : lid.at(alpha)
       if (down > 0.02) {
         face
-          .poly(lidShape({ x: 0, y: EYE.y }, EYE.reach + 1, down, tilt))
+          .poly(lidShape({ x: 0, y: SEEN.y }, SEEN.reach + 1, down, tilt))
           .fill(COLORS.stoneDark)
           .stroke({ color: COLORS.outline, width: 4, join: "round" })
       }
