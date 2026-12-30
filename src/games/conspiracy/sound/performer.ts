@@ -14,6 +14,8 @@ const STALL = 0.05
 const CATCH_UP = 0.04
 /** When the run is heard again, notes are given to the orchestra so early. */
 const AHEAD_STEPS = 8
+/** A browser takes a moment to wake the sound. What is older is left out. */
+const TOO_OLD_STEPS = 15
 
 let context: AudioContext | null = null
 
@@ -36,17 +38,27 @@ export const createPerformer = () => {
     { signal: listening.signal },
   )
 
-  /** The time of the audio clock at step 0, or null before the first frame. */
+  /** The time of the audio clock at step 0, or null before the first step. */
   let begun: number | null = null
   /** How many of the notes were played. */
   let played = 0
   let lastStep = 0
   let again: Readonly<{ notes: State["notes"]; from: number }> | null = null
 
-  const play = (notes: State["notes"], from: number, until = Infinity) => {
+  const beginAt = (steps: number) =>
+    audio.currentTime - steps / STEPS_PER_SECOND
+
+  const play = (
+    notes: State["notes"],
+    steps: number,
+    from: number,
+    until = Infinity,
+  ) => {
+    begun ??= beginAt(steps)
     for (; played < notes.length && notes[played].at < until; played += 1) {
-      if (begun === null || audio.state !== "running") continue
       const note = notes[played]
+      if (steps - from - note.at > TOO_OLD_STEPS) continue
+      if (audio.state !== "running") return
       const due = begun + BEHIND + (from + note.at) / STEPS_PER_SECOND
       orchestra.play(note, Math.max(audio.currentTime, due))
     }
@@ -58,9 +70,10 @@ export const createPerformer = () => {
         // Taken back to an earlier step: what comes after it is heard again.
         if (state.steps < lastStep) {
           played = state.notes.filter(({ at }) => at < state.steps).length
+          begun = null
         }
         lastStep = state.steps
-        play(state.notes, 0)
+        play(state.notes, state.steps, 0)
         return
       }
       if (!again) {
@@ -75,12 +88,13 @@ export const createPerformer = () => {
         }
       }
       if (state.overAt !== null) return
-      play(again.notes, again.from, (heardAt(state) ?? 0) + AHEAD_STEPS)
+      const until = (heardAt(state) ?? 0) + AHEAD_STEPS
+      play(again.notes, state.steps, again.from, until)
     },
     /** Keeps the two clocks together. */
     onFrame(steps: number) {
       orchestra.prepare()
-      const now = audio.currentTime - steps / STEPS_PER_SECOND
+      const now = beginAt(steps)
       if (begun === null || Math.abs(now - begun) > STALL) begun = now
       else begun += CATCH_UP * (now - begun)
     },
