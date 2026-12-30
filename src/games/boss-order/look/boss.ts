@@ -7,6 +7,7 @@ import {
   isAngry,
   isBounding,
   LANDED_STEPS,
+  LEAP_FALL_STEPS,
   signSteps,
   type Boss,
 } from "../sim/boss"
@@ -150,7 +151,10 @@ const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
     return { lid: 0, frown: 0, gape: 0, squash, tremble: 1 }
   }
   if (boss.attack === "leap" && boss.act === "attack") {
-    return { lid: 0, frown: 0.4, gape: 0.7, squash: -0.12, tremble: 0 }
+    const isFalling = boss.stepsLeft < LEAP_FALL_STEPS
+    return isFalling
+      ? { lid: 0, frown: 0.4, gape: 1, squash: -0.25, tremble: 0 }
+      : { lid: 0.3, frown: 0.5, gape: 0.25, squash: -0.05, tremble: 0 }
   }
   if (boss.attack === "stones" && boss.act !== "rest") {
     const isGoing = boss.act === "attack"

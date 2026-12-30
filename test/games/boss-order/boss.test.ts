@@ -128,6 +128,23 @@ describe("leaping", () => {
     expect(untilSlam(now, () => run(1)).boss.x).toBeCloseTo(target)
   })
 
+  it("hangs over that place for a moment, and falls fast", () => {
+    let { boss } = about("leap")
+    while (boss.act === "sign") boss = stepBoss(boss, 0)
+    const path = [boss]
+    while (boss.act === "attack") {
+      boss = stepBoss(boss, 0)
+      path.push(boss)
+    }
+    const top = Math.min(...path.map(({ y }) => y))
+    const hanging = path.filter(({ y }) => y < top + 5)
+    expect(hanging.length).toBeGreaterThan(5)
+    expect(hanging.at(-1)?.x).toBeCloseTo(boss.target)
+    const risen = path.indexOf(hanging[0])
+    const fallen = path.length - path.indexOf(hanging[hanging.length - 1])
+    expect(fallen).toBeLessThan(risen)
+  })
+
   it("goes over whoever stands in between", () => {
     const start = about("leap")
     let now = start

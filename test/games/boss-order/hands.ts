@@ -42,7 +42,8 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
       return { x, jumps }
     }
     // Up on a platform, they go the way it flies, and not into it.
-    const isHigh = !isDown && player.y < FLOOR
+    const isHigh =
+      !isDown && player.y < FLOOR && Math.abs(boss.x - boss.target) > BOSS.reach
     const ahead = boss.target + Math.sign(boss.target - boss.x) * distance
     return isHigh && ahead > 0 && ahead < FIELD.width
       ? { x: ahead, jumps }

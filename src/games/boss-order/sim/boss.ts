@@ -24,7 +24,10 @@ const ROLL_GAIN = ROLL_SPEED / 32
 const BOUNDS = 3
 const BOUND_STEPS = 36
 export const BOUND_HEIGHT = 135
-const LEAP_STEPS = 52
+const LEAP_RISE_STEPS = 28
+const LEAP_HANG_STEPS = 14
+export const LEAP_FALL_STEPS = 12
+const LEAP_STEPS = LEAP_RISE_STEPS + LEAP_HANG_STEPS + LEAP_FALL_STEPS
 const LEAP_HEIGHT = 380
 
 /** How long it stays where it is while stones fall. */
@@ -161,10 +164,6 @@ const roll = (boss: Boss): Boss => {
   return rolled.x === boss.x ? endAttack(boss) : rolled
 }
 
-/** How high it is above the floor within a leap, from its beginning to its end. */
-const arc = (progress: number, height: number) =>
-  height * 4 * progress * (1 - progress)
-
 const BOUND_LENGTH = (FIELD.width - 2 * BOSS.reach) / BOUNDS
 
 /** Where it comes down as it bounds back. */
@@ -183,19 +182,22 @@ const bound = (boss: Boss): Boss => {
     ...boss,
     stepsLeft,
     x: boss.x + (boss.facing * BOUND_LENGTH) / BOUND_STEPS,
-    y: FLOOR - BOSS.reach - arc(progress, BOUND_HEIGHT),
+    y: FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress),
   }
   return stepsLeft === 0 ? endAttack(bounded) : bounded
 }
 
+/** It rises, hangs over its target, and falls fast. */
 const leap = (boss: Boss): Boss => {
   const stepsLeft = boss.stepsLeft - 1
-  const progress = 1 - stepsLeft / LEAP_STEPS
+  const toRise = Math.max(0, stepsLeft - LEAP_FALL_STEPS - LEAP_HANG_STEPS)
+  const rising = toRise / LEAP_RISE_STEPS
+  const falling = Math.max(0, 1 - stepsLeft / LEAP_FALL_STEPS)
   const leapt = {
     ...boss,
     stepsLeft,
-    x: boss.x + (boss.target - boss.x) / boss.stepsLeft,
-    y: FLOOR - BOSS.reach - arc(progress, LEAP_HEIGHT),
+    x: boss.x + (boss.target - boss.x) / (toRise + 1),
+    y: FLOOR - BOSS.reach - LEAP_HEIGHT * (1 - rising ** 2 - falling ** 2),
   }
   return stepsLeft === 0 ? endAttack(leapt) : leapt
 }
