@@ -11,6 +11,8 @@ const SOON = 50
 /** Whoever has done it so often knows how, and has only been too late. */
 const KNOWN = 3
 
+const THROW_HIM = "E: throw the knight!"
+
 /** In how many steps they hit */
 const comesIn = (enemy: Fighter): number =>
   (attackOf(enemy)?.windUp ?? 0) - enemy.since
@@ -59,13 +61,18 @@ export const createAdvice = () => {
       ({ act, hasShield }) => act === "held" && hasShield,
     )
 
+    if (player.act === "hold") reading = 0
     if (reading > 0) return "Only a block stops blue!"
     const [attacker] = enemies
       .filter((each) => isComing(each, player))
       .toSorted((one, other) => comesIn(one) - comesIn(other))
     if (attacker && isAdvised) {
       const blue = `Block blue: hold ${attacker.facing < 0 ? "left" : "right"}!`
-      return attacker.hasShield ? blue : `Hit yellow! ${blue}`
+      if (isSteady(attacker)) return blue
+      if (!attacker.hasShield) return `Hit yellow! ${blue}`
+      // Only this stops him, and only now.
+      const isNear = far(attacker) > 0 && far(attacker) < NEAR
+      return isNear ? THROW_HIM : blue
     }
     if (attacker) return null
     const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
@@ -92,6 +99,6 @@ export const createAdvice = () => {
       .filter(({ health, grace }) => health > 0 && grace === 0)
       .filter((each) => !isSteady(each) && far(each) > 0 && far(each) < NEAR)
       .toSorted((one, other) => far(one) - far(other))
-    return nearest?.hasShield ? "E: throw the knight!" : null
+    return nearest?.hasShield ? THROW_HIM : null
   }
 }
