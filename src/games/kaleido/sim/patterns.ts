@@ -103,6 +103,24 @@ const FOR_TWO: readonly Pattern[] = [
   },
 ]
 
+/** For the first bar after a crack: all three are in the same danger. */
+const FIRST_FOR_THREE: readonly Pattern[] = [
+  {
+    name: "ends, then sides",
+    rows: [
+      { beat: 0, blocked: [0, 6] },
+      { beat: 2, blocked: [3, 9] },
+    ],
+  },
+  {
+    name: "sides, then ends",
+    rows: [
+      { beat: 0, blocked: [3, 9] },
+      { beat: 2, blocked: [0, 6] },
+    ],
+  },
+]
+
 const FOR_THREE: readonly Pattern[] = [
   {
     name: "bells",
@@ -174,6 +192,8 @@ const KEYS_FROM = 4
 export const patternsIn = (stage: number, bar: number): readonly Pattern[] => {
   if (stage === 1 && bar === 1) return FIRST
   if (stage === 1) return bar <= GENTLE_BARS ? GENTLE : FOR_TWO
+  // The first time that there are three, it is so for two bars.
+  if (bar === 1 || (stage === 2 && bar === 2)) return FIRST_FOR_THREE
   return stage < KEYS_FROM ? FOR_THREE : [...FOR_THREE, ...KEYS]
 }
 

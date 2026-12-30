@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { placeAt, TURN } from "@/src/games/kaleido/sim/circle"
+import { mirrorsAt } from "@/src/games/kaleido/sim/mirrors"
 import {
   drawStage,
   patternsIn,
@@ -94,16 +95,23 @@ describe.each(STAGES)("the patterns of stage %i", (stage) => {
   })
 })
 
-it("begins with a bar in which both selves are in the same danger", () => {
-  for (const { shapes } of allIn(1, [1])) {
-    const places = (sign: 1 | -1) =>
-      shapes
-        .map(
-          ({ place, stones, arrives }) =>
-            `${placeAt(sign * place)} ${stones} ${arrives}`,
-        )
+it("begins each stage with a bar in which all selves are in the same danger", () => {
+  for (const stage of STAGES) {
+    for (const { name, shapes } of allIn(stage, [1])) {
+      const seenIn = (mirror: number) =>
+        shapes
+          .map(
+            ({ place, stones, arrives }) =>
+              `${placeAt(2 * mirror - place)} ${stones} ${arrives}`,
+          )
+          .toSorted()
+      const [first, second = first] = mirrorsAt(stage)
+      const asItIs = shapes
+        .map(({ place, stones, arrives }) => `${place} ${stones} ${arrives}`)
         .toSorted()
-    expect(places(-1)).toEqual(places(1))
+      expect(seenIn(first), `${name}, stage ${stage}`).toEqual(asItIs)
+      expect(seenIn(second), `${name}, stage ${stage}`).toEqual(asItIs)
+    }
   }
 })
 
