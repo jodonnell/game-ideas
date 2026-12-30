@@ -616,6 +616,22 @@ const spring = (pitch: number, rate: number): Samples => {
   return level(samples, rate)
 }
 
+/** A bird that isn't used to such tunes: it slides up to each tone, and trills it. */
+const bird = (pitch: number, rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(0.24 * rate))
+  const frequency = frequencyOf(pitch)
+  let place = 0
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate
+    const slide = 1 - 0.24 * Math.exp(-time / 0.012)
+    const trill = 1 + 0.022 * Math.sin(TAU * 34 * time) * rise(time, 0.05)
+    place += (TAU * frequency * slide * trill) / rate
+    const tone = Math.sin(place) + 0.12 * Math.sin(2 * place)
+    samples[i] = tone * rise(time, 0.01) * Math.exp(-time / 0.07)
+  }
+  return level(samples, rate)
+}
+
 /** A prong of a fork, held at one end and let go. */
 const tine = (pitch: number, rate: number): Samples => {
   const samples = new Float32Array(Math.floor(1 * rate))
@@ -719,6 +735,7 @@ const INSTRUMENTS = {
   squeeze,
   spring,
   tine,
+  bird,
   flutter: (_: number, rate: number) => flutter(rate),
   gulp: (_: number, rate: number) => gulp(rate),
   spit: (_: number, rate: number) => spit(rate),

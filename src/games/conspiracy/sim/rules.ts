@@ -6,6 +6,7 @@ import {
   FOOTSTEPS,
   harmonyAt,
   loudnessAt,
+  MELODY,
   ORCHESTRA,
   PARTS,
   type Part,
@@ -31,7 +32,8 @@ const MISHAPS = {
 } as const satisfies Readonly<Record<Kind, string>>
 
 /** Who or what makes a sound. A clash is the noise of a strike that hits. */
-type Voice = Action | Part | "call" | "step" | "clash" | (typeof MISHAPS)[Kind]
+type Voice =
+  Action | Part | "call" | "step" | "clash" | "bird" | (typeof MISHAPS)[Kind]
 
 /** Something that is heard. Its time is in steps, and may lie ahead. */
 export type Note = Readonly<{
@@ -108,8 +110,12 @@ const AHEAD = 6
 const IDLE_STEPS = { jump: 22, slide: 20, strike: 14 } as const
 /** For how long the feet stop after a hit. */
 const STUMBLE_STEPS = 18
+/** The step at which the last chord is over, and they are out */
+const FINISH = Math.ceil(stepAt(BARS * BEATS_PER_BAR))
 /** From getting out until it goes back to the beginning, to be heard again. */
 export const PAUSE_STEPS = 170
+/** How soon a bird is heard in between, and how fast it sings */
+const BIRD = { waits: 66, notes: 7, beat: 18 } as const
 /** How long it takes to get back there. */
 export const REWIND_STEPS = 156
 /** How many of their notes run by meanwhile, one so long after the other */
@@ -355,11 +361,25 @@ const playHit = ({ kind, until }: Cue, now: number): Note => ({
   isWritten: false,
 })
 
-/** All that could go wrong, for whoever has to be ready for it. */
-export const ACCIDENTS: readonly Note[] = CUES.flatMap((cue) => [
-  playHit(cue, cue.closes + 1),
-  ...playFarce(cue.closes + 1),
-]).sort((a, b) => a.at - b.at)
+/** Out there, a bird has heard them come, and has the beginning of it already. */
+const playBird = (now: number): Note[] =>
+  MELODY.slice(0, BIRD.notes).map(({ at, beats, pitches }) => ({
+    at: now + BIRD.waits + (at - MELODY[0].at) * BIRD.beat,
+    steps: beats * BIRD.beat,
+    pitches,
+    force: 0.5,
+    voice: "bird",
+    isWritten: false,
+  }))
+
+/** All that isn't in the score, for whoever has to be ready for it. */
+export const ACCIDENTS: readonly Note[] = [
+  ...CUES.flatMap((cue) => [
+    playHit(cue, cue.closes + 1),
+    ...playFarce(cue.closes + 1),
+  ]),
+  ...playBird(FINISH),
+].sort((a, b) => a.at - b.at)
 
 /** Taken by the hat, carried back on tiptoe, and set down. */
 const playFetch = (now: number): Note[] => {
@@ -536,14 +556,16 @@ const show = (state: State): State => {
   return steps === Math.round(stepAt(at)) ? answer(state, action) : state
 }
 
-const FINISH = Math.ceil(stepAt(BARS * BEATS_PER_BAR))
-
 const run = (state: State, presses: readonly Action[]): State => {
   if (state.fetched) return beCarried(state, state.fetched, presses)
   const answered = show(presses.reduce(press, accompany(state)))
   const met = meetNext(answered)
   return met.end === null && met.steps >= FINISH
-    ? { ...met, end: { at: met.steps, isCaught: false } }
+    ? {
+        ...met,
+        end: { at: met.steps, isCaught: false },
+        notes: [...met.notes, ...playBird(met.steps)],
+      }
     : met
 }
 

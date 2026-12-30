@@ -16,6 +16,7 @@ type Pitched =
   | "squeeze"
   | "spring"
   | "tine"
+  | "bird"
 type Unpitched =
   | "boom"
   | "cymbal"
@@ -63,6 +64,9 @@ const LOW = 42
 const HIGHEST_BASSOON = 58
 const forBassoon = (pitch: number) =>
   pitch - 12 * Math.max(0, Math.ceil((pitch - HIGHEST_BASSOON) / 12))
+
+/** A bird has the tune, but so many octaves higher. */
+const BIRD_ABOVE = 5
 
 /** In the loud part, where the cymbal plays, only the accents are above this. */
 const isAccented = (force: number) => force > 0.85
@@ -250,6 +254,10 @@ export const arrange = (note: Note): readonly Sound[] => {
         noise("boom", { volume: 0.5 }),
         noise("crockery", { volume: 0.8 }),
       ]
+    case "bird":
+      return pitches.map((pitch) =>
+        on("bird", pitch + 12 * BIRD_ABOVE, { volume: 0.3 }),
+      )
     case "call":
       return pitches.map((pitch) => on("call", pitch, { volume: 0.7 }))
     case "bassoon":

@@ -29,6 +29,7 @@ const SEATS: Readonly<Record<Instrument, number>> = {
   crockery: 0,
   spring: 0,
   tine: 0,
+  bird: 0.45,
   flutter: 0,
 }
 

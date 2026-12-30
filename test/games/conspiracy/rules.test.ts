@@ -91,6 +91,17 @@ describe("a player who is always on time", () => {
     expect(written.length).toBeGreaterThan(0.9 * MELODY.length)
   })
 
+  it("hears that the tune has got about, once it is quiet outside", () => {
+    const { at: ended } = perfect.end!
+    const after = perfect.notes.filter(({ at }) => at > ended)
+    const starts = MELODY.slice(0, after.length)
+    expect(after.length).toBeGreaterThan(4)
+    const steps = (tones: readonly { pitches: readonly number[] }[]) =>
+      tones.map(({ pitches }) => pitches[0] - tones[0].pitches[0])
+    expect(steps(after)).toEqual(steps(starts))
+    expect(after.every(({ isWritten }) => !isWritten)).toBe(true)
+  })
+
   it("is joined by the whole orchestra", () => {
     const voices = new Set(perfect.notes.map(({ voice }) => voice))
     for (const { name } of PARTS) expect(voices).toContain(name)

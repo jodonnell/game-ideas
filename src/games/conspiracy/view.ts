@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
+import { createBird } from "./draw/bird"
 import { createFarce } from "./draw/farce"
 import { daresAt, glanceAt } from "./draw/glance"
 import { drawIris, WIDE_OPEN } from "./draw/iris"
@@ -105,6 +106,7 @@ export const createView = (field: Container): View<State> => {
   dusk.alpha = 0
   const farce = createFarce()
   const lesson = createLesson()
+  const bird = createBird()
   world.addChild(
     scenery.behind,
     darkness.container,
@@ -116,6 +118,7 @@ export const createView = (field: Container): View<State> => {
     band.container,
     figure,
     band.front,
+    bird.graphics,
     farce.front,
     lesson.container,
     sparks.graphics,
@@ -308,6 +311,11 @@ export const createView = (field: Container): View<State> => {
         now.dodges.at(-1)?.isHit ? 0 : glanceAt(beat),
       )
     figure.position.set(RUNNER_X, GROUND)
+    const spoon = runner.spoonEnd()
+    bird.draw(now, time, {
+      x: RUNNER_X + spoon.x * RUNNER_SIZE,
+      y: GROUND + spoon.y * RUNNER_SIZE,
+    })
     shadow.position.set(RUNNER_X + 4, GROUND + 6)
     shadow.alpha = 0.35 * clamp(1 - height / 260)
     shadow.scale.set(clamp(1 - height / 400, 0.3))

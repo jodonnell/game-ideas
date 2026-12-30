@@ -238,6 +238,8 @@ const MIDDLES: Readonly<Record<keyof typeof POSES, number>> = {
 
 type RunnerView = Readonly<{
   graphics: Graphics
+  /** Where the end of the spoon was, when they were last drawn running */
+  spoonEnd: () => Vector
   /** Draws them, and says how far above the ground they are. */
   draw: (
     state: State,
@@ -572,8 +574,11 @@ export const createRunner = (): RunnerView => {
     graphics.poly(points).fill({ color: GOLD_LIGHT, alpha: 0.85 * (1 - share) })
   }
 
+  let spoonEnd: Vector = { x: 0, y: 0 }
+
   return {
     graphics,
+    spoonEnd: () => spoonEnd,
     draw(state, time, stride, hurry, cheer, glance = 0) {
       const { body, flair, dodges } = state
       graphics.clear()
@@ -672,6 +677,8 @@ export const createRunner = (): RunnerView => {
       )
       graphics.x = aside
       graphics.y = -height + (spin === 0 ? 0 : -46)
+      const end = turn(95, pose.spoon)
+      spoonEnd = add(pose.hands[0], end.x, end.y - height)
       return height
     },
     act(pose, time, { isHurt = false, ...ways }, things) {
