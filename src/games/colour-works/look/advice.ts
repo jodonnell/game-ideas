@@ -4,9 +4,13 @@ import { feedsOf, isPainted, isTaken, type Factory } from "../sim/factory"
 import {
   CELL,
   cellNear,
+  CELLS,
   centreOf,
   inletOf,
+  isLand,
+  lakeAt,
   neighbour,
+  rowOf,
   type Side,
 } from "../sim/ground"
 import { PARTS } from "../sim/picture"
@@ -26,10 +30,21 @@ export const place = (column: number, row: number): Vector => ({
   x: (column + 0.5) * CELL,
   y: (row + 0.5) * CELL,
 })
-const FIRST_MIXER = place(12, 4)
+/** A good place for it: in the row of the leaves, on the way to them. */
+const FIRST_MIXER = place(12, rowOf(inletOf(1)))
+/** Where a lake ends to the right, the nearest to the first mixer first. */
+const shoresOf = (paint: Colour): readonly Vector[] => {
+  const far = ({ x, y }: Vector) =>
+    Math.hypot(x - FIRST_MIXER.x, y - FIRST_MIXER.y)
+  return Array.from({ length: CELLS }, (_, cell) => cell)
+    .filter((cell) => lakeAt(cell) === paint && isLand(cell + 1))
+    .map(centreOf)
+    .toSorted((a, b) => far(a) - far(b))
+}
+const [BLUE_SHORES, YELLOW_SHORES] = [BLUE, YELLOW].map(shoresOf)
+const SKY = centreOf(inletOf(0))
+const SKY_SHORE = BLUE_SHORES.find(({ y }) => y === SKY.y) ?? BLUE_SHORES[0]
 /** Where to draw a paint from: the first that no belt runs along. */
-const BLUE_SHORES = [place(5, 2), place(4, 3), place(4, 1)]
-const YELLOW_SHORES = [place(6, 7), place(6, 8), place(6, 9)]
 const freeShore = (things: Factory["things"], shores: readonly Vector[]) =>
   shores.find(({ x, y }) => {
     const cell = cellNear({ x: x + 3 * CELL, y })
@@ -112,7 +127,7 @@ export const hintFor = (
   if (mixer < 0 && !hasSky && parts[0].filled === 0) {
     return {
       words: `${hasKeys ? "Hold Space" : "Drag"} from the blue lake to the sky`,
-      lines: [toInlet(0, place(4, 1))],
+      lines: [toInlet(0, SKY_SHORE)],
     }
   }
   if (mixer < 0) {
