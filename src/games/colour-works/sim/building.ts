@@ -301,5 +301,16 @@ export const click = (things: Things, cell: number): Things => {
   return spot === null ? things : put(things, spot, clicked(things, spot))
 }
 
+const exitsOf = (thing: Thing | null): string =>
+  thing?.kind === "belt"
+    ? `belt ${thing.lanes.map(({ to }) => to).join()}`
+    : `${thing?.kind} ${thing?.to}`
+
+/** Puts back what stood there before, but leaves the paint on what stayed. */
+export const restore = (things: Things, before: Things): Things =>
+  before.map((thing, cell) =>
+    exitsOf(thing) === exitsOf(things[cell]) ? things[cell] : thing,
+  )
+
 export const clear = (things: Things, cell: number): Things =>
   things[cell] ? put(things, cell, null) : things

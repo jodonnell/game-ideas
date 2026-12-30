@@ -339,6 +339,37 @@ describe("removing", () => {
   })
 })
 
+describe("undoing", () => {
+  const tap = { isDown: false, isPressed: true, isReleased: true }
+  const undo = (state: State) => play(state, { use: tap })
+
+  it("takes back a whole line, and then what was before it", () => {
+    const state = drag(click(START, A), at(10, 8), DOWN)
+    const once = undo(state)
+    expect(count(once)).toBe(1)
+    expect(read(once, A)).toBe("mixer right")
+    expect(count(undo(once))).toBe(0)
+    expect(count(undo(undo(once)))).toBe(0)
+  })
+
+  it("brings back all that one sweep removed", () => {
+    const line = drag(START, A, RIGHT)
+    const swept = play(
+      line,
+      { pointer: centreOf(A), secondary: PRESS },
+      { pointer: centreOf(RIGHT), secondary: HOLD },
+      {},
+    )
+    expect(count(swept)).toBe(0)
+    expect(count(undo(swept))).toBe(count(line))
+  })
+
+  it("remembers nothing of a hand that changed nothing", () => {
+    const state = remove(click(START, A), RIGHT)
+    expect(count(undo(play(state, {})))).toBe(0)
+  })
+})
+
 describe("without a mouse", () => {
   const move = (side: Side) => ({
     x: side === "right" ? 1 : side === "left" ? -1 : 0,

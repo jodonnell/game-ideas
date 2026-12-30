@@ -1,6 +1,14 @@
 import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { beginDrag, clear, click, dragTo, endDrag, type Drag } from "./building"
+import {
+  beginDrag,
+  clear,
+  click,
+  dragTo,
+  endDrag,
+  restore,
+  type Drag,
+} from "./building"
 import { EMPTY, flow, isAllPainted, type Factory } from "./factory"
 import {
   cellAt,
@@ -18,6 +26,7 @@ const FIRST_REPEAT = Math.round(0.22 * STEPS_PER_SECOND)
 const NEXT_REPEAT = Math.round(0.06 * STEPS_PER_SECOND)
 /** How far out of its cell a line's end is pulled before it follows. */
 const PULL = 0.2
+const MOST_UNDONE = 50
 
 type Push = Readonly<{ x: number; y: number; steps: number }>
 
@@ -32,6 +41,10 @@ export type State = Readonly<{
   drag: Drag | null
   /** Where the cursor was if it is removing things. */
   sweep: Vector | null
+  /** What stood there before each thing the player did, to undo it. */
+  past: readonly Factory["things"][]
+  /** Whether what they are doing now is among it already. */
+  isKept: boolean
   /** How long it took so far, until the picture is painted. */
   steps: number
 }>
@@ -51,6 +64,8 @@ export const begin = (_seed: number): State => ({
   push: NO_PUSH,
   drag: null,
   sweep: null,
+  past: [],
+  isKept: false,
   steps: 0,
 })
 
@@ -125,8 +140,32 @@ const sweep = (state: State, { secondary }: GameInput): State => {
   return { ...state, sweep: cursor, factory: { ...state.factory, things } }
 }
 
+/** Remembers how it was before the first change that a hand makes. */
+const keep = (before: State, state: State): State => {
+  const { things } = before.factory
+  const hasChanged = state.factory.things !== things
+  const past =
+    hasChanged && !before.isKept
+      ? [...before.past, things].slice(-MOST_UNDONE)
+      : before.past
+  const isBusy = state.drag !== null || state.sweep !== null
+  return { ...state, past, isKept: isBusy && (before.isKept || hasChanged) }
+}
+
+const undo = (state: State, { use }: GameInput): State => {
+  const before = state.past.at(-1)
+  if (!use.isPressed || !before || state.drag || state.sweep) return state
+  const things = restore(state.factory.things, before)
+  return {
+    ...state,
+    past: state.past.slice(0, -1),
+    factory: { ...state.factory, things },
+  }
+}
+
 export const step = (state: State, input: GameInput): State => {
-  const built = sweep(lay(point(state, input), input), input)
+  const pointed = undo(point(state, input), input)
+  const built = keep(pointed, sweep(lay(pointed, input), input))
   const isOver = isAllPainted(built.factory)
   return {
     ...built,
