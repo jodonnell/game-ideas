@@ -1,7 +1,9 @@
 import { Color, type Graphics } from "pixi.js"
+import { cutAt, cutOnTheWay, type Way } from "./cuts"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
 import { CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
+import { beatAt, stageAt } from "./sim/stages"
 
 const DARK = "#07060c"
 /** The facets of a stone: to the left and right, before and behind. */
@@ -38,7 +40,9 @@ type Drawing = Readonly<{
 type Row = Readonly<{
   from: number
   to: number
-  cut: number
+  /** Its points, from left to right: from 0 at `from`, to 1 at `to`. */
+  front: readonly number[]
+  back: readonly number[]
   /** How much of its size it has, from 0 to 1. */
   grown: number
 }>
@@ -46,43 +50,68 @@ type Row = Readonly<{
 const drawStone = (
   graphics: Graphics,
   angle: number,
-  { from, to, cut, grown }: Row,
+  { from, to, front, back, grown }: Row,
   { hasHit }: Drawing,
 ) => {
   const half = angleOf(SECTOR) / 2
-  const middle = (from + to) / 2
-  const long = ((to - from) / 2) * grown
-  const [near, far] = [middle - long, middle + long]
-  const side = Math.min(cut * grown, long)
-  const at = (along: number, radius: number) =>
-    pointAt(angle + along * half, radius)
-  const tips = { near: at(0, near), far: at(0, far), heart: at(0, middle) }
-  const sides = [-1, 1].map((along) => ({
-    near: at(along, near + side),
-    far: at(along, far - side),
-    heart: at(along, middle),
-  }))
-  const [left, right] = sides
-  const outline = [
-    tips.near,
-    right.near,
-    right.far,
-    tips.far,
-    left.far,
-    left.near,
-  ]
-  graphics.poly(outline).stroke({
+  const last = front.length - 1
+  const at = (i: number, along: number) => {
+    const radius = from + (to - from) * (0.5 + (along - 0.5) * grown)
+    return pointAt(angle + ((2 * i) / last - 1) * half, radius)
+  }
+  const fronts = front.map((along, i) => at(i, along))
+  const backs = back.map((along, i) => at(i, along))
+  const hearts = front.map((along, i) => at(i, (along + back[i]) / 2))
+  graphics.poly([...fronts, ...backs.toReversed()]).stroke({
     width: hasHit ? 13 : 8,
     color: hasHit ? "#ffffff" : DARK,
     join: "round",
   })
   const facets = facetsAt(from)
-  for (const [i, { near: front, far: back, heart }] of sides.entries()) {
+  for (let i = 0; i < last; i += 1) {
+    // The light comes from the left. A side that faces it is a lighter one.
+    const side = front[i] >= front[i + 1] ? 0 : 1
     graphics
-      .poly([tips.near, front, heart, tips.heart])
-      .fill(facets[i])
-      .poly([tips.heart, heart, back, tips.far])
-      .fill(facets[2 + i])
+      .poly([fronts[i], fronts[i + 1], hearts[i + 1], hearts[i]])
+      .fill(facets[side])
+      .poly([hearts[i], hearts[i + 1], backs[i + 1], backs[i]])
+      .fill(facets[2 + side])
+  }
+}
+
+/** Nearer to the circle than this, all come straight in, and are where they will hit. */
+const STRAIGHT = 95
+/** Nearer than this, they look like just what hits. */
+const PLAIN = 25
+
+const smooth = (part: number) => {
+  const within = Math.max(0, Math.min(1, part))
+  return within * within * (3 - 2 * within)
+}
+
+/** How far a row is from its true place, on its way in. */
+const strayOf = (way: Way, far: number, arrives: number, time: number) => {
+  const eased = smooth((far - STRAIGHT) / (BEGINS - ORBIT - STRAIGHT))
+  const { stage, beat } = beatAt(arrives)
+  const isOdd = Math.floor(beat) % 2 === 1
+  const inBeat = beatAt(time).beat % 1
+  const aBeat = stageAt(stage).speed * stageAt(stage).beatSteps
+  return {
+    around: {
+      straight: 0,
+      leaps: 0,
+      opens: 0,
+      swirls: 0.75 * eased,
+      sways: (isOdd ? 0.6 : -0.6) * eased,
+    }[way],
+    // It nearly stands still between two beats.
+    outwards:
+      way === "leaps"
+        ? ((-0.9 * aBeat) / (2 * Math.PI)) *
+          Math.sin(2 * Math.PI * inBeat) *
+          smooth((far - STRAIGHT) / 60)
+        : 0,
+    apart: way === "opens" ? 1 - 0.4 * eased : 1,
   }
 }
 
@@ -92,22 +121,29 @@ export const drawShape = (
   shape: Shape,
   drawing: Drawing,
 ) => {
-  const from = pointsAt(shape, drawing.time)
-  if (from > BEGINS) return
+  const points = pointsAt(shape, drawing.time)
+  if (points > BEGINS) return
+  const cut = cutAt(beatAt(shape.arrives).stage)
+  const far = points - ORBIT
+  const stray = strayOf(cut.way, far, shape.arrives, drawing.time)
+  const from = points + stray.outwards
   // Far out, stones are longer, as they are wider there too. On the circle, they
   // are just what hits.
-  const larger = Math.max(1, 1 + 0.5 * (from / ORBIT - 1))
-  const to = from + DEPTH + (larger - 1) * 2 * CUT
+  const isPlain = 1 - smooth((far - PLAIN) / (STRAIGHT - PLAIN))
+  const larger = Math.max(1, 1 + 0.5 * (points / ORBIT - 1))
+  const long = DEPTH + (larger - 1) * 2 * CUT
+  const to = from + long * (cut.long + (1 - cut.long) * isPlain)
   const grown = Math.min(
     1,
-    (BEGINS - from) / (BEGINS - GROWN),
+    (BEGINS - points) / (BEGINS - GROWN),
     1 - (ORBIT - 8 - to) / SHRINKS,
   )
   if (grown <= 0.02) return
-  const row = { from, to, cut: CUT * larger, grown }
+  const row = { from, to, ...cutOnTheWay(cut, isPlain), grown }
   for (let i = 0; i < shape.stones; i += 1) {
-    const place = shape.place + (i + 0.5 - shape.stones / 2) * SECTOR
-    drawStone(graphics, angleOf(place), row, drawing)
+    const aside = (i + 0.5 - shape.stones / 2) * SECTOR * stray.apart
+    const angle = angleOf(shape.place + aside) + stray.around
+    drawStone(graphics, angle, row, drawing)
   }
 }
 
