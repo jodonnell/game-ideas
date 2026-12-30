@@ -46,15 +46,12 @@ const about = (
   seed = 1,
 ): State => {
   const start = begun(seed)
-  const boss: Boss = {
-    ...start.boss,
-    health,
-    act: "sign",
-    attack,
-    stepsLeft: signSteps(start.boss),
-    facing: -1,
+  // Not the first attacks, whose signs are longer.
+  const boss: Boss = { ...start.boss, chosen: LONG, health, attack, facing: -1 }
+  return {
+    ...start,
+    boss: { ...boss, act: "sign", stepsLeft: signSteps(boss) },
   }
-  return { ...start, boss }
 }
 
 /** Plays until the attack is over, and says whether the player was hurt. */
@@ -307,6 +304,27 @@ describe("the order of its attacks", () => {
       expect(new Set(attacks).size).toBe(3)
       attacks.slice(1).forEach((attack, i) => {
         expect(attack).not.toBe(attacks[i])
+      })
+    }
+  })
+
+  it("gives its first sign of each for longer than all later ones", () => {
+    for (let seed = 1; seed <= 10; seed += 1) {
+      let { boss } = begun(seed)
+      const signs: Boss[] = []
+      while (signs.length < 8) {
+        const next = stepBoss(boss, FIELD.width / 2)
+        if (next.act === "sign" && boss.act !== "sign") signs.push(next)
+        boss = next
+      }
+      const [first, ...later] = signs
+      const isFirst = ({ attack }: Boss, i: number) =>
+        signs.findIndex((each) => each.attack === attack) === i
+      const usual = later.at(-1)?.stepsLeft ?? 0
+      expect(first.stepsLeft).toBeGreaterThan(usual)
+      signs.forEach((sign, i) => {
+        const steps = isFirst(sign, i) ? first.stepsLeft : usual
+        expect(sign.stepsLeft).toBe(steps)
       })
     }
   })

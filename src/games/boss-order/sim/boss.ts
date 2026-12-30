@@ -30,6 +30,8 @@ const ANGRY_REST_STEPS = 42
 /** For how long it roars as it gets angry. */
 export const ROAR_STEPS = 58
 const SIGN_STEPS = 46
+/** The first sign of each attack is longer: one has to learn it. */
+const NEW_SIGN_STEPS = 68
 /** The second sign is shorter if the same comes again: one knows it by then. */
 const SIGN_AGAIN_STEPS = 32
 const ROLL_SPEED = 740 / STEPS_PER_SECOND
@@ -66,6 +68,8 @@ export type Boss = Readonly<{
   isSecond: boolean
   /** The second is the same as the first. */
   isAgain: boolean
+  /** How many attacks it chose so far. The first ones are all different. */
+  chosen: number
   /** What it does before it does anything again. */
   toCome: readonly Attack[]
   /** How long it still rests, gives its sign, or goes on with its attack. */
@@ -88,6 +92,7 @@ export const newBoss = (x: number, seed: number, isNew: boolean): Boss => ({
   attack: null,
   isSecond: false,
   isAgain: false,
+  chosen: 0,
   toCome: [],
   stepsLeft: ENTER_STEPS + (isNew ? PEEK.steps : 0),
   facing: -1,
@@ -105,8 +110,10 @@ export const isBounding = ({ attack, isAgain }: Boss) =>
   attack === "roll" && isAgain
 
 /** How long its sign is to be seen. */
-export const signSteps = (boss: Boss) =>
-  boss.isAgain && !isBounding(boss) ? SIGN_AGAIN_STEPS : SIGN_STEPS
+export const signSteps = (boss: Boss) => {
+  if (boss.isAgain && !isBounding(boss)) return SIGN_AGAIN_STEPS
+  return boss.chosen <= ALL_ATTACKS.length ? NEW_SIGN_STEPS : SIGN_STEPS
+}
 
 /** How much lower it makes itself, from 0 to 1, before it jumps. */
 export const crouch = (boss: Boss) => {
@@ -204,7 +211,7 @@ const chooseAttack = (boss: Boss): Boss => {
   const { value, random } = randomBelow(boss.random, choice.length)
   const attack = choice[value]
   const toCome = left.filter((each) => each !== attack)
-  return { ...boss, attack, toCome, random }
+  return { ...boss, attack, chosen: boss.chosen + 1, toCome, random }
 }
 
 const beginSign = (boss: Boss, playerX: number): Boss => {
