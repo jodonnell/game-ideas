@@ -19,52 +19,72 @@ type Drawing = Readonly<{
   hasHit: boolean
 }>
 
-/** Draws a shape as a row of cut stones. */
-export const drawShape = (
+/** One row of stones, from one distance to another. */
+const drawRow = (
   graphics: Graphics,
-  shape: Shape,
-  { time, alpha: wanted, hasHit }: Drawing,
+  { place, stones }: Shape,
+  {
+    from,
+    to,
+    cut,
+    alpha,
+  }: Readonly<Record<"from" | "to" | "cut" | "alpha", number>>,
+  outline: string,
 ) => {
-  const tip = pointsAt(shape, time)
-  // Far out, stones are as much longer as they are wider. On the circle, they are
-  // just what hits.
-  const larger = Math.max(1, tip / ORBIT)
-  const cut = CUT * larger
-  const end = tip + depthOf(shape) + (larger - 1) * 2 * CUT
-  if (tip > SEEN_FROM || end < GONE) return
-  const isSpent = end < ORBIT - 8
-  const near = Math.max(tip, GONE)
-  const far = Math.max(near + 2, end)
-  const alpha =
-    wanted *
-    Math.min(1, (SEEN_FROM - tip) / (SEEN_FROM - FULL_FROM)) *
-    (isSpent ? 0.3 : 1)
-
-  const angle = angleOf(shape.place)
   const wide = angleOf(SECTOR)
-  const from = angle - (shape.stones * wide) / 2
+  const start = angleOf(place) - (stones * wide) / 2
   const front: Point[] = []
   const back: Point[] = []
   const middles: Point[] = []
-  for (let i = 0; i <= shape.stones * 2; i += 1) {
-    const at = from + (i / 2) * wide
+  for (let i = 0; i <= stones * 2; i += 1) {
+    const angle = start + (i / 2) * wide
     const isPoint = i % 2 === 1
-    front.push(pointAt(at, isPoint ? near : near + cut))
-    back.push(pointAt(at, isPoint ? far : Math.max(near + cut, far - cut)))
-    middles.push(pointAt(at, (near + far) / 2))
+    front.push(pointAt(angle, isPoint ? from : from + cut))
+    back.push(pointAt(angle, isPoint ? to : Math.max(from + cut, to - cut)))
+    middles.push(pointAt(angle, (from + to) / 2))
   }
   graphics.poly([...front, ...back.toReversed()]).stroke({
-    width: hasHit ? 14 : 9,
-    color: hasHit ? "#ffffff" : DARK,
+    width: outline === DARK ? 9 : 14,
+    color: outline,
     alpha,
     join: "round",
   })
-  for (let i = 0; i < shape.stones * 2; i += 1) {
+  for (let i = 0; i < stones * 2; i += 1) {
     const side = i % 2
     graphics
       .poly([front[i], front[i + 1], middles[i + 1], middles[i]])
       .fill({ color: FACETS[side], alpha })
       .poly([middles[i], middles[i + 1], back[i + 1], back[i]])
       .fill({ color: FACETS[2 + side], alpha })
+  }
+}
+
+/** Draws a shape as a row of cut stones, or as several rows if it lasts. */
+export const drawShape = (
+  graphics: Graphics,
+  shape: Shape,
+  { time, alpha: wanted, hasHit }: Drawing,
+) => {
+  const tip = pointsAt(shape, time)
+  // Far out, stones are longer, as they are wider there too. On the circle, they
+  // are just what hits.
+  const larger = Math.max(1, 1 + 0.5 * (tip / ORBIT - 1))
+  const end = tip + depthOf(shape) + (larger - 1) * 2 * CUT
+  if (tip > SEEN_FROM || end < GONE) return
+  const isSpent = end < ORBIT - 8
+  const alpha =
+    wanted *
+    Math.min(1, (SEEN_FROM - tip) / (SEEN_FROM - FULL_FROM)) *
+    (isSpent ? 0.3 : 1)
+  const rows = Math.max(1, Math.round((end - tip) / 50))
+  const long = (end - tip) / rows
+  for (let row = rows - 1; row >= 0; row -= 1) {
+    const from = Math.max(GONE, tip + row * long)
+    const to = Math.max(from + 2, tip + (row + 1) * long)
+    if (to <= GONE + 2) continue
+    // One that lasts has no gaps along it that could look like a way through.
+    const cut = CUT * larger * (rows > 1 ? 0.4 : 1)
+    const drawn = { from, to, cut, alpha }
+    drawRow(graphics, shape, drawn, hasHit ? "#ffffff" : DARK)
   }
 }

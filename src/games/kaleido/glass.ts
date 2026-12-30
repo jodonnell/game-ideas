@@ -22,6 +22,10 @@ const HALF = { width: FIELD.width / 2, height: FIELD.height / 2 }
 /** Trails are soft, so few pixels are enough. */
 const TRAILS_RESOLUTION = 0.5
 const GLASS_RESOLUTION = 1
+/** How much nearer to the middle all is drawn in a step. */
+const DRAWN = 0.011
+/** Out here is where the rings of the beat begin. */
+const RIM = 660
 
 const lookAt = (stage: number): Look => LOOKS[stage % LOOKS.length]
 
@@ -69,9 +73,9 @@ const createGlass = () => {
 
   const trailUniforms = new UniformGroup({
     uFold: { value: new Float32Array([5, 0]), type: "vec2<f32>" },
-    uZoom: { value: 1.012, type: "f32" },
+    uZoom: { value: 1, type: "f32" },
     uSwirl: { value: 0, type: "f32" },
-    uKeep: { value: 0.985, type: "f32" },
+    uKeep: { value: 0.991, type: "f32" },
   })
   const trailShader = new Shader({
     glProgram: GlProgram.from({ vertex: VERTEX, fragment: TRAILS_FRAGMENT }),
@@ -134,21 +138,33 @@ const createGlass = () => {
         .poly([x, y - size, x + size, y, x, y + size, x - size, y])
         .fill({ color: look.paint[color], alpha })
     },
+    /**
+     * Paints a ring at the rim. It is drawn in with everything else, and gets to a
+     * radius after a whole number of beats, so it is there just on a beat.
+     */
+    paintRing(radius: number, inwardInABeat: number) {
+      const part = Math.exp(DRAWN * look.flow.inward * inwardInABeat)
+      let from = radius
+      while (from < RIM) from *= part
+      brush
+        .circle(0, 0, from)
+        .stroke({ width: from * 0.035, color: look.paint[1], alpha: 0.75 })
+    },
     /** One step: the trails flow on, with what was painted since the last one. */
     step(renderer: Renderer, pace: number, brightness: number) {
       renderer.render({ container: brushes, target: fresh, clear: true })
       brush.clear()
       const { uniforms } = trailUniforms
       uniforms.uFold.set([look.folds, tilt])
-      uniforms.uZoom = 1 + 0.011 * look.flow.inward * pace
+      uniforms.uZoom = 1 + DRAWN * look.flow.inward * pace
       uniforms.uSwirl = look.swirl * pace
       trailShader.resources.uTrails = trails.source
       renderer.render({ container: trailMesh, target: nextTrails })
       ;[trails, nextTrails] = [nextTrails, trails]
       flowedBefore = flowed
       flowed = {
-        inward: flowed.inward + 0.011 * look.flow.inward * pace,
-        along: flowed.along + 0.011 * look.flow.along * pace,
+        inward: flowed.inward + DRAWN * look.flow.inward * pace,
+        along: flowed.along + DRAWN * look.flow.along * pace,
       }
       wave += 28
       light += (brightness - light) * 0.1

@@ -158,7 +158,7 @@ void main() {
   // Each pane bends the light a little its own way.
   float bent = (pane.y - 0.5) * 0.08;
   vec3 light = texture(uTrails, uvAt(angle + bent, radius * (1.0 + bent))).rgb;
-  color = color * 0.7 + light * (0.35 + 0.65 * pane.y);
+  color = color * (0.45 + 0.9 * max(light.r, max(light.g, light.b))) + light * (0.4 + 0.4 * pane.y);
 
   float lead = smoothstep(0.02, 0.05, pane.x);
   color *= mix(0.08, 1.0, lead);
@@ -168,6 +168,6 @@ void main() {
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
   float edge = smoothstep(26.0, 0.0, abs(radius - uWave));
   color += edge * vec3(0.25, 0.3, 0.4);
-  finalColor = vec4(min(color, vec3(0.62)) * uLight, 1.0);
+  finalColor = vec4(min(color, vec3(0.55)) * uLight, 1.0);
 }
 `

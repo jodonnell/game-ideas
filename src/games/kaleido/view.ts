@@ -12,7 +12,7 @@ import { ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
 import { pointsAt, type Shape } from "./sim/shapes"
-import { beatAt, STAGE_BEATS } from "./sim/stages"
+import { beatAt, STAGE_BEATS, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
 
@@ -21,6 +21,12 @@ let best = 0
 
 /** In the last beats of a stage, the next mirrors are shown, but not yet real. */
 const ANNOUNCED_BEATS = 4
+
+/** How far out the moves are painted, besides on the circle. */
+const RIMS = [330, 690]
+
+/** All is drawn in by surges, in each beat most at its beginning. */
+const surge = (beat: number) => 0.5 + 2.4 * Math.exp(-5 * (beat % 1))
 
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)")
 
@@ -87,17 +93,24 @@ export const createView = (field: Container): View<State> => {
   /** How hard the picture is hit, from 1 down to 0. */
   let punch = 0
 
-  const paint = (state: State, stage: number) => {
-    for (const [i, place] of selvesAt(state.place, stage).entries()) {
-      const spot = { angle: angleOf(place), radius: ORBIT }
-      glass.paint(spot, 15, i === 0 ? 0 : 1, 0.9)
+  const paint = (before: State, now: State, stage: number) => {
+    const moved = now.place !== before.place
+    for (const [i, place] of selvesAt(now.place, stage).entries()) {
+      const angle = angleOf(place)
+      const color = i === 0 ? 0 : 1
+      glass.paint({ angle, radius: ORBIT }, 13, color, 0.9)
+      // Thrown to the rim, it is drawn in over all of the glass.
+      for (const radius of RIMS) {
+        const size = radius * (moved ? 0.085 : 0.03)
+        glass.paint({ angle, radius }, size, color, moved ? 1 : 0.6)
+      }
     }
-    for (const shape of state.shapes) {
-      const radius = pointsAt(shape, state.lasted)
+    for (const shape of now.shapes) {
+      const radius = pointsAt(shape, now.lasted)
       if (radius > 460 || radius < 40) continue
       for (let i = 0; i < shape.stones; i += 1) {
         const place = shape.place + (i + 0.5 - shape.stones / 2) * SECTOR
-        glass.paint({ angle: angleOf(place), radius }, 8, 1, 0.5)
+        glass.paint({ angle: angleOf(place), radius }, 6, 1, 0.3)
       }
     }
   }
@@ -146,8 +159,14 @@ export const createView = (field: Container): View<State> => {
       )
 
       const here = selvesAt(place, stage)
-      selves.show(here.filter((_, i) => i !== now.hit?.self))
-      ghosts.show(announced > 0 ? selvesAt(place, stage + 1).slice(1) : [])
+      selves.show(
+        here.filter((_, i) => i !== now.hit?.self),
+        1.25,
+      )
+      ghosts.show(
+        announced > 0 ? selvesAt(place, stage + 1).slice(1) : [],
+        1.25,
+      )
 
       cracks.clear()
       for (const mirror of mirrorsAt(stage)) drawCrack(cracks, mirror, 1)
@@ -205,13 +224,20 @@ export const createView = (field: Container): View<State> => {
       splinters.step()
 
       if (now.hit === null) {
-        paint(now, stage)
+        paint(before, now, stage)
+        if (Number.isInteger(beat) && !isCalm.matches) {
+          let inABeat = 0
+          const { beatSteps } = stageAt(stage)
+          for (let i = 1; i <= beatSteps; i += 1)
+            inABeat += surge(i / beatSteps)
+          glass.paintRing(ORBIT, inABeat)
+        }
         const ways = selvesAt(now.place, stage).map((self) =>
           Math.sin(angleOf(self)),
         )
         music?.goOn(now.lasted, now.shapes, ways)
       }
-      const pace = isCalm.matches ? 0.3 : 0.55 + 2 * Math.exp(-5 * (beat % 1))
+      const pace = isCalm.matches ? 0.3 : surge(beat)
       if (renderer) {
         glass.step(renderer, now.hit ? 0.15 : pace, now.hit ? 0.5 : 1)
       }
