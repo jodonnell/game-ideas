@@ -348,85 +348,196 @@ const bridge = (): Landmark => {
   return { shape, windows, hue: 0xb87a50 }
 }
 
-/**
- * What they are up to, scratched into a slab of stone: whoever has the spoon runs
- * straight into a large mouth. In the later one there is an arrow, so that everybody
- * gets it.
- */
-const plan = (isForAll: boolean): Landmark => {
-  const shape = new Graphics()
-    .poly(
-      cut(
-        [
-          { x: -236, y: FOOT + 40 },
-          { x: -222, y: 214 },
-          { x: -60, y: 190 },
-          { x: 120, y: 204 },
-          { x: 232, y: 226 },
-          { x: 240, y: FOOT + 40 },
-        ],
-        12,
-        isForAll ? 8 : 3,
-      ),
-    )
-    .fill(WHITE)
-  const line = { width: 9, color: DEEP, cap: "round", join: "round" } as const
-  // Who it is about: a hat, a nose, two legs, and what they took
+/** How they draw */
+const SCRATCH = {
+  width: 9,
+  color: DEEP,
+  cap: "round",
+  join: "round",
+} as const
+
+/** Who it is about: a hat, two legs, and what they took */
+const scratchThief = (shape: Graphics, x: number, y: number) => {
   shape
-    .circle(-140, 330, 17)
-    .moveTo(-140, 348)
-    .lineTo(-146, 392)
-    .lineTo(-172, 420)
-    .moveTo(-146, 392)
-    .lineTo(-118, 416)
-    .moveTo(-142, 362)
-    .lineTo(-176, 344)
-    .lineTo(-190, 318)
-    .stroke(line)
-    .poly([-162, 322, -168, 272, -118, 320])
+    .circle(x, y, 17)
+    .moveTo(x, y + 18)
+    .lineTo(x - 6, y + 62)
+    .lineTo(x - 32, y + 90)
+    .moveTo(x - 6, y + 62)
+    .lineTo(x + 22, y + 86)
+    .moveTo(x - 2, y + 32)
+    .lineTo(x - 36, y + 14)
+    .lineTo(x - 50, y - 12)
+    .stroke(SCRATCH)
+    .poly([x - 22, y - 8, x - 28, y - 58, x + 22, y - 10])
     .fill(DEEP)
-    .ellipse(-196, 300, 13, 18)
+    .ellipse(x - 56, y - 30, 13, 18)
     .fill(DEEP)
-  // Where they are to go
-  shape
-    .moveTo(60, 300)
-    .bezierCurveTo(100, 250, 190, 256, 206, 318)
-    .bezierCurveTo(214, 400, 130, 430, 62, 404)
-    .lineTo(120, 352)
-    .closePath()
-    .poly([82, 322, 92, 344, 104, 336])
-    .poly([84, 386, 96, 364, 108, 372])
-    .stroke(line)
-    .circle(140, 296, 9)
-    .fill(DEEP)
-  for (const x of [-88, -46, -4]) shape.moveTo(x, 370).lineTo(x + 20, 366)
-  if (isForAll) {
-    shape.moveTo(8, 348).lineTo(34, 364).lineTo(12, 386)
-    // And all the times that it was tried before
-    for (let i = 0; i < 9; i += 1) {
-      shape.moveTo(-90 + i * 17, 236).lineTo(-92 + i * 17, 262)
-    }
-  }
-  shape.stroke(line)
-  return { shape, hue: 0xa89a86 }
 }
 
-/** In this order, and then again but for the first. */
+/** Where they are to go */
+const scratchMouth = (shape: Graphics, x: number, y: number) =>
+  shape
+    .moveTo(x, y)
+    .bezierCurveTo(x + 40, y - 50, x + 130, y - 44, x + 146, y + 18)
+    .bezierCurveTo(x + 154, y + 100, x + 70, y + 130, x + 2, y + 104)
+    .lineTo(x + 60, y + 52)
+    .closePath()
+    .poly([x + 22, y + 22, x + 32, y + 44, x + 44, y + 36])
+    .poly([x + 24, y + 86, x + 36, y + 64, x + 48, y + 72])
+    .stroke(SCRATCH)
+    .circle(x + 80, y - 4, 9)
+    .fill(DEEP)
+
+const scratchWay = (
+  shape: Graphics,
+  dashes: readonly (readonly number[])[],
+) => {
+  for (const [x, y, right, down] of dashes) {
+    shape.moveTo(x, y).lineTo(x + right, y + down)
+  }
+  shape.stroke(SCRATCH)
+}
+const STRAIGHT = [-88, -46, -4].map((x) => [x, 370, 20, -4])
+
+/** Each time that they come by it, there is something else on it. */
+const CHAPTERS: readonly ((shape: Graphics) => void)[] = [
+  // Whoever has the spoon runs straight into a large mouth.
+  (shape) => {
+    scratchThief(shape, -140, 330)
+    scratchWay(shape, STRAIGHT)
+    scratchMouth(shape, 60, 300)
+  },
+  // The same with an arrow, so that everybody gets it, and all the times that it
+  // was tried before
+  (shape) => {
+    scratchThief(shape, -140, 330)
+    shape.moveTo(8, 348).lineTo(34, 364).lineTo(12, 386)
+    const tries = Array.from({ length: 9 }, (_, i) => [
+      -90 + i * 17,
+      236,
+      -2,
+      26,
+    ])
+    scratchWay(shape, [...STRAIGHT, ...tries])
+    scratchMouth(shape, 60, 300)
+  },
+  // What happened: over it, and away
+  (shape) => {
+    scratchMouth(shape, -150, 330)
+    scratchWay(shape, [
+      [-196, 372, 8, -24],
+      [-172, 312, 18, -24],
+      [-128, 262, 26, -12],
+      [-72, 246, 28, 4],
+      [-14, 268, 20, 18],
+      [28, 308, 14, 22],
+    ])
+    scratchThief(shape, 150, 322)
+  },
+  // Then he has to do it himself, who is much larger, and has a crown.
+  (shape) => {
+    scratchThief(shape, -160, 336)
+    shape
+      .poly([10, 270, 6, 224, 52, 250, 92, 216, 130, 250, 180, 224, 172, 270])
+      .fill(DEEP)
+      .poly([2, 276, 184, 276, 200, 420, -14, 420])
+      .poly([34, 306, 78, 322, 40, 332])
+      .poly([152, 306, 108, 322, 146, 332])
+      .poly([16, 394, 32, 362, 58, 390, 84, 362, 110, 390, 138, 362, 170, 394])
+      .stroke(SCRATCH)
+    scratchWay(shape, [
+      [-104, 376, 20, -4],
+      [-62, 372, 20, -4],
+    ])
+  },
+  // All of it struck out, and one of them runs
+  (shape) => {
+    scratchMouth(shape, -170, 296)
+    shape
+      .moveTo(-196, 276)
+      .lineTo(-22, 262)
+      .lineTo(-204, 318)
+      .lineTo(2, 310)
+      .lineTo(-206, 364)
+      .lineTo(6, 358)
+      .lineTo(-196, 410)
+      .lineTo(-12, 412)
+      .stroke({ ...SCRATCH, width: 13 })
+      .poly([104, 326, 92, 290, 122, 306, 152, 288, 146, 326])
+      .fill(DEEP)
+      .circle(126, 330, 20)
+      .moveTo(126, 350)
+      .lineTo(118, 386)
+      .lineTo(86, 400)
+      .moveTo(118, 386)
+      .lineTo(148, 418)
+      .moveTo(122, 362)
+      .lineTo(92, 338)
+      .moveTo(122, 362)
+      .lineTo(158, 344)
+      .stroke(SCRATCH)
+    scratchWay(shape, [
+      [38, 340, 26, 0],
+      [28, 372, 30, 0],
+      [42, 404, 22, 0],
+    ])
+  },
+]
+
+/** What they are up to, scratched into a slab of stone */
+const plan =
+  (chapter: number) =>
+  (salt: number): Landmark => {
+    const shape = new Graphics()
+      .poly(
+        cut(
+          [
+            { x: -236, y: FOOT + 40 },
+            { x: -222, y: 214 },
+            { x: -60, y: 190 },
+            { x: 120, y: 204 },
+            { x: 232, y: 226 },
+            { x: 240, y: FOOT + 40 },
+          ],
+          12,
+          salt,
+        ),
+      )
+      .fill(WHITE)
+    CHAPTERS[chapter](shape)
+    return { shape, hue: 0xa89a86 }
+  }
+
+/** In this order */
 const ALL: readonly ((salt: number) => Landmark)[] = [
   () => rack(true),
   dishes,
-  () => plan(false),
+  plan(0),
   cage,
   houses,
   cauldron,
   bridge,
   mill,
   fish,
-  () => plan(true),
+  plan(1),
+  () => rack(true),
+  dishes,
+  plan(2),
+  cage,
+  houses,
+  cauldron,
+  bridge,
+  mill,
+  fish,
+  plan(3),
+  () => rack(true),
+  dishes,
+  plan(4),
+  cage,
 ]
 const FIRST = 700
 const APART = 600
-const COUNT = 24
 /** As far as one reaches to either side. */
 const REACH = 380
 
@@ -450,8 +561,8 @@ const createEmbers = () =>
 export const createLandmarks = () => {
   const container = new Container()
   const fires = createEmbers()
-  const all = Array.from({ length: COUNT }, (_, i) => {
-    const { shape, windows, wheel, hue } = ALL[i % ALL.length](i + 3)
+  const all = ALL.map((create, i) => {
+    const { shape, windows, wheel, hue } = create(i + 3)
     const landmark = new Container()
     // The last of the fires, somewhere behind it
     const embers = new Graphics(fires)
