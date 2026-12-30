@@ -8,6 +8,7 @@ import {
   BOUND_HEIGHT,
   boundMarks,
   isBounding,
+  LEAP_HEIGHT,
   LANDED_STEPS,
   signSteps,
   type Boss,
@@ -49,6 +50,26 @@ const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
   }
 }
 
+/** The outline of all that the boss passes through, between two places. */
+const sweep = (path: readonly Vector[], from: number, to: number) => {
+  const top: Vector[] = []
+  const bottom: Vector[] = []
+  const count = Math.ceil(Math.max(0, to - from) / 10)
+  for (let i = 0; i <= count; i += 1) {
+    const x = between(from, to, i / Math.max(1, count))
+    const near = path
+      .filter((each) => Math.abs(each.x - x) < BOSS.reach)
+      .map(({ x: middle, y }) => ({
+        y,
+        half: Math.sqrt(BOSS.reach ** 2 - (middle - x) ** 2),
+      }))
+    if (near.length === 0) continue
+    top.push({ x, y: Math.min(...near.map(({ y, half }) => y - half)) })
+    bottom.push({ x, y: Math.max(...near.map(({ y, half }) => y + half)) })
+  }
+  return [...top, ...bottom.toReversed()]
+}
+
 /** The bounds that it will make, until it has made them. */
 const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
   const marks = boundMarks(boss)
@@ -63,26 +84,26 @@ const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
       y: FLOOR - BOSS.reach - (BOUND_HEIGHT * 4 * i * (20 - i)) / 400,
     })),
   )
-  const top: Vector[] = []
-  const bottom: Vector[] = []
-  for (let x = 0; x <= FIELD.width; x += 10) {
-    const near = path
-      .filter((each) => Math.abs(each.x - x) < BOSS.reach)
-      .map(({ x: middle, y }) => ({
-        y,
-        half: Math.sqrt(BOSS.reach ** 2 - (middle - x) ** 2),
-      }))
-    if (near.length === 0) continue
-    top.push({ x, y: Math.min(...near.map(({ y, half }) => y - half)) })
-    bottom.push({ x, y: Math.max(...near.map(({ y, half }) => y + half)) })
-  }
   signs
-    .poly([...top, ...bottom.toReversed()])
+    .poly(sweep(path, 0, FIELD.width))
     .fill(danger(0.24 * shown))
     .stroke({ ...danger(0.55 * shown), width: 4, join: "round" })
   for (const mark of left) {
     signs.rect(mark - BOSS.reach, FLOOR, 2 * BOSS.reach, 10).fill(danger(shown))
   }
+}
+
+/** The way it will fly there, up to the column in which it comes down. */
+const drawFlight = (signs: Graphics, boss: Boss, to: number, shown: number) => {
+  const path = Array.from({ length: 41 }, (_, i) => {
+    const left = i / 40
+    const up = LEAP_HEIGHT * (1 - left ** 2)
+    return { x: between(to, boss.x, left), y: FLOOR - BOSS.reach - up }
+  })
+  const isRight = to > boss.x
+  const from = isRight ? boss.x - BOSS.reach : to + BOSS.reach
+  const until = isRight ? to - BOSS.reach : boss.x + BOSS.reach
+  signs.poly(sweep(path, from, until)).fill(danger(0.15 * shown))
 }
 
 /** Where it will come down. It is faint while that still follows the player. */
@@ -94,14 +115,8 @@ const drawTarget = (
   isFixed: boolean,
 ) => {
   const reach = BOSS.reach
-  const top = isFixed ? reach : reach * 0.72
   signs
-    .poly([
-      { x: x - reach, y: FLOOR },
-      { x: x + reach, y: FLOOR },
-      { x: x + top, y: 0 },
-      { x: x - top, y: 0 },
-    ])
+    .rect(x - reach, 0, 2 * reach, FLOOR)
     .fill(danger((isFixed ? 0.42 : 0.15) * shown))
     .rect(x - reach, FLOOR, 2 * reach, 10)
     .fill(danger((isFixed ? 1 : 0.6) * shown))
@@ -251,13 +266,9 @@ export const createSigns = () => {
         if (boss.attack === "leap" && boss.act !== "rest") {
           const from =
             before.boss.act === "sign" ? before.boss.target : boss.target
-          drawTarget(
-            warnings,
-            between(from, boss.target, alpha),
-            time,
-            isSign ? shown : 1,
-            !isSign,
-          )
+          const target = between(from, boss.target, alpha)
+          if (isSign) drawFlight(warnings, boss, target, shown)
+          drawTarget(warnings, target, time, isSign ? shown : 1, !isSign)
         }
       }
       if (boss.act === "enter" && boss.stepsLeft > LANDED_STEPS) {

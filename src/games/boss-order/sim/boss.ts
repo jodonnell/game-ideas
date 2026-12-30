@@ -34,7 +34,7 @@ const LEAP_RISE_STEPS = 28
 export const LEAP_HANG_STEPS = 14
 export const LEAP_FALL_STEPS = 12
 const LEAP_STEPS = LEAP_RISE_STEPS + LEAP_HANG_STEPS + LEAP_FALL_STEPS
-const LEAP_HEIGHT = 380
+export const LEAP_HEIGHT = 380
 
 /** How long it stays where it is while stones fall. */
 const STONES_STEPS = 66
