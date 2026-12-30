@@ -202,7 +202,7 @@ export const PARTS = [
 
 export type Part = (typeof PARTS)[number]["name"]
 
-type Written = Tone & Readonly<{ part: Part }>
+type Written = Tone & Readonly<{ part: Part | "call" }>
 
 const HOME_PLUCKS: Phrase = [
   "-:2 d3/f#3:2 -:2 d3/f#3:2",
@@ -290,7 +290,10 @@ const AWAY_DRUM = "f#2:2> -:2 f#2:2 -:2"
 const DRUM_RUN: Phrase = ["b2:2> -:2 f#2:2> -:2", "f#2:2> -:2 b2:2> -:2"]
 const ROLL = Array.from({ length: 24 }, () => "b2:.25")
 
-const PLAYED: Readonly<Record<Exclude<Part, "bassoon">, readonly Tone[]>> = {
+const PLAYED: Readonly<
+  Record<Exclude<Part, "bassoon"> | "call", readonly Tone[]>
+> = {
+  call: phrase(1, ["f#3/f#4:8>"]),
   plucks: [
     ...phrase(18, HOME_PLUCKS),
     ...phrase(22, HOME_PLUCKS),
@@ -357,10 +360,13 @@ const PLAYED: Readonly<Record<Exclude<Part, "bassoon">, readonly Tone[]>> = {
   ],
 }
 
-/** What plays along with the player, in the order in which it sounds. */
+/**
+ * What plays along with the player, in the order in which it sounds. The call is
+ * the mountain's, so it never drops out.
+ */
 export const ORCHESTRA: readonly Written[] = Object.entries(PLAYED)
   .flatMap(([part, tones]) =>
-    tones.map((tone): Written => ({ ...tone, part: part as Part })),
+    tones.map((tone): Written => ({ ...tone, part: part as Written["part"] })),
   )
   .sort((a, b) => a.at - b.at)
 

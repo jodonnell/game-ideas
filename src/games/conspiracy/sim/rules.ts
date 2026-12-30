@@ -13,8 +13,8 @@ import {
 } from "./score"
 import { beatAt, stepAt } from "./tempo"
 
-/** Who or what makes a sound. */
-export type Voice = Action | Part | "step" | "hit"
+/** Who or what makes a sound. A clash is the noise of a strike that hits. */
+type Voice = Action | Part | "call" | "step" | "clash" | "hit"
 
 /** Something that is heard. Its time is in steps, and may lie ahead. */
 export type Note = Readonly<{
@@ -141,6 +141,29 @@ const playCue = ({ at, until, action, tones }: Cue, now: number): Note[] => {
   })
 }
 
+/** The bassoon plays all that the player does. */
+const asBassoon = (note: Note): Note => ({ ...note, voice: "bassoon" })
+
+const clash = ({ at }: Cue, now: number): Note => ({
+  at: now,
+  steps: IDLE_STEPS.strike,
+  pitches: [],
+  force: loudnessAt(at),
+  voice: "clash",
+  isWritten: true,
+})
+
+/** All that is written, for a player who is on time and never hit. */
+export const SCORE: readonly Note[] = [
+  ...CUES.flatMap((cue) => [
+    ...playCue(cue, stepAt(cue.at)),
+    ...(cue.action === "strike" ? [clash(cue, stepAt(cue.at))] : []),
+    ...playCue(cue, stepAt(cue.at)).map(asBassoon),
+  ]),
+  ...FOOTSTEPS.map((tone) => noteOf(tone, "step")),
+  ...ORCHESTRA.map((tone) => noteOf(tone, tone.part)),
+].sort((a, b) => a.at - b.at)
+
 /** Something that fits in, for an action that nothing asked for. */
 const playIdle = (action: Action, now: number): Note[] => {
   const beat = beatAt(now)
@@ -161,10 +184,9 @@ const playIdle = (action: Action, now: number): Note[] => {
   }))
 }
 
-/** The bassoon plays all that the player does. */
 const withBassoon = (state: State, notes: readonly Note[]): readonly Note[] =>
   bandOf(state).includes("bassoon")
-    ? [...notes, ...notes.map((note): Note => ({ ...note, voice: "bassoon" }))]
+    ? [...notes, ...notes.map(asBassoon)]
     : notes
 
 const isBusy = ({ body }: State, now: number) =>
@@ -203,7 +225,11 @@ const answer = (state: State, action: Action): State => {
     dodges: [...state.dodges, { cue: state.next, at: now, isHit: false }],
     lost: state.lost - (isWonBack ? 1 : 0),
     streak: isWonBack ? 0 : state.streak + 1,
-    notes: [...state.notes, ...withBassoon(state, playCue(cue, now))],
+    notes: [
+      ...state.notes,
+      ...withBassoon(state, playCue(cue, now)),
+      ...(action === "strike" ? [clash(cue, now)] : []),
+    ],
   }
 }
 
@@ -260,7 +286,8 @@ const accompany = (state: State): State => {
     const tone = ORCHESTRA[orchestra]
     const at = stepAt(tone.at)
     if (at >= until) break
-    if (band.includes(tone.part)) notes.push(noteOf(tone, tone.part, at))
+    if (tone.part === "call" || band.includes(tone.part))
+      notes.push(noteOf(tone, tone.part, at))
   }
   return notes.length === 0
     ? { ...state, written: { feet, orchestra } }
