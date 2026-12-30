@@ -18,6 +18,7 @@ import {
 import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
+import { isPast } from "./sim/shapes"
 import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
@@ -158,11 +159,12 @@ export const createView = (field: Container): View<State> => {
     }
   }
 
-  /** Sparks fly where a stone has only just missed a self. */
+  /** Sparks fly where a stone has only just missed a self, once it can't hit. */
   const sparkle = ({ shapes, place, lasted }: State, stage: number) => {
-    const arriving = shapes.filter(({ arrives }) => arrives === lasted - 2)
+    // This is their last step: in the next one they are gone.
+    const missed = shapes.filter((shape) => isPast(shape, lasted + 1))
     for (const self of selvesAt(place, stage)) {
-      const isClose = arriving.some((shape) => {
+      const isClose = missed.some((shape) => {
         const edge = (shape.stones * SECTOR) / 2
         return distance(shape.place, self) <= edge + CLOSE
       })
