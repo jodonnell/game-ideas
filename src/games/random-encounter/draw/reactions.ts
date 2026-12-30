@@ -125,11 +125,12 @@ export const createReactions = (
     if (lost > 0 && now.health > 0) {
       const y = -now.height - BODIES[now.kind].tall
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
+      const isShrugged = now.kind !== "player" && isSteady(now)
       // Aside, on the way the blow went, so that no mark is hidden by it
-      const way = Math.sign(now.vx) || -now.facing
+      const way = isShrugged ? -now.facing : Math.sign(now.vx) || -now.facing
       const x = now.x + way * 62
       // It didn't stop them, so it isn't celebrated with the row it ends.
-      if (now.kind !== "player" && isSteady(now)) {
+      if (isShrugged) {
         numbers.say(String(lost), x, y, "#b3a9cc", 0.65)
       } else numbers.lost(now.id, lost, x, y, color)
     }
