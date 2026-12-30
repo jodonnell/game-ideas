@@ -93,8 +93,27 @@ const AHEAD = 6
 const IDLE_STEPS = { jump: 22, slide: 20, strike: 14 } as const
 /** For how long the feet stop after a hit. */
 const STUMBLE_STEPS = 18
-/** From the end until it is heard again. */
+/** From getting out until it is heard again. */
 const PAUSE_STEPS = 270
+/** How long the last of it may ring, when it was heard again. */
+const RINGS_STEPS = 100
+/**
+ * What happens to someone who is caught, in steps from then on: the mountain takes
+ * hold of the spoon, lifts it, shakes off who hangs on to it, and they fall and lie
+ * flat. Then they turn out to have a fork as well, and are flicked away. The curtain
+ * closes, and the run is heard again.
+ */
+export const FARCE = {
+  grabs: 58,
+  lifts: 70,
+  shakes: [112, 128, 144],
+  drops: 162,
+  lands: 180,
+  shows: 226,
+  flicks: 268,
+  closes: 300,
+  until: 372,
+} as const
 /** At first a press may still be meant for the run. */
 const SKIP_AFTER = 45
 const PUSHED = 0.5
@@ -251,6 +270,37 @@ const answer = (state: State, action: Action): State => {
   }
 }
 
+/** The noises of the farce, in the harmony in which they were caught. */
+const playFarce = (now: number): Note[] => {
+  const [low, middle, high] = harmonyAt(beatAt(now))
+  const note = (at: number, pitch: number, voice: Voice, steps = 14): Note => ({
+    at: now + at,
+    steps,
+    pitches: [pitch],
+    force: 0.55,
+    voice,
+    isWritten: false,
+  })
+  const { grabs, lifts, shakes, drops, lands, shows, flicks, closes } = FARCE
+  return [
+    note(grabs, high + 12, "strike"),
+    ...[low, middle, high, low + 12].map((pitch, i) =>
+      note(lifts + 9 * i, pitch, "slide", 9),
+    ),
+    ...shakes.map((at, i) => note(at, [high, middle, high][i] + 12, "strike")),
+    ...[high, middle, low].map((pitch, i) =>
+      note(drops + 5 * i, pitch, "jump", 5),
+    ),
+    note(lands, low - 12, "squash", 30),
+    note(shows, high + 12, "plucks"),
+    note(shows + 8, low + 24, "plucks"),
+    note(flicks, low - 12, "twang", 26),
+    note(closes, low, "bassoon", 16),
+    note(closes + 20, low - 1, "bassoon", 16),
+    note(closes + 40, low - 12, "bassoon", 28),
+  ]
+}
+
 /** Whatever the player didn't get past in time hits them. */
 const meetNext = (state: State): State => {
   const now = state.steps
@@ -277,6 +327,7 @@ const meetNext = (state: State): State => {
         voice: MISHAPS[cue.kind],
         isWritten: false,
       },
+      ...(isCaught ? playFarce(now) : []),
     ],
     end: isCaught ? { at: now, isCaught } : null,
   }
@@ -328,16 +379,17 @@ const run = (state: State, presses: readonly Action[]): State => {
 
 const listen = (
   state: State,
-  { at }: { at: number },
+  { at, isCaught }: { at: number; isCaught: boolean },
   isPressed: boolean,
 ): State => {
   const now = state.steps
   if (state.replay === null) {
-    return now >= at + PAUSE_STEPS ? { ...state, replay: now } : state
+    const pause = isCaught ? FARCE.until : PAUSE_STEPS
+    return now >= at + pause ? { ...state, replay: now } : state
   }
   const heard = now - state.replay
   const isSkipped = isPressed && heard >= SKIP_AFTER
-  return isSkipped || heard > at + PAUSE_STEPS
+  return isSkipped || heard > at + RINGS_STEPS
     ? { ...state, isOver: true }
     : state
 }

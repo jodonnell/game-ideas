@@ -3,6 +3,7 @@ import { CUES, type Action, type Cue } from "@/src/games/conspiracy/sim/course"
 import {
   bandOf,
   begin,
+  FARCE,
   MOST_LOST,
   outcome,
   step,
@@ -242,6 +243,38 @@ describe("a hit", () => {
     const state = playUntil(never, hasStep(Math.floor(stepAt(first.joins))))
     expect(hits(state).length).toBeGreaterThan(0)
     expect(state.lost).toBe(0)
+  })
+})
+
+describe("being caught", () => {
+  const caught = playUntil(never, hasEnded)
+  const heardAgain = playUntil(never, ({ replay }) => replay !== null, caught)
+
+  it("is something to listen to, before the run is heard again", () => {
+    const farce = caught.notes.filter(({ at }) => at > caught.end!.at)
+    expect(farce.length).toBeGreaterThan(FARCE.shakes.length)
+    for (const { at, steps, isWritten } of farce) {
+      expect(isWritten).toBe(false)
+      expect(at + steps).toBeLessThan(heardAgain.replay!)
+    }
+  })
+
+  it("goes on in order, and is over before that", () => {
+    const { grabs, lifts, shakes, drops, lands, shows, flicks, closes, until } =
+      FARCE
+    const times: number[] = [
+      grabs,
+      lifts,
+      ...shakes,
+      drops,
+      lands,
+      shows,
+      flicks,
+      closes,
+      until,
+    ]
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    expect(heardAgain.replay! - caught.end!.at).toBe(until)
   })
 })
 

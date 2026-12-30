@@ -53,8 +53,12 @@ export const createPerformer = () => {
       }
       if (!again) {
         played = 0
+        const until = state.end?.at ?? Infinity
         again = {
-          notes: state.notes.toSorted((a, b) => a.at - b.at),
+          // The farce at the end isn't a part of it.
+          notes: state.notes
+            .filter(({ at }) => at <= until)
+            .toSorted((a, b) => a.at - b.at),
           from: state.replay,
         }
       }

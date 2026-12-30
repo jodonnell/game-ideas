@@ -17,6 +17,7 @@ export const CHEST = GROUND - 70 * RUNNER_SIZE
 export const DANGER = 0xfff3d8
 /** What the crockery of the mountain is made of. */
 export const POTS = [0xc8643c, 0x4f8f8a, 0xa98bd0]
+export const FIELD_MIDDLE = { x: FIELD.width / 2, y: FIELD.height / 2 }
 /** What is drawn beyond the edges of the field, for when it shakes. */
 export const MARGIN = 90
 export const RIGHT = FIELD.width + MARGIN

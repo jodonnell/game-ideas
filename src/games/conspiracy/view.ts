@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
+import { createFarce } from "./draw/farce"
 import { createKing } from "./draw/king"
 import { createMemory } from "./draw/memory"
 import type { Obstacle } from "./draw/obstacle"
@@ -25,7 +26,7 @@ import { createTroll } from "./draw/troll"
 import { CUES } from "./sim/course"
 import { bandOf, type State } from "./sim/rules"
 import { BEATS_PER_BAR } from "./sim/score"
-import { beatAt } from "./sim/tempo"
+import { beatAt, stepAt } from "./sim/tempo"
 import { createPerformer } from "./sound/performer"
 
 const barStart = (bar: number) => (bar - 1) * BEATS_PER_BAR
@@ -41,6 +42,16 @@ const SEEN_AFTER = 5
 const CLOSEST = 1.26
 /** What stays in its place on the screen meanwhile. */
 const ANCHOR = { x: 250, y: 640 }
+
+/** How soon the world comes to rest once they are caught, in steps. */
+const RUNS_OUT = 40
+/** Which step the run seems to be at, so long after they were caught. */
+const runsOut = ({ end, dodges }: State, caughtFor: number) => {
+  const last = dodges.at(-1)
+  if (!end || !last) return 0
+  const rest = Math.max(20, stepAt(CUES[last.cue].until) + 24 - end.at)
+  return end.at + rest * clamp(caughtFor / RUNS_OUT)
+}
 
 const CROWD = 7
 const CROWD_PARALLAX = 0.5
@@ -65,7 +76,7 @@ export const createView = (field: Container): View<State> => {
   const shadow = new Graphics().ellipse(0, 0, 54, 9).fill("#000000")
   const giant = new Container()
   const bank = createBank()
-  const dark = new Graphics()
+  const farce = createFarce()
   world.addChild(
     scenery.behind,
     darkness.container,
@@ -75,12 +86,15 @@ export const createView = (field: Container): View<State> => {
     shadow,
     band.container,
     figure,
+    farce.front,
     sparks.graphics,
     scenery.front,
   )
   // It turns about its middle, so that it can lean and shake.
   world.pivot.set(FIELD.width / 2, FIELD.height / 2)
-  field.addChild(world, dark)
+  world.addChild(farce.curtain)
+  farce.front.visible = false
+  field.addChild(world)
 
   const crowd = Array.from({ length: CROWD }, (_, i) => {
     const troll = createTroll(i + 40)
@@ -163,9 +177,11 @@ export const createView = (field: Container): View<State> => {
 
   const drawRun = (before: State, now: State, alpha: number) => {
     const time = before.steps + (now.steps - before.steps) * alpha
-    // Once caught, they get no further.
-    const isCaught = now.end?.isCaught === true
-    const beat = beatAt(isCaught && now.end ? now.end.at : time)
+    /** How long ago they were caught, or null. */
+    const caughtFor = now.end?.isCaught ? time - now.end.at : null
+    // Once caught, they still get past what caught them, but no further.
+    const ran = caughtFor === null ? time : runsOut(now, caughtFor)
+    const beat = beatAt(ran)
     const bar = beat / BEATS_PER_BAR + 1
     const place = placeOf(beat)
     const camera = place * BEAT_WIDTH - RUNNER_X
@@ -189,14 +205,18 @@ export const createView = (field: Container): View<State> => {
     bank.draw(camera, palette)
     drawCrowd(beat, camera, palette, wildness)
     placeObstacles(beat)
-    for (const obstacle of obstacles.values()) {
+    for (const [i, obstacle] of obstacles) {
       obstacle.draw({ beat, camera, palette, state: now })
+      // The others make room for who comes now.
+      if (caughtFor !== null && i >= now.next) {
+        obstacle.container.alpha = 1 - ramp(caughtFor, 10, 40)
+      }
     }
     // Two feet for two beats while sneaking, and twice that in the chase
     const stride = beat < CHASE ? beat / 2 : place
     const height =
       RUNNER_SIZE *
-      runner.draw(now, time, stride, hurry, { beat: beat / 2, share: cheer })
+      runner.draw(now, ran, stride, hurry, { beat: beat / 2, share: cheer })
     figure.position.set(RUNNER_X, GROUND)
     shadow.position.set(RUNNER_X + 4, GROUND + 6)
     shadow.alpha = 0.35 * clamp(1 - height / 260)
@@ -208,21 +228,20 @@ export const createView = (field: Container): View<State> => {
     shake *= 0.86
     const lean = wildness * 0.011 * Math.sin((beat * Math.PI) / 2)
     world.rotation = lean
+    const nearer = caughtFor === null ? 0 : smooth(ramp(caughtFor, 6, 44))
     const size =
       mix(CLOSEST, 1.02, smooth(ramp(bar, 6, 26))) +
-      0.008 * wildness * pulse(beat)
+      0.008 * wildness * pulse(beat) +
+      0.14 * nearer * smooth(ramp(bar, 6, 26))
     world.scale.set(size)
     world.position.set(
       mix(ANCHOR.x, FIELD.width / 2, size) + shake * Math.sin(time * 2.1),
       mix(ANCHOR.y, FIELD.height / 2, size) + shake * Math.cos(time * 2.7),
     )
 
-    dark.clear()
-    if (isCaught && now.end) {
-      const closing = smooth(ramp(time - now.end.at, 20, 110))
-      const radius = mix(1100, 0, closing)
-      dark.rect(-10, -10, FIELD.width + 20, FIELD.height + 20).fill("#07050a")
-      if (radius > 1) dark.circle(RUNNER_X, GROUND - 60, radius).cut()
+    if (caughtFor !== null) {
+      farce.front.visible = true
+      farce.draw(caughtFor, runner, palette)
     }
   }
 
@@ -305,7 +324,6 @@ export const createView = (field: Container): View<State> => {
         memory = createMemory(now, losses)
         field.addChild(memory.container)
         world.visible = false
-        dark.visible = false
       }
       if (now.isOver) overAt ??= now.steps
       // The first of its frames is still before its first step.
