@@ -17,7 +17,6 @@ import {
   type Side,
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
-import { PARTS } from "../sim/picture"
 import { createMeadow, WAVE_SPEED } from "./meadow"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
@@ -69,33 +68,44 @@ const outlineOf = (paint: Colour): readonly Vector[] => {
   return outline
 }
 
-/** Cuts the corners off a line, again and again, until it is a smooth one. */
-const smooth = (
-  outline: readonly Vector[],
-  times: number,
-): readonly Vector[] =>
-  times === 0
-    ? outline
-    : smooth(
-        outline.flatMap((a, i) => {
-          const b = outline[(i + 1) % outline.length]
-          return [0.25, 0.75].map((share) => ({
-            x: a.x + (b.x - a.x) * share,
-            y: a.y + (b.y - a.y) * share,
-          }))
-        }),
-        times - 1,
-      )
-
 const middleOf = (points: readonly Vector[]): Vector => ({
   x: points.reduce((sum, { x }) => sum + x, 0) / points.length,
   y: points.reduce((sum, { y }) => sum + y, 0) / points.length,
 })
 
+const halfway = (a: Vector, b: Vector): Vector => ({
+  x: (a.x + b.x) / 2,
+  y: (a.y + b.y) / 2,
+})
+
+/**
+ * Makes a line round, as water would: each point goes to between its neighbours,
+ * over and over. That pulls it in, so it begins a little further out.
+ */
+const smooth = (outline: readonly Vector[]): readonly Vector[] => {
+  const middle = middleOf(outline)
+  const halved = (points: readonly Vector[]) =>
+    points.flatMap((a, i) => [a, halfway(a, points[(i + 1) % points.length])])
+  const relaxed = (points: readonly Vector[]) =>
+    points.map((_, i) =>
+      halfway(
+        points[(i + points.length - 1) % points.length],
+        points[(i + 1) % points.length],
+      ),
+    )
+  let points = halved(outline).map(({ x, y }) => ({
+    x: middle.x + (x - middle.x) * 1.06,
+    y: middle.y + (y - middle.y) * 1.1,
+  }))
+  for (let i = 0; i < 4; i += 1) points = [...relaxed(points)]
+  for (let i = 0; i < 3; i += 1) points = [...relaxed(halved(points))]
+  return points
+}
+
 const createLake = (paint: Colour) => {
   const lake = new Container()
   const colour = paintOf(paint)
-  const outline = smooth(outlineOf(paint), 3)
+  const outline = smooth(outlineOf(paint))
   const middle = middleOf(outline)
   const line = outline.map(({ x, y }) => ({ x: x - middle.x, y: y - middle.y }))
   const deep = new Graphics()
@@ -155,9 +165,17 @@ export const createGround = (paints: readonly Colour[]) => {
   }
   dots.fill({ color: 0xffffff, alpha: 0.28 })
   const lakes = paints.map(createLake)
+  // Hardly seen, so that the land isn't all one flat grey.
+  const patches = new Graphics()
+  for (let i = 0; i < 16; i += 1) {
+    const [x, y] = [(i * 331) % 860, (i * 217) % 690]
+    patches
+      .ellipse(x, y, 90 + ((i * 47) % 80), 40 + ((i * 29) % 36))
+      .fill({ color: i % 2 === 0 ? 0xffffff : 0x000000, alpha: 0.035 })
+  }
   const meadow = createMeadow()
   const ring = new Graphics()
-  ground.addChild(land, dots, meadow.meadow, ring, bench)
+  ground.addChild(land, patches, dots, meadow.meadow, ring, bench)
   ground.addChild(...lakes.map(({ lake }) => lake))
   let awake = 0
   return {
@@ -175,9 +193,9 @@ export const createGround = (paints: readonly Colour[]) => {
         if (age === null || age > RING_STEPS) return
         const { x, y } = centreOf(inletOf(part))
         ring.circle(x, y, 1 + age * WAVE_SPEED).stroke({
-          width: 60,
-          color: paintOf(PARTS[part].wants),
-          alpha: 0.45 * (1 - age / RING_STEPS),
+          width: 14,
+          color: 0xffffff,
+          alpha: 0.5 * (1 - age / RING_STEPS),
         })
       })
     },
