@@ -18,6 +18,7 @@ import {
   columnOf,
   centreOf,
   inletOf,
+  isInlet,
   isLand,
   lakeBeside,
   rowOf,
@@ -123,16 +124,22 @@ const lay = (state: State, { primary }: GameInput): State => {
   if (!drag) return state
 
   const { things } = state.factory
-  const laid = dragTo({ things, drag }, pulledTo(drag, cursor))
+  const begun = { things, drag }
+  // A line from an inlet begins right before it, and is still to be pulled out.
+  const start = cellNear(pressedAt)
+  const isInInlet =
+    !drag.hasMoved && isInlet(start) && cellNear(cursor) === start
+  const laid = isInInlet ? begun : dragTo(begun, pulledTo(drag, cursor))
   if (primary.isDown) {
     const factory = { ...state.factory, things: laid.things }
     return { ...state, pressedAt, drag: laid.drag, factory }
   }
   const far = Math.hypot(cursor.x - pressedAt.x, cursor.y - pressedAt.y)
   // A short line is still one, even if it was never pulled out of its cell.
-  const isClick = !laid.drag.hasMoved && far < 2 * centreOf(0).x * TREMBLE
+  const isClick =
+    isInInlet || (!laid.drag.hasMoved && far < 2 * centreOf(0).x * TREMBLE)
   const done = isClick ? laid : dragTo(laid, cellNear(cursor))
-  const built = isClick ? click(things, drag.path[0].cell) : endDrag(done)
+  const built = isClick ? click(things, start) : endDrag(done)
   return {
     ...state,
     pressedAt,

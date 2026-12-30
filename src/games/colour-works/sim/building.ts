@@ -198,9 +198,12 @@ const lineFrom = (cell: number, hasMoved: boolean): Drag => ({
   hasMoved,
 })
 
-/** A line can begin on land or in a lake, but not on the wall. */
-export const beginDrag = (cell: number): Drag | null =>
-  isLand(cell) || lakeAt(cell) ? lineFrom(cell, false) : null
+/** A line can begin on land or in a lake, or right before an inlet. */
+export const beginDrag = (cell: number): Drag | null => {
+  const before = isInlet(cell) ? neighbour(cell, "left") : cell
+  if (before === null) return null
+  return isLand(before) || lakeAt(before) ? lineFrom(before, false) : null
+}
 
 const endOf = ({ path }: Drag): number => path[path.length - 1].cell
 
@@ -402,8 +405,47 @@ const wayToInlet = ({ things, drag }: Laid): readonly Side[] | null => {
   return null
 }
 
+/**
+ * A new line was laid backwards if it ends at a lake, where no paint can go, or
+ * began right before an inlet, where none comes from. Null if it wasn't.
+ */
+const turnedAround = ({ things, drag }: Laid): Things | null => {
+  const { path } = drag
+  if (path.length < 2) return null
+  const [first] = path
+  const last = path[path.length - 1]
+  const old = path[1].wasLeft
+  const isOpen = path.slice(1, -1).every(({ was }) => was === null)
+  if (!isOpen || things[first.cell]?.kind === "pump") return null
+  const isAtLake = !last.was && lakeBeside(last.cell) !== null
+  const besideInlet = SIDES.find((side) =>
+    isInlet(neighbour(first.cell, side) ?? first.cell),
+  )
+  if (!isAtLake && (old || !besideInlet)) return null
+
+  const back = path
+    .slice(1)
+    .map((_, i) => wayOf({ ...drag, path: path.slice(0, i + 2) }))
+    .map((way) => opposite(way!))
+  const start = old
+    ? receive(things.with(first.cell, old), first.cell, back[0])
+    : belt(besideInlet ?? back[0])
+  return path.slice(1).reduce<Things>(
+    (now, { cell, was }, i) => {
+      const from = { things: now.with(cell, was), drag: lineFrom(cell, true) }
+      return now.with(
+        cell,
+        cell === last.cell ? aim(from, cell, back[i], null) : belt(back[i]),
+      )
+    },
+    things.with(first.cell, start),
+  )
+}
+
 /** Turns the end of a line to a mixer or an inlet beside it, if it leads nowhere. */
 export const endDrag = ({ things, drag }: Laid): Things => {
+  const around = turnedAround({ things, drag })
+  if (around) return around
   const cell = endOf(drag)
   const thing = things[cell]
   const way = wayOf(drag)

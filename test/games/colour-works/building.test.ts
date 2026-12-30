@@ -327,14 +327,14 @@ describe("a drag", () => {
   })
 
   it("lays nothing if it begins on the wall", () => {
-    const outside = drag(START, inletOf(1), at(17, 4))
-    expect(count(outside)).toBe(0)
+    const wall = neighbour(inletOf(1), "down")!
+    expect(count(drag(START, wall, at(17, 5)))).toBe(0)
   })
 
   it("stops at a lake", () => {
     const state = drag(click(START, at(5, 5)), at(5, 5), at(5, 8))
-    expect(read(state, at(5, 6))).toBe("belt down")
     expect(count(state)).toBe(2)
+    expect(cells.some((cell) => lakeAt(cell) && read(state, cell))).toBe(false)
   })
 
   it("leads round a lake that it was pulled over", () => {
@@ -749,6 +749,62 @@ describe("removing where belts meet", () => {
   it("takes only a machine if that is clicked", () => {
     const toMixer = drag(click(START, RIGHT), A, RIGHT)
     expect(count(remove(toMixer, RIGHT))).toBe(count(toMixer) - 1)
+  })
+})
+
+describe("a line that is laid backwards", () => {
+  const sky = inletOf(0)
+  const beside = neighbour(sky, "left")!
+  const shore = cells.findLast(
+    (cell) => rowOf(cell) === rowOf(sky) && lakeBeside(cell) && isLand(cell),
+  )!
+  const middle = at(12, rowOf(sky))
+
+  it("brings paint from there to the inlet where it began", () => {
+    for (const start of [beside, sky]) {
+      const state = drag(START, start, middle, shore)
+      expect(read(state, shore)).toBe("pump right")
+      expect(goesTo(state, neighbour(shore, "right")!)).toBe(sky)
+    }
+  })
+
+  it("may be let go in the lake itself", () => {
+    const state = drag(START, beside, neighbour(shore, "left")!)
+    expect(read(state, shore)).toBe("pump right")
+  })
+
+  it("feeds the mixer that it began from", () => {
+    const state = drag(click(START, middle), middle, shore)
+    expect(read(state, middle)).toBe("mixer right")
+    expect(goesTo(state, neighbour(shore, "right")!)).toBe(middle)
+  })
+
+  it("leads to the inlet from wherever it ends", () => {
+    const state = drag(START, beside, middle)
+    expect(goesTo(state, middle)).toBe(sky)
+  })
+
+  it("leads to the inlet from a mixer or another line", () => {
+    const mixed = drag(click(START, middle), beside, middle)
+    expect(read(mixed, middle)).toBe("mixer right")
+    expect(goesTo(mixed, neighbour(middle, "right")!)).toBe(sky)
+
+    const [from, to] = [at(12, 6), at(18, 6)]
+    const other = drag(START, from, to)
+    const split = drag(other, beside, at(15, rowOf(sky)), at(15, 6))
+    expect(read(split, at(15, 6))).toBe("belt right/up")
+    expect(goesTo(split, at(15, 5))).toBe(sky)
+  })
+
+  it("isn't begun by a click on an inlet", () => {
+    expect(count(click(START, sky))).toBe(0)
+  })
+
+  it("stays as it is if it brings paint already", () => {
+    const start = at(5, 13)
+    const state = drag(START, start, middle, shore)
+    expect(read(state, start)).toContain("pump")
+    expect(read(state, shore)).toContain("belt")
   })
 })
 
