@@ -7,6 +7,7 @@ import {
   eyeHeight,
   isAngry,
   LEAP_HANG_STEPS,
+  peeksFor,
   ROAR_STEPS,
   signSteps,
   stepBoss,
@@ -354,8 +355,16 @@ describe("the boss below half its health", () => {
       let { boss } = back()
       expect(boss.x).toBe(BOSS.reach)
       while (boss.act !== "rest") boss = stepBoss(boss, 0)
-      expect(boss.x).toBeCloseTo(FIELD.width - BOSS.reach)
+      expect(boss.x).toBe(FIELD.width - BOSS.reach)
       expect(boss.y).toBeCloseTo(FLOOR - BOSS.reach)
+    })
+
+    it("never rolls into that wall next, even at whoever is behind it", () => {
+      let { boss } = back()
+      while (boss.act !== "rest") boss = stepBoss(boss, 0)
+      boss = { ...boss, attack: "leap", toCome: ["roll"] }
+      while (boss.act !== "sign") boss = stepBoss(boss, FIELD.width)
+      expect(boss.facing).toBe(-1)
     })
 
     it("bounds, and comes down only where it was marked", () => {
@@ -482,6 +491,15 @@ describe("coming in", () => {
     }
     expect(seen).toEqual([false, true, false, true])
     expect(now.boss.y).toBe(FLOOR - BOSS.reach)
+  })
+
+  it("looks in where nobody can get to it", () => {
+    let now = begin(1, true)
+    while (peeksFor(now.boss) > 0) {
+      now = step(now, run(1))
+      const isIn = now.boss.y + BOSS.reach > 0
+      if (isIn) expect(now.player.x).toBeLessThan(now.boss.x - BOSS.reach)
+    }
   })
 
   it("does the same in the fight, whether one met it or not", () => {

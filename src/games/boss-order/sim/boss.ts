@@ -235,15 +235,14 @@ export const boundMarks = ({ facing }: Boss): readonly number[] => {
 }
 
 const bound = (boss: Boss): Boss => {
+  const wall = boss.facing === 1 ? FIELD.width - BOSS.reach : BOSS.reach
   const stepsLeft = boss.stepsLeft - 1
   const progress = 1 - (stepsLeft % BOUND_STEPS) / BOUND_STEPS
   const bounded = {
     ...boss,
     stepsLeft,
-    x: betweenWalls(
-      boss.x + (boss.facing * BOUND_LENGTH) / BOUND_STEPS,
-      BOSS.reach,
-    ),
+    // Counted back from the wall, so that it ends right at it.
+    x: wall - (boss.facing * BOUND_LENGTH * stepsLeft) / BOUND_STEPS,
     y: FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress),
   }
   return stepsLeft === 0 ? endAttack(bounded) : bounded

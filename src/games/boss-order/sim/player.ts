@@ -172,7 +172,7 @@ export const hasLanded = (before: Player, now: Player) =>
   !before.isStanding && now.isStanding
 
 /** What can be hurt is a little smaller than what is seen. */
-const HURT = { reach: 11, top: 46, bottom: 6 } as const
+export const HURT = { reach: 11, top: 46, bottom: 6 } as const
 
 /** Whether something round touches them. */
 export const isTouching = (

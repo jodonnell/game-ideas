@@ -5,6 +5,7 @@ import {
   EARLY_STEPS,
   FIRE_STEPS,
   hasJumped,
+  HURT,
   KNOCKED_STEPS,
   PLAYER,
   SAFE_STEPS,
@@ -39,6 +40,14 @@ describe("being hurt", () => {
     const x = start.boss.x - BOSS.reach - PLAYER.width / 2
     const beside = { ...start, player: { ...start.player, x } }
     expect(step(beside, NO_INPUT).player.health).toBe(PLAYER.health)
+  })
+
+  it("doesn't happen at the very rim of the boss", () => {
+    const { boss, player } = touching()
+    const far = 0.95 * BOSS.reach + HURT.reach
+    const atRim = { ...player, x: boss.x - far, y: boss.y + 10 }
+    const now = step({ ...touching(), player: atRim }, NO_INPUT)
+    expect(now.player.health).toBe(PLAYER.health)
   })
 
   it("throws them up, but isn't a jump", () => {
