@@ -175,9 +175,9 @@ const moveBlobs = (
   const moved: Blob[] = []
   for (const blob of blobs) {
     // Past a split, those that go the other way are no hindrance.
-    const ahead = moved.findLast(({ to }) => !to || !blob.to || to === blob.to)
+    const ahead = moved.filter(({ to }) => !to || !blob.to || to === blob.to)
     const end = blob.to ? endOf(things, cell, blob.to) : SPLIT_AT
-    const limit = ahead ? Math.min(end, ahead.at - GAP) : end
+    const limit = Math.min(end, ...ahead.map((each) => each.at - GAP))
     const at = Math.max(blob.at, Math.min(blob.at + 1, limit))
     moved.push({ ...blob, at, isMoving: at > blob.at })
   }
@@ -357,10 +357,12 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
     const ways = fork.isNext ? [fork.to, to] : [to, fork.to]
     return ways.find((side) => isFree(side) && hasRoom(cell, side)) ?? null
   }
-  /** Lets the blob in the middle of a split choose. */
+  /** Lets a blob choose in the middle of a split, or where it can't go on. */
   const split = (cell: number, lane: Lane): Lane => {
     const { fork, blobs } = lane
-    const i = blobs.findIndex(({ to, at }) => !to && at === SPLIT_AT)
+    const i = blobs.findIndex(
+      ({ to, at, isMoving }) => !to && (at === SPLIT_AT || !isMoving),
+    )
     if (!fork || i < 0) return lane
     const to = wayOut(cell, lane, (side) =>
       blobs.every((blob) => blob.to !== side),

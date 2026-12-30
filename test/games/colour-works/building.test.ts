@@ -444,6 +444,38 @@ describe("a drag over other belts", () => {
     expect(blobsAt(state.factory, end).length).toBeGreaterThan(0)
   })
 
+  it("leaves no paint on top of other paint when a split ends", () => {
+    const split = drag(row, middle, at(11, 8))
+    const blob = { colour: BLUE, from: "left", isMoving: true } as const
+    const [lane] = (split.factory.things[middle] as Belt).lanes
+    const full: Belt = {
+      kind: "belt",
+      lanes: [
+        {
+          ...lane,
+          blobs: [
+            { ...blob, to: "right", at: 0 },
+            { ...blob, to: "down", at: BELT_STEPS },
+            { ...blob, to: "down", at: BELT_STEPS / 2 + 1 },
+          ],
+        },
+      ],
+    }
+    const things = split.factory.things.with(middle, full)
+    // Both ways lead to nothing, so it is turned.
+    const loose = things.with(at(12, 5), null).with(at(11, 6), null)
+    const factory = { ...split.factory, things: loose }
+    const turned = play(
+      { ...split, factory },
+      { pointer: centreOf(middle), primary: PRESS },
+      { pointer: centreOf(at(11, 4)), primary: HOLD },
+    )
+    expect(read(turned, middle)).toBe("belt up")
+    // The first has gone on, and the last is in its place behind that.
+    expect(blobsAt(turned.factory, at(11, 4))).toHaveLength(1)
+    expect(blobsAt(turned.factory, middle)).toHaveLength(1)
+  })
+
   it("joins a split that a line comes to, and lays no bridge there", () => {
     const state = drag(row, middle, at(11, 8))
     const crossed = drag(state, at(11, 3), middle, at(11, 7))

@@ -3,11 +3,13 @@ import {
   EMPTY,
   feedsOf,
   forked,
+  GAP,
   hasWay,
   isTaken,
   mixer,
   pump,
   type Belt,
+  type Blob,
   type Factory,
   type Lane,
   type Mixer,
@@ -66,12 +68,18 @@ const freeSide = (
   )
 }
 
-/** A lane whose paint all goes out by one side. */
-const leadBy = (lane: Lane, to: Side): Lane => ({
-  to,
-  fork: null,
-  blobs: lane.blobs.map((blob) => ({ ...blob, to })),
-})
+/**
+ * A lane whose paint all goes out by one side. Paint that went two ways could be
+ * side by side, so what has no place in a single row goes.
+ */
+const leadBy = (lane: Lane, to: Side): Lane => {
+  const blobs: Blob[] = []
+  for (const blob of lane.blobs.toSorted((a, b) => b.at - a.at)) {
+    const ahead = blobs.at(-1)
+    if (!ahead || ahead.at - blob.at >= GAP) blobs.push({ ...blob, to })
+  }
+  return { to, fork: null, blobs }
+}
 
 /** Aims a belt that a line may come straight over, from the other side. */
 const aimBelt = (

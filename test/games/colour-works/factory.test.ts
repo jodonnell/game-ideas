@@ -22,6 +22,8 @@ import {
   pump,
   PUMP_STEPS,
   reached,
+  type Belt,
+  type Blob,
   type Factory,
   type Thing,
 } from "@/src/games/colour-works/sim/factory"
@@ -280,6 +282,28 @@ describe("a belt that splits", () => {
       now = { ...now, things: now.things.with(ahead, belt("right")) }
     }
     expect(passed).toBeGreaterThan(LONG / PUMP_STEPS - 4)
+  })
+
+  it("lets paint by that can't get to the middle", () => {
+    // One blob that goes ahead is stuck just past it, behind another.
+    const past = Math.ceil(BELT_STEPS / 2)
+    const blob = { colour: RED, from: "left", isMoving: false } as const
+    const jam = (...blobs: readonly Blob[]): Belt => ({
+      kind: "belt",
+      lanes: [{ to: "right", fork: null, blobs }],
+    })
+    const jammed = split(
+      [next, forked(jam({ ...blob, to: "right", at: past }), "down")],
+      [ahead, jam({ ...blob, to: "right", at: 0 })],
+      [aside, belt("down")],
+    )
+    // What is ahead stays where it is.
+    let now = jammed
+    for (let i = 0; i < LONG; i += 1) {
+      now = flow(now)
+      now = { ...now, things: now.things.with(ahead, jammed.things[ahead]) }
+    }
+    expect(blobsAt(now, aside).length).toBeGreaterThan(0)
   })
 
   it("is full in the end, and loses nothing when it goes on", () => {
