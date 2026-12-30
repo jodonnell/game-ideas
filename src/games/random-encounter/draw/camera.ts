@@ -22,7 +22,6 @@ export const createCamera = (
   let offset: Vector = { x: 0, y: 0 }
   let closer = 0
   let focus: Vector = { x: floor.x, y: -90 }
-  let flash = 0
   let since = 0
 
   return {
@@ -36,14 +35,10 @@ export const createCamera = (
       closer = Math.max(closer, amount)
       focus = { x, y }
     },
-    flash(amount: number) {
-      flash = Math.max(flash, amount)
-    },
-    step(_now: State, isNew: boolean) {
+    step({ stop }: State, isNew: boolean) {
       since = isNew ? 0 : since + 1
       shake *= 0.86
-      closer *= 0.9
-      flash *= 0.72
+      if (stop < 5) closer *= 0.9
       const size = shake * 13
       offset = {
         x: offset.x * 0.5 + (Math.random() - 0.5) * size,
@@ -73,7 +68,7 @@ export const createCamera = (
       shade.clear()
       // Two soft flashes, as a battle begins from nowhere
       const wink = into > 0 && into < 0.62 ? Math.sin(into * 20) : 0
-      const white = Math.max(flash, wink * 0.55)
+      const white = wink * 0.55
       if (white > 0.02) {
         shade
           .rect(0, 0, FIELD.width, FIELD.height)

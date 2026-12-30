@@ -15,6 +15,9 @@ type Bit = {
   to: number
 }
 
+/** Drawn behind the fighters, so that they are never hidden by a blow. */
+const BEHIND: ReadonlySet<Bit["kind"]> = new Set(["star", "ring"])
+
 /** What flies about for a moment after a blow. Here y grows downwards. */
 export const createEffects = () => {
   let bits: Bit[] = []
@@ -104,9 +107,10 @@ export const createEffects = () => {
       }
       bits = bits.filter(({ age, life }) => age < life)
     },
-    draw(g: Graphics, alpha: number) {
+    draw(behind: Graphics, front: Graphics, alpha: number) {
       for (const bit of bits) {
         const { kind, size, color } = bit
+        const g = BEHIND.has(kind) ? behind : front
         const gone = Math.min(1, (bit.age + alpha) / bit.life)
         const left = 1 - gone
         const x = bit.x + bit.vx * alpha

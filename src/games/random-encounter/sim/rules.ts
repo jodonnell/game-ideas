@@ -16,7 +16,7 @@ const CALM = 70
 /** How long it is from the end of a fight to the next, or to the outcome. */
 export const AFTERWARDS = 110
 /** Everything stops for longer as the last blow of a fight lands. */
-const LAST_STOP = 26
+export const LAST_STOP = 26
 /** How much health is given back between two fights. */
 const GIVEN_BACK = 30
 

@@ -16,7 +16,14 @@ export type Figure = Readonly<{
   step: (now: Fighter, mood: Mood, isStopped: boolean) => void
   /** They were hit in this step. */
   flash: () => void
-  draw: (before: Fighter, now: Fighter, alpha: number, clock: number) => void
+  /** `ink` is the one colour that all of them is drawn in, if it isn't null. */
+  draw: (
+    before: Fighter,
+    now: Fighter,
+    alpha: number,
+    clock: number,
+    ink: string | null,
+  ) => void
   destroy: () => void
 }>
 
@@ -79,7 +86,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
     flash() {
       flashing = FLASH_STEPS
     },
-    draw(before, now, alpha, clock) {
+    draw(before, now, alpha, clock, ink) {
       const pose = mix(poses.before, poses.now, alpha)
       const x = before.x + (now.x - before.x) * alpha
       const height = before.height + (now.height - before.height) * alpha
@@ -87,14 +94,14 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       turning.rotation = -pose.roll * now.facing
       const lying = Math.min(1, Math.abs(pose.roll) / 1.5)
       // Lying down, their back is on the floor.
-      if (now.act === "down") turning.y += (middle - 24) * lying
+      if (now.act === "down") turning.y += (middle - 34) * lying
       turning.scale.set(now.facing / Math.sqrt(pose.stretch), pose.stretch)
       if (now.kind === "slime") turning.scale.set(now.facing, 1)
       else turning.y += middle * (1 - pose.stretch) * (1 - lying)
       g.y = middle
       g.clear()
       const isWhite = flashing > FLASH_STEPS - 3
-      drawBody(createPen(g, isWhite ? "#ffffff" : null), pose, now, clock)
+      drawBody(createPen(g, isWhite ? "#ffffff" : ink), pose, now, clock)
       const isBlinking = now.kind === "player" && now.grace > 0
       turning.alpha = isBlinking && Math.floor(clock / 4) % 2 === 0 ? 0.45 : 1
     },

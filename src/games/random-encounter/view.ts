@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
+import { createBackdrop } from "./draw/backdrop"
 import { createCamera } from "./draw/camera"
 import { createEffects } from "./draw/effects"
 import { createFigure, type Figure } from "./draw/figure"
@@ -33,7 +34,8 @@ export const createView = (field: Container): View<State> => {
     x: FIELD.width / 2,
     y: FLOOR,
   })
-  const react = createReactions(effects, camera)
+  const backdrop = createBackdrop()
+  const react = createReactions(effects, camera, backdrop)
   const shown = new Map<number, Figure>()
   let clock = 0
   let fight = -1
@@ -66,6 +68,7 @@ export const createView = (field: Container): View<State> => {
       if (!isBlocked) shown.get(on)?.flash()
     })
     if (!isStopped) effects.step()
+    backdrop.step()
     react(before, now, isNew)
     camera.step(now, isNew)
     hud.step(now, isNew)
@@ -77,17 +80,19 @@ export const createView = (field: Container): View<State> => {
       room.draw(clock)
       under.clear()
       over.clear()
+      backdrop.draw(under)
       drawShadows(under, all(now))
       drawSigns(under, over, now, clock)
       // In a new fight, nobody comes from where they were in the last one.
+      const ink = backdrop.isBright() ? "#15121f" : null
       const from = before.fight === now.fight ? before : now
       for (const each of all(now)) {
         const was = all(from).find(({ id }) => id === each.id) ?? each
-        figureOf(each).draw(was, each, alpha, clock)
+        figureOf(each).draw(was, each, alpha, clock, ink)
       }
       drawShots(over, from, now, alpha, clock)
       drawBars(over, now)
-      effects.draw(over, now.stop > 0 ? 0 : alpha)
+      effects.draw(under, over, now.stop > 0 ? 0 : alpha)
       camera.draw(now, alpha)
       hud.draw(now)
     },

@@ -1,14 +1,19 @@
-import { ATTACKS } from "../sim/attacks"
+import { ATTACKS, BODY } from "../sim/attacks"
 import { attackOf, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
 import { LAST_FIGHT } from "../sim/fights"
-import type { State } from "../sim/rules"
+import { LAST_STOP, type State } from "../sim/rules"
+import type { Backdrop } from "./backdrop"
 import type { Camera } from "./camera"
 import type { Effects } from "./effects"
 import { SOUNDS } from "./sounds"
 
 /** What is seen and heard of what happened in a step. */
-export const createReactions = (effects: Effects, camera: Camera) => {
+export const createReactions = (
+  effects: Effects,
+  camera: Camera,
+  backdrop: Backdrop,
+) => {
   const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
     const y = -height
     if (isBlocked) {
@@ -24,8 +29,13 @@ export const createReactions = (effects: Effects, camera: Camera) => {
       effects.ring(x, y, 110, "#ff7a3d")
       effects.sparks(x, y, way, 34, "#ffcf5c")
       camera.jolt(1.5, way)
-      camera.closeUp(0.16, x, y)
-      camera.flash(0.4)
+      camera.closeUp(0.24, x, y)
+      backdrop.show({
+        at: { x, y },
+        color: "#5a2f86",
+        ray: "#ffcf5c",
+        steps: BODY.stop + 6,
+      })
       SOUNDS.crash()
       return
     }
@@ -125,8 +135,16 @@ export const createReactions = (effects: Effects, camera: Camera) => {
       onChange(was[i], each)
     })
     if (now.decided === 1) {
-      camera.closeUp(0.3, now.player.x, -90)
-      camera.flash(0.6)
+      const [last] = now.landed
+      const at = { x: last?.x ?? now.player.x, y: -(last?.height ?? 60) }
+      camera.closeUp(0.45, at.x, at.y)
+      const isWon = now.player.health > 0
+      backdrop.show({
+        at,
+        color: isWon ? "#ff7a3d" : "#a3203a",
+        ray: isWon ? "#ffcf5c" : "#ff4f5e",
+        steps: LAST_STOP + 8,
+      })
       if (now.player.health <= 0) SOUNDS.beaten()
       else if (now.fight === LAST_FIGHT) SOUNDS.won()
     }

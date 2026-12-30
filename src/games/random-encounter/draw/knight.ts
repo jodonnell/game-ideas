@@ -96,6 +96,17 @@ export const knightPose = (
     const isBackwards = vx * facing <= 0 ? 1 : -1
     const isRising = act === "down" && knight.health > 0 && since > 14
     if (isRising) return { ...READY, hipY: 24, lean: 0.8, handX: 44, handY: 8 }
+    if (act === "down") {
+      return {
+        ...READY,
+        handX: 26,
+        handY: 74,
+        handBackX: -20,
+        handBackY: 52,
+        tool: 1.7,
+        roll: 1.5,
+      }
+    }
     return {
       ...READY,
       handX: 38,
@@ -103,10 +114,9 @@ export const knightPose = (
       handBackX: -30,
       handBackY: 90,
       footX: 26,
-      footY: act === "down" ? 0 : 16,
+      footY: 16,
       tool: 2.6,
-      roll:
-        act === "down" ? 1.5 : isBackwards * Math.min(1.5, 0.6 + since * 0.09),
+      roll: isBackwards * Math.min(1.5, 0.6 + since * 0.09),
     }
   }
   if (Math.abs(vx) > 0.4) {

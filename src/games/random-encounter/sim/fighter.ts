@@ -62,7 +62,7 @@ export const BODIES: Readonly<
 }
 
 /** How close to the walls anyone can get. */
-export const WALL = 220
+export const WALL = 258
 const GRAVITY = 0.8
 /** How much of their speed is left after a step in which they don't walk. */
 const SLIDE = 0.82
