@@ -9,6 +9,8 @@ import {
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { FLOOR, PLATFORMS } from "../sim/arena"
+import { isAngry, type Boss } from "../sim/boss"
+import { isBreaking } from "./boss"
 import { COLORS } from "./colors"
 import {
   createLantern,
@@ -366,6 +368,8 @@ export const createArena = () => {
   /** How far it burns, and how far the sun is up, from 0 to 1. */
   let heat = 0
   let light = 0
+  /** How far the lantern is out. */
+  let dusk = 0
 
   const colorOf = (night: string, rage: string, dawn: string) =>
     light > 0 ? mix(rage, dawn, light) : mix(night, rage, heat)
@@ -431,15 +435,17 @@ export const createArena = () => {
      * The mill runs faster once the boss is angry. It jams with the last blow.
      * The morning comes in as the boss breaks, and the mill goes on in peace.
      */
-    onStep(isAngry: boolean, isBeaten: boolean, isBroken: boolean) {
+    onStep(now: Boss, isBroken: boolean) {
+      const isBeaten = now.health === 0
+      if (isBreaking(now)) dusk = between(dusk, 1, 0.12)
       const isMorning = light > 0.5
       if (isBeaten && !isMorning) speed *= -0.86
-      else speed = between(speed, isAngry && !isMorning ? 6 : 1, 0.03)
+      else speed = between(speed, isAngry(now) && !isMorning ? 6 : 1, 0.03)
       turn += speed
       show(cracks, cracks.alpha - 0.008)
-      sinking = isAngry && !isBeaten ? -9 : 1
+      sinking = isAngry(now) && !isBeaten ? -9 : 1
       sunk += sinking
-      if (isAngry) heat = between(heat, 1, 0.05)
+      if (isAngry(now)) heat = between(heat, 1, 0.05)
       if (isBroken) light = between(light, 1, 0.025)
       lantern.step()
       for (const platform of platforms) {
@@ -462,7 +468,7 @@ export const createArena = () => {
       flow.draw(turned)
       // It runs dry as the mill jams, and again in the morning.
       show(flow.view, Math.abs(1 - 2 * light))
-      lantern.draw(alpha, time, light)
+      lantern.draw(alpha, time, dusk)
       for (const { shadow, gear } of [
         { shadow: shadows[0], gear: large },
         { shadow: shadows[1], gear: small },

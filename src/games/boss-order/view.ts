@@ -3,7 +3,12 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { createArena } from "./look/arena"
-import { BREAK_STEPS, createBossLook, seesSomebody } from "./look/boss"
+import {
+  BREAK_STEPS,
+  createBossLook,
+  isBreaking,
+  seesSomebody,
+} from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
 import { createMusic } from "./look/music"
@@ -49,6 +54,9 @@ const BIRDS_AT: readonly number[] = [170, 210, 236]
 const CLOSER = 0.45
 /** In so many steps after that, one is back where one was. */
 const BACK_STEPS = 14
+
+/** How dark the room is once the boss is about to break. */
+const DUSK = 0.3
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -97,6 +105,7 @@ export const createView = (field: Container): View<State> => {
   let steps = 0
   /** From 0 to 1. */
   let shake = 0
+  let dusk = 0
   const shakeBy = (amount: number) => {
     shake = Math.min(1, Math.max(shake, amount))
   }
@@ -172,10 +181,11 @@ export const createView = (field: Container): View<State> => {
         boss.chip({ x: x - now.boss.x, y: y - now.boss.y }, size)
         pieces.breakOff({ x, y }, direction, size)
         chips(x, y, 10, 10)
-        sounds.play("chip")
+        // As it gets angry or breaks, that is loud enough.
+        if (before.stopped === now.stopped) {
+          sounds.play(size === "large" ? "crash" : "chip")
+        }
         if (size === "large") {
-          // As it gets angry or breaks, that is loud enough.
-          if (before.stopped === now.stopped) sounds.play("crash")
           shakeBy(0.6)
           chips(x, y, 24, 16)
         }
@@ -522,7 +532,8 @@ export const createView = (field: Container): View<State> => {
         now.player.health === 0,
         time,
       )
-      arena.onStep(isAngry(now.boss), now.boss.health === 0, hasBroken)
+      arena.onStep(now.boss, hasBroken)
+      if (isBreaking(now.boss)) dusk = Math.min(DUSK, dusk + 0.02)
       pieces.step(now.player)
       sparks.step()
     },
@@ -536,7 +547,7 @@ export const createView = (field: Container): View<State> => {
       arena.draw(part, at)
       const lost = now.player.health === 0 ? (now.stepsOver + part) / 60 : 0
       const darkness =
-        breaking < 1 ? Math.max(0.8 * breaking * 3, 0.55 * lost) : 0
+        breaking < 1 ? Math.max(0.8 * breaking * 3, 0.55 * lost, dusk) : 0
       show(dark, Math.min(lost > 0 ? 0.55 : 0.8, darkness))
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)

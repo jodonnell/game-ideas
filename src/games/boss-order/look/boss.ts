@@ -20,6 +20,8 @@ import {
 } from "../sim/boss"
 import { COLORS } from "./colors"
 import { lidShape } from "./lid"
+import { drawHalo } from "./mill"
+import { show } from "./show"
 import { createStone, DRAWN, GROWN } from "./stone"
 import { between, createSpring, smooth } from "./motion"
 
@@ -28,8 +30,7 @@ const TURN = Math.PI * 2
 export const BREAK_STEPS = 62
 const GLOAT_STEPS = 90
 const RAYS = 9
-/** So many are there before it is beaten, once little of it is left. */
-const LEAKS = 4
+/** Whether so little of it is left that it is about to break. */
 export const isBreaking = ({ health }: Boss) => health <= BOSS.health / 4
 const RAY = { length: 1300, width: 130 } as const
 const TEETH = 4
@@ -258,9 +259,11 @@ export const createBossLook = () => {
   const rays = new Container()
   rays.addChild(...drawRays())
   cracks.scale.set(0.9)
+  const halo = drawHalo(COLORS.dangerLight, 0.9, 190)
+  halo.y = -BOSS.reach
   wheel.addChild(stone.view, cracks)
   shape.addChild(wheel, shade, stone.flash, face)
-  view.addChild(rays, shape)
+  view.addChild(halo, rays, shape)
 
   const lid = createSpring(1)
   const frown = createSpring(0)
@@ -408,7 +411,8 @@ export const createBossLook = () => {
       cracks.clear()
       if (angry) {
         const glow = 0.75 + 0.25 * Math.sin(time * 0.15)
-        drawCracks(cracks, CRACKS.length, COLORS.danger)
+        const light = isBreaking(now) ? COLORS.eye : COLORS.danger
+        drawCracks(cracks, CRACKS.length, light)
         cracks.alpha = glow
       } else {
         cracks.alpha = 1
@@ -417,14 +421,15 @@ export const createBossLook = () => {
 
       rays.position.y = -BOSS.reach
       // Light breaks out of it, in more and more places.
-      const leaks = breaking === 0 && isBreaking(now)
-      const flicker = 0.24 + 0.08 * Math.sin(time * 0.3)
       rays.children.forEach((ray, i) => {
-        ray.visible = leaks ? i < LEAKS : i < breaking * RAYS
-        ray.rotation = i * 2.4 + (leaks ? turned : time * 0.012)
-        ray.scale.set(leaks ? flicker : 0.3 + 0.9 * breaking)
-        ray.alpha = leaks ? 0.7 : 0.5 + 0.5 * breaking
+        ray.visible = i < breaking * RAYS
+        ray.rotation = i * 2.4 + time * 0.012
+        ray.scale.set(0.3 + 0.9 * breaking)
+        ray.alpha = 0.5 + 0.5 * breaking
       })
+      // It glows from within once little of it is left, as a heart beats.
+      const beat = Math.max(0, Math.sin(time * 0.2)) ** 2
+      show(halo, isBreaking(now) && breaking === 0 ? 0.35 + 0.65 * beat : 0)
       if (breaking > 0) stone.flash.alpha = breaking ** 3 * 0.9
 
       const open = gape.at(alpha)

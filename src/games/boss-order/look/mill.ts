@@ -121,13 +121,16 @@ export const createLantern = () => {
     .circle(0, LANTERN.y - 30, 9)
     .stroke({ color: COLORS.outline, width: 4 })
     .roundRect(-15, LANTERN.y - 20, 30, 40, 7)
-    .fill("#ffce86")
+    .fill(COLORS.floorDark)
     .stroke({ color: COLORS.outline, width: 6 })
     .poly([-22, LANTERN.y - 18, 0, LANTERN.y - 32, 22, LANTERN.y - 18])
     .fill(COLORS.outline)
     .rect(-20, LANTERN.y + 17, 40, 8)
     .fill(COLORS.outline)
-  view.addChild(halo, lantern)
+  const flame = new Graphics()
+    .roundRect(-12, LANTERN.y - 17, 24, 34, 5)
+    .fill("#ffce86")
+  view.addChild(halo, lantern, flame)
   view.x = LANTERN.x
   let swing = 0
   let speed = 0
@@ -140,11 +143,12 @@ export const createLantern = () => {
       speed = (speed - swing * 0.004) * 0.988
       swing += speed
     },
-    draw(alpha: number, time: number, day: number) {
+    draw(alpha: number, time: number, out: number) {
       view.rotation =
         swing - speed * (1 - alpha) + Math.sin(time * 0.017) * 0.02
       halo.alpha = 0.88 + 0.08 * Math.sin(time * 0.21) * Math.sin(time * 0.083)
-      halo.alpha *= 1 - day
+      halo.alpha *= 1 - out
+      flame.alpha = 1 - out
     },
   }
 }
