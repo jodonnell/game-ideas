@@ -14,6 +14,8 @@ const JUMP_AGAIN = 60
 const PUSHED = 0.4
 /** For how long a press is remembered that can't be done yet. */
 const REMEMBERED = 9
+/** A jump is, until they have rested from the last one, if they are about down. */
+const JUMP_REMEMBERED = 30
 
 /** What the player asked for last, and hasn't got yet. */
 type Wish = Readonly<{
@@ -49,7 +51,10 @@ const wishFor = (hands: Hands, input: GameInput): Wish | null => {
   if (input.primary.isPressed) return { what: "light", steps: REMEMBERED }
   if (input.secondary.isPressed) return { what: "heavy", steps: REMEMBERED }
   if (input.use.isPressed) return { what: "throw", steps: REMEMBERED }
-  if (isUp(input) && !hands.wasUp) return { what: "jump", steps: REMEMBERED }
+  if (isUp(input) && !hands.wasUp) {
+    const rest = Math.min(hands.tired + 1, JUMP_REMEMBERED)
+    return { what: "jump", steps: Math.max(REMEMBERED, rest) }
+  }
   return hands.wish
 }
 
