@@ -82,7 +82,7 @@ const paintInto = (
 }
 
 /** What to do next, for a player who has never mixed anything. */
-const hintFor = ({ factory, drag }: State): Hint | null => {
+const hintFor = ({ factory, drag }: State, hasKeys: boolean): Hint | null => {
   const { things, parts } = factory
   const isFed = (part: number) => feedsOf(things, inletOf(part)).length > 0
   // They would be in the way of a line that is being laid.
@@ -93,13 +93,13 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
   const hasSky = paintInto(things, inletOf(0), "left") === BLUE
   if (mixer < 0 && !hasSky && parts[0].filled === 0) {
     return {
-      words: "Drag from the blue lake to the sky",
+      words: `${hasKeys ? "Hold Space" : "Drag"} from the blue lake to the sky`,
       lines: [toInlet(0, place(4, 1))],
     }
   }
   if (mixer < 0) {
     return {
-      words: "The leaves want green. Click here for a mixer",
+      words: `The leaves want green. ${hasKeys ? "Press Space" : "Click"} here for a mixer`,
       lines: [],
       click: FIRST_MIXER,
     }
@@ -124,7 +124,7 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
     return {
       words:
         shores.length === 2
-          ? "Drag blue into it, and yellow"
+          ? "Lead blue into it, and yellow"
           : paints.includes(BLUE)
             ? "Now yellow"
             : "Now blue",
@@ -141,7 +141,7 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
   const isLoose = out?.kind === "mixer" && !isTaken(things, green, out.to)
   return isLoose && !isFed(1)
     ? {
-        words: "Now drag from the mixer to the leaves",
+        words: `Now ${hasKeys ? "hold Space" : "drag"} from the mixer to the leaves`,
         lines: [toInlet(1, centreOf(green))],
       }
     : null
@@ -256,6 +256,9 @@ export const createHints = () => {
   let shown: Hint | null = null
   let last: Factory | null = null
   let quietSince = 0
+  let pointer: State["pointer"] = null
+  /** Whether they play without a mouse. */
+  let hasKeys = false
   /** Whether nothing has been built or painted for a while. */
   const isQuiet = (factory: Factory, { seconds }: Moment) => {
     const isSame =
@@ -271,8 +274,12 @@ export const createHints = () => {
   return {
     hints,
     draw(state: State, moment: Moment) {
+      const { push } = state
+      if (push.x !== 0 || push.y !== 0) hasKeys = true
+      if (state.pointer !== pointer) hasKeys = false
+      pointer = state.pointer
       const isLong = isQuiet(state.factory, moment)
-      const hint = hintFor(state) ?? (isLong ? nudgeFor(state) : null)
+      const hint = hintFor(state, hasKeys) ?? (isLong ? nudgeFor(state) : null)
       const isSame = hint?.words === shown?.words
       hints.alpha = ease(hints.alpha, hint && isSame ? 1 : 0, 0.12, moment)
       // The last one goes before the next one comes.
