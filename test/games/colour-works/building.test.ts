@@ -32,6 +32,7 @@ import {
   SIDES,
   type Side,
 } from "@/src/games/colour-works/sim/ground"
+import { lineOf } from "@/src/games/colour-works/sim/clearing"
 import { begin, type State } from "@/src/games/colour-works/sim/rules"
 import {
   at,
@@ -114,6 +115,17 @@ describe("a click", () => {
       const isWet = wetSides(cell).includes("right")
       expect(read(click(START, cell), cell) === "pump right").toBe(!isWet)
     }
+  })
+
+  it("turns a mixer past the sides that feed it", () => {
+    const middle = at(12, 6)
+    const fed = drag(click(START, middle), at(12, 10), middle)
+    const seen = [0, 1, 2].reduce(
+      (states) => [...states, click(states.at(-1)!, middle)],
+      [fed],
+    )
+    expect(seen.map((state) => read(state, middle))).not.toContain("mixer down")
+    expect(new Set(seen.map((state) => read(state, middle))).size).toBe(3)
   })
 
   it("puts a mixer where a line splits, and keeps both ways out", () => {
@@ -943,6 +955,25 @@ describe("a line that is laid backwards", () => {
     const state = drag(START, start, middle, shore)
     expect(read(state, start)).toContain("pump")
     expect(read(state, shore)).toContain("belt")
+  })
+})
+
+describe("the line that a click with the other button would take", () => {
+  it("is all that goes, and nothing else", () => {
+    const line = drag(START, at(8, 6), at(16, 6))
+    const crossed = drag(line, at(12, 3), at(12, 9))
+    const middle = at(12, 6)
+    const { things } = crossed.factory
+    const lanes = (cell: number) => {
+      const thing = things[cell]
+      return thing?.kind === "belt" ? thing.lanes : []
+    }
+    const marked = lineOf(things, at(10, 6))
+    expect(marked.has(lanes(at(10, 6))[0])).toBe(true)
+    expect(marked.has(lanes(at(12, 4))[0])).toBe(false)
+    expect(lanes(middle).filter((lane) => marked.has(lane))).toHaveLength(1)
+    const left = remove(crossed, at(10, 6))
+    expect(count(crossed) - count(left)).toBe(marked.size - 1)
   })
 })
 

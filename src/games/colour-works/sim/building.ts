@@ -47,7 +47,11 @@ export const clicked = (things: Things, cell: number): Thing => {
     return { ...mixer(to), fork }
   }
   if (thing?.kind === "mixer") {
-    return { ...thing, to: clockwise(thing.to), fork: null }
+    return {
+      ...thing,
+      to: freeSide(things, cell, clockwise(thing.to)),
+      fork: null,
+    }
   }
   if (thing) {
     const turned = clockwise(thing.to)

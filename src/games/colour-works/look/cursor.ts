@@ -1,7 +1,8 @@
 import { Container, Graphics } from "pixi.js"
 import { clicked, spotFor } from "../sim/building"
+import { lineOf } from "../sim/clearing"
 import { endDrag } from "../sim/laying"
-import { isAllPainted, type Thing } from "../sim/factory"
+import { isAllPainted, type Lane, type Thing } from "../sim/factory"
 import { CELL, cellAt, centreOf } from "../sim/ground"
 import type { State } from "../sim/rules"
 import { createMachines } from "./machines"
@@ -65,6 +66,14 @@ export const createCursor = () => {
   cursor.addChild(ghost.machines, box, turn, join.label, split.label)
   return {
     cursor,
+    /** The line that the player points at, which would go with a click. */
+    lineAt({ cursor: place, factory, drag, sweep }: State) {
+      const cell = cellAt(place)
+      const isIdle = !drag && !sweep && cell !== doneAt
+      return isIdle && cell !== null && !isAllPainted(factory)
+        ? lineOf(factory.things, cell)
+        : new Set<Lane>()
+    },
     draw(state: State, time: number) {
       const { cursor: place, factory, drag, sweep } = state
       const cell = cellAt(place)

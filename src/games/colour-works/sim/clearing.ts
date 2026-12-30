@@ -1,6 +1,7 @@
 import { withoutExit } from "./turning"
 import {
   feedsOf,
+  hasWay,
   isTaken,
   laneFrom,
   reached,
@@ -94,4 +95,18 @@ export const clearLine = (things: Things, start: number): Things => {
     things,
   )
   return source === null ? cleared : empty(cleared, source)
+}
+
+/** The belts that go when a line is cleared from a cell on. */
+export const lineOf = (things: Things, start: number): ReadonlySet<Lane> => {
+  const cleared = clearLine(things, start)
+  const lanesOf = (thing: Things[number]) =>
+    thing?.kind === "belt" ? thing.lanes : []
+  const gone = things.flatMap((thing, cell) => {
+    const left = lanesOf(cleared[cell])
+    return lanesOf(thing).filter(({ to }) =>
+      left.every((lane) => !hasWay(lane, to)),
+    )
+  })
+  return new Set(gone)
 }

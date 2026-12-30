@@ -71,6 +71,7 @@ export const createView = (field: Container): View<State> => {
       belts.draw(
         now.factory,
         reached(now.factory.things),
+        cursor.lineAt(now),
         moment.sinceEnd !== null,
         time,
         alpha,
