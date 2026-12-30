@@ -244,8 +244,15 @@ const createGlass = () => {
         SHARPEST,
         Math.max(1, (renderer.height * renderer.resolution) / FIELD.height),
       )
+      const isJoining = change === "joins" && changed < 1
+      if (isToKeep) renderer.render({ container: kept, target: old })
+      isToKeep = false
       if (glass.source.resolution !== sharp) {
         glass.resize(FIELD.width, FIELD.height, sharp)
+      }
+      // Resizing empties it, and while a picture breaks it can't be drawn again.
+      const isFree = isJoining || changed === 1
+      if (isFree && old.source.resolution !== sharp) {
         old.resize(FIELD.width, FIELD.height, sharp)
       }
       const { uniforms } = glassUniforms
@@ -261,9 +268,6 @@ const createGlass = () => {
       uniforms.uLight = light
       uniforms.uBeat = beat ?? -1
       glassShader.resources.uTrails = trails.source
-      if (isToKeep) renderer.render({ container: kept, target: old })
-      isToKeep = false
-      const isJoining = change === "joins" && changed < 1
       if (isJoining) {
         // The pieces show the new picture as it is now, before the old one.
         renderer.render({ container: glassMesh, target: old })
