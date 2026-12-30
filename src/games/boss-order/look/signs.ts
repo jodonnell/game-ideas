@@ -6,6 +6,7 @@ import { FLOOR, PLATFORMS } from "../sim/arena"
 import {
   BOSS,
   BOUND_HEIGHT,
+  crouch,
   boundMarks,
   isBounding,
   LEAP_HEIGHT,
@@ -18,6 +19,8 @@ import { columnMiddle, COLUMNS, HANGING, isMarked, STONE } from "../sim/stones"
 import { WAVE, WAVE_SPEED } from "../sim/waves"
 import { COLORS } from "./colors"
 import { between, smooth } from "./motion"
+
+const PLAYER_MIDDLE = 28
 
 const danger = (alpha: number) => ({ color: COLORS.danger, alpha })
 
@@ -148,7 +151,8 @@ const drawTarget = (
   isFixed: boolean,
 ) => {
   const reach = BOSS.reach
-  drawOutwards(signs, x, time, shown)
+  // Once it is in the air, they will soon come.
+  drawOutwards(signs, x, time, (isFixed ? 1 : 0.5) * shown)
   signs
     .rect(x - reach, 0, 2 * reach, FLOOR)
     .fill(danger((isFixed ? 0.42 : 0.2) * shown))
@@ -283,6 +287,18 @@ const besideFlames = ({ waves, player }: State) => {
   return 0.4 + 0.6 * smooth((nearest - 90) / 260)
 }
 
+/** Its rim burns as the player comes too close: to touch it always hurts. */
+const drawRim = (signs: Graphics, boss: Boss, at: Vector, player: Player) => {
+  const away = Math.hypot(player.x - at.x, player.y - PLAYER_MIDDLE - at.y)
+  const near = 1 - smooth((away - BOSS.reach - 34) / 80)
+  // It is wider and lower as it crouches.
+  const down = crouch(boss)
+  const high = BOSS.reach * (1 - down)
+  signs
+    .ellipse(at.x, at.y + BOSS.reach - high, BOSS.reach * (1 + down), high)
+    .stroke({ ...danger(near), width: 26 })
+}
+
 /** Points up at a player who has jumped out of the picture. */
 const drawAbove = (
   signs: Graphics,
@@ -344,6 +360,10 @@ export const createSigns = () => {
         present
           .ellipse(x, FLOOR + 5, BOSS.reach * 1.15 * near, 10 * near)
           .fill({ color: COLORS.outline, alpha: 0.7 * near })
+      }
+      if (boss.health > 0 && now.player.health > 0) {
+        const y = between(before.boss.y, boss.y, alpha)
+        drawRim(present, boss, { x, y }, now.player)
       }
       for (const { x, y, wait } of now.stones) {
         const from = before.stones.find((each) => each.x === x)?.y ?? y
