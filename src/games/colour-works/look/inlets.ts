@@ -14,8 +14,6 @@ const DARK = 0x33343a
 /** Between two things in a bubble. */
 const SPACE = 7
 
-/** How long a player is left to see for themselves what is missing. */
-const THINK_SECONDS = 2
 /** How long a bubble stays when no more of the wrong colour comes. */
 const STAY_SECONDS = 4
 /** Colours that are off by less are hard to tell apart by eye. */
@@ -30,32 +28,24 @@ const isNear = (a: Colour, b: Colour) =>
   Math.abs(a.yellow - b.yellow) < NEAR &&
   Math.abs(a.blue - b.blue) < NEAR
 
-/**
- * Comes out over an inlet that got a wrong colour. It holds that against the one
- * that is wanted, and tells only later what it lacks.
- */
+/** Comes out over an inlet that got a wrong colour, and tells what it lacks. */
 const createAdvice = (wants: Colour) => {
   const bubble = new Container()
   const back = new Graphics()
   const got = new Graphics(blobLook)
-  const goal = new Graphics(blobLook)
-  goal.tint = paintOf(wants)
   const drops = [0, 1].map(() => new Graphics(blobLook))
   const row = new Container()
   let out = 0
 
   /** Sets what is in the row one after another, and the bubble around it. */
-  const arrange = (wrong: Colour, isTold: boolean) => {
-    const lacks = isTold && !isMixed ? lackOf(wrong, wants) : []
+  const arrange = (wrong: Colour) => {
+    const lacks = isMixed ? [] : lackOf(wrong, wants)
     got.visible = !isMixed
     words.text = isMixed
       ? "two colours at once"
-      : !isTold
-        ? "is not"
-        : isNear(wrong, wants)
-          ? "needs a bit more"
-          : "needs more"
-    goal.visible = !isTold && !isMixed
+      : isNear(wrong, wants)
+        ? "needs a bit more"
+        : "needs more"
     got.tint = paintOf(wrong)
     drops.forEach((drop, i) => {
       drop.visible = i < lacks.length
@@ -73,14 +63,12 @@ const createAdvice = (wants: Colour) => {
       .poly([-6, 15, 6, 15, 0, 23])
       .fill(DARK)
   }
-  const words = createWords("", 16, () => shown && arrange(shown, isTold))
-  row.addChild(got, words, goal, ...drops)
+  const words = createWords("", 16, () => shown && arrange(shown))
+  row.addChild(got, words, ...drops)
   bubble.addChild(back, row)
   bubble.position.set(8, -36)
   let shown: Colour | null = null
-  let since = 0
   let cameAt = 0
-  let isTold = false
   /** When the colour that came last changed. */
   let flips: readonly number[] = []
   let isMixed = false
@@ -94,20 +82,14 @@ const createAdvice = (wants: Colour) => {
       bubble.scale.set(out)
       // Each blob is a new object, but the same paint is no new try.
       const isNew = wrong && (!shown || paintOf(wrong) !== paintOf(shown))
-      if (isNew) since = moment.seconds
       const hasFlipped = isNew || (!wrong && shown !== null)
       flips = [...flips, ...(hasFlipped ? [moment.seconds] : [])].filter(
         (flip) => moment.seconds - flip < FLIP_SECONDS,
       )
       const wasMixed = isMixed
       isMixed = flips.length >= FLIPS
-      const isLate =
-        wrong !== null &&
-        (isNear(wrong, wants) || moment.seconds - since > THINK_SECONDS)
-      if (wrong && (isNew || isLate !== isTold || isMixed !== wasMixed))
-        arrange(wrong, isLate)
+      if (wrong && (isNew || isMixed !== wasMixed)) arrange(wrong)
       shown = wrong
-      isTold = isLate
     },
   }
 }
