@@ -115,7 +115,9 @@ const incoming = (
 
 type Machine = Extract<Thing, { kind: "pump" | "mixer" }>
 
-const createMixerParts = () => {
+/** What only a mixer has: its rim shows what comes in, and what it lacks. */
+const createMixing = (paint: Graphics, since: number) => {
+  const mixing = new Container()
   const segments = SIDES.map((side) => {
     const look = new Graphics(segment)
     look.rotation = angleOf(side)
@@ -127,31 +129,9 @@ const createMixerParts = () => {
     drop.position.set(wayTo(side).x * 25, wayTo(side).y * 25)
     return drop
   })
-  return { segments, arm: new Graphics(whirl), asks, drops }
-}
-
-const createHose = (cell: number) => {
-  const line = new Graphics(hose)
-  const paint = lakeBeside(cell)
-  if (paint) {
-    const lake = middleOfLake(paint)
-    const { x, y } = centreOf(cell)
-    line.rotation = Math.atan2(lake.y - y, lake.x - x)
-  }
-  return line
-}
-
-const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
-  const machine = new Container()
-  const exits = [new Graphics(nozzle), new Graphics(nozzle)]
-  const body = new Graphics(kind === "pump" ? pumpBody : mixerBody)
-  const paint = new Graphics(pool)
-  if (kind === "pump") machine.addChild(createHose(cell))
-  machine.addChild(...exits, body, paint)
-  const { segments, arm, asks, drops } = createMixerParts()
-  if (kind === "mixer") machine.addChild(...segments, arm, ...asks, ...drops)
-  paint.visible = kind === "pump"
+  const arm = new Graphics(whirl)
   arm.visible = false
+  mixing.addChild(...segments, arm, ...asks, ...drops)
   let turned = 0
   /** When it last had all it needs, or nothing at all, or was mixing. */
   let contentAt = since
@@ -208,7 +188,30 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       asks[i].position.set(wayTo(side).x * far, wayTo(side).y * far)
     })
   }
+  return { mixing, draw: drawMixer }
+}
 
+const createHose = (cell: number) => {
+  const line = new Graphics(hose)
+  const paint = lakeBeside(cell)
+  if (paint) {
+    const lake = middleOfLake(paint)
+    const { x, y } = centreOf(cell)
+    line.rotation = Math.atan2(lake.y - y, lake.x - x)
+  }
+  return line
+}
+
+const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
+  const machine = new Container()
+  const exits = [new Graphics(nozzle), new Graphics(nozzle)]
+  const body = new Graphics(kind === "pump" ? pumpBody : mixerBody)
+  const paint = new Graphics(pool)
+  if (kind === "pump") machine.addChild(createHose(cell))
+  machine.addChild(...exits, body, paint)
+  const mixer = kind === "mixer" ? createMixing(paint, since) : null
+  if (mixer) machine.addChild(mixer.mixing)
+  paint.visible = kind === "pump"
   return {
     kind,
     machine,
@@ -237,7 +240,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
         )
       })
       if (thing.kind === "mixer") {
-        drawMixer(things, cell, thing, wait, time, isOpen, isOver)
+        mixer?.draw(things, cell, thing, wait, time, isOpen, isOver)
       } else {
         if (thing.colour) paint.tint = paintOf(thing.colour)
         paint.scale.set(0.6 + 0.27 * (1 - wait / PUMP_STEPS))
