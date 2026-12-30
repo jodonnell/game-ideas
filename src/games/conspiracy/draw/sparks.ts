@@ -68,6 +68,8 @@ export const createSparks = () => {
     },
     draw(now: number, camera: number) {
       graphics.clear()
+      // They were carried back to before it.
+      if (star && now < star.born - 1) star = null
       const since = star ? now - star.born : -1
       if (star && since >= 0 && since < STAR_LASTS) {
         // It is there at once, stays for a moment, and is gone.

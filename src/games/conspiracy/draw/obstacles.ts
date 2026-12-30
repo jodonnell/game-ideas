@@ -575,6 +575,9 @@ const createMissile = (
   }
 }
 
+/** In how many beats a pot is at the spoon that strikes it */
+const MEETS = 0.07
+
 /**
  * A troll is let down on a rope, and throws something. Struck back, it bounces off
  * the roof and breaks on the one who threw it, in time with what the strike plays.
@@ -628,8 +631,11 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
     const roof: Place = { x: mix(struck.x, home.x, 0.55), y: 60 }
     const turn = cue.at + 0.5
     if (beat < hit) return flyTo(beat)
+    // Struck early or late, it still has to get to the spoon.
+    const met = hit + MEETS
+    if (beat < met) return arc(flyTo(hit), struck, ramp(beat, hit, met), 0)
     return beat < turn
-      ? arc(struck, roof, ramp(beat, hit, turn), 0)
+      ? arc(struck, roof, ramp(beat, met, turn), 0)
       : arc(roof, head, ramp(beat, turn, bonked), 0)
   }
 
@@ -660,7 +666,8 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
       if (isBonked) missile.breakAt(head, beat - bonked)
       else if (hit !== null) {
         missile.draw(beat, (at) => flyBack(at, hit), (beat - hit) * 11)
-      } else if (beat > MET_AT[index]) {
+      } else if (beat > MET_AT[index] && state.dodges[index]) {
+        // Until then, it can still be struck.
         missile.breakAt(hits, beat - MET_AT[index])
       } else missile.draw(beat, flyTo, -5 * Math.max(0, beat - thrown))
     },

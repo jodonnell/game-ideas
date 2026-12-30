@@ -99,7 +99,9 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
     container,
     draw({ beat, camera, palette, state }) {
       const struck = answeredAt(state, index)
-      const missed = hitAt(state, index)
+      // On the way back, it stands there as it did before.
+      const met = hitAt(state, index)
+      const missed = met !== null && beat >= met ? met : null
       const comes = overshoot(ramp(beat, cue.at - 3.2, cue.at - 2.75))
       // Once it is in pieces, those stay where they are.
       const sinks = struck === null ? ramp(beat, passed + 1, passed + 2.2) : 0
