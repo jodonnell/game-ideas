@@ -75,7 +75,6 @@ export const createView = (field: Container): View<State> => {
     for (const each of all(now)) {
       const mood = {
         clock,
-        walked: 0,
         lights: now.hands.lights,
         hasWon: now.decided > 0 && each.health > 0,
       }
@@ -105,15 +104,16 @@ export const createView = (field: Container): View<State> => {
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
       // Nothing but the blow is to be seen then, nor signs once it is decided.
+      const still = now.stop > 0 ? 0 : alpha
       const isSigned = !ink && now.decided === 0
-      if (isSigned) drawSigns(under, over, fighters, clock)
+      if (isSigned) drawSigns(under, over, fighters, still, clock)
       for (const each of fighters) {
         figureOf(each).draw(each, alpha, clock, ink, now.decided === 0)
       }
       drawShots(over, now.shots, before.stop > 0 ? 1 : alpha, clock)
       drawGuard(over, fighters)
       if (isSigned) drawBars(over, fighters)
-      effects.draw(under, over, now.stop > 0 ? 0 : alpha)
+      effects.draw(under, over, still)
       numbers.draw()
       camera.draw(now, alpha)
       hud.draw(now)

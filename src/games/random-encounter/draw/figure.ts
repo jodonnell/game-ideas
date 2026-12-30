@@ -13,7 +13,7 @@ const FLASH_STEPS = 3
 /** One fighter on the screen, who goes smoothly from pose to pose. */
 export type Figure = Readonly<{
   /** Follows a step. While all is stopped, only who was hit trembles. */
-  step: (now: Fighter, mood: Mood, isStopped: boolean) => void
+  step: (now: Fighter, mood: Omit<Mood, "walked">, isStopped: boolean) => void
   /** They were hit in this step. */
   flash: () => void
   /** `ink` is the one colour that all of them is drawn in, if it isn't null. */

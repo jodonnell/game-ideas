@@ -21,6 +21,7 @@ export const drawSigns = (
   floor: Graphics,
   over: Graphics,
   fighters: readonly Fighter[],
+  alpha: number,
   clock: number,
 ) => {
   for (const enemy of fighters) {
@@ -29,9 +30,11 @@ export const drawSigns = (
     const attack = attackOf(enemy)
     if (!attack || !isEnemyWinding(enemy)) continue
     const { x, facing, since, height, kind } = enemy
-    const share = since / attack.windUp
+    const share = Math.min(1, (since + alpha) / attack.windUp)
     if (enemy.act !== "cast") {
-      const far = attack.reach + attack.dash * attack.active
+      // As far as somebody can stand and still be hit
+      const { half } = BODIES.player
+      const far = attack.reach + half + attack.dash * attack.active
       const arrow = (length: number) =>
         floor.poly([
           x,
@@ -55,7 +58,7 @@ export const drawSigns = (
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
     const above = kind === "mage" ? 96 : 62
     const y = -height - BODIES[kind].tall - above + Math.sin(clock * 0.5) * 2
-    // Red from when light blows don't stop it any more, with another jump
+    // Red from when no blow stops it any more, with another jump
     const isLate = isSteady(enemy)
     const color = isLate ? "#ff4f5e" : "#ffcf5c"
     over

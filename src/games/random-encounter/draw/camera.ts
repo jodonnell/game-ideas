@@ -46,6 +46,7 @@ export const createCamera = (
   let shake = 0
   let offset: Vector = { x: 0, y: 0 }
   let closer = 0
+  let wasCloser = 0
   let focus: Vector = { x: floor.x, y: -90 }
   let since = 0
   const wide: Frame = { x: floor.x, scale: NEAR }
@@ -73,6 +74,7 @@ export const createCamera = (
       }
       frame = { before: was, now: stop > 0 ? was : now }
       shake *= 0.86
+      wasCloser = closer
       if (stop < 5) closer *= 0.9
       const size = shake * 13
       offset = {
@@ -91,10 +93,11 @@ export const createCamera = (
       // In the end, it goes slowly up to whoever is left.
       const last = isMore ? 0 : Math.min(1, Math.max(0, decided - 30) / 90)
       const ending = last * last * (3 - 2 * last)
+      const close = between(wasCloser, closer, alpha)
       const scale =
         between(frame.before.scale, frame.now.scale, alpha) *
-        (1 + closer + rush * 2.4 + settle * 0.7 + ending * 0.22)
-      const pull = Math.min(1, closer * 1.6 + rush + ending * 0.8)
+        (1 + close + rush * 2.4 + settle * 0.7 + ending * 0.22)
+      const pull = Math.min(1, close * 1.6 + rush + ending * 0.8)
       const isOnPlayer = rush > 0 || ending > 0
       const center = between(frame.before.x, frame.now.x, alpha)
       const middle = {
