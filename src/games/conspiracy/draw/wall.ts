@@ -124,7 +124,11 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
         const salt = scatter(index, row * 7 + x)
         block.position.set(
           x + (300 + 420 * salt) * age,
-          y - (260 + 200 * salt) * age + 720 * age ** 2,
+          // It comes to lie on the floor, and isn't seen to go through it.
+          Math.min(
+            y - (260 + 200 * salt) * age + 720 * age ** 2,
+            -BLOCK.high / 2 - 4,
+          ),
         )
         block.rotation = (salt - 0.3) * 9 * age
         block.alpha = clamp(3 - 1.6 * age)

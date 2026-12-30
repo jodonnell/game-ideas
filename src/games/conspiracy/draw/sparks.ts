@@ -41,8 +41,9 @@ export const createSparks = () => {
         const angle = -Math.PI * Math.random()
         const speed = force * (0.35 + 0.65 * Math.random())
         sparks.push({
-          x,
-          y,
+          // They don't all begin in one point, as that looks like a flower.
+          x: x + (shape === "shard" ? 90 * (Math.random() - 0.5) : 0),
+          y: y + (shape === "shard" ? 90 * (Math.random() - 0.5) : 0),
           right: Math.cos(angle) * speed,
           down: Math.sin(angle) * speed * (shape === "dust" ? 0.35 : 1),
           born: now,

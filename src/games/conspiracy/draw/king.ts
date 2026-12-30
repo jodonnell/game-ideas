@@ -44,7 +44,8 @@ const PLACES = [
   { bar: 54, x: 800, y: 240, size: 1.1 },
   // He bends down to them,
   { bar: 58, x: 960, y: 330, size: 1.62 },
-  { bar: 62, x: 1010, y: 300, size: 1.3 },
+  // looks at them with one eye from very near,
+  { bar: 62, x: 1130, y: 340, size: 2.5 },
   // dances when his tune is back,
   { bar: 66, x: 800, y: 236, size: 1.08 },
   { bar: 70, x: 900, y: 300, size: 1.4 },
@@ -80,6 +81,25 @@ const placeAt = (beat: number) => {
     size: mix(a.size, b.size, share),
     turn: 0.07 * dances * Math.sin((beat * Math.PI) / 2),
   }
+}
+
+type Dodged = Readonly<{ at: number; isHit: boolean }>
+/** What he thinks of how it went, each from 0 to 1 */
+const moodAfter = (beat: number, last: Dodged | null, count: number) => {
+  const since = last ? beat - last.at : -1
+  if (!last || since < 0) return { startled: 0, doubts: 0, gloats: 0 }
+  if (last.isHit) {
+    return {
+      startled: 0,
+      doubts: 0,
+      gloats: ramp(since, 0, 0.2) * (1 - ramp(since, 2.6, 3.4)),
+    }
+  }
+  const fades = ramp(since, 0, 0.12) * (1 - smooth(ramp(since, 0.5, 1.7)))
+  // Mostly he can't believe it, and every third time he frowns with one brow.
+  return count % 3 === 0
+    ? { startled: 0, doubts: fades, gloats: 0 }
+    : { startled: fades, doubts: 0, gloats: 0 }
 }
 
 /** How far he goes down behind the hills, and in how many beats he is back */
@@ -273,24 +293,42 @@ export const createKing = () => {
   const scars = HITS.map(({ x, y }, k) => {
     const scar = new Graphics()
     const isLarge = k < 6
-    const arms = Array.from({ length: isLarge ? 4 : 3 }, (_, i) => {
-      const ways = isLarge ? 4 : 3
-      const angle = ((i + 0.7 * scatter(k, i)) / ways) * 2 * Math.PI + k
-      const long = (isLarge ? 120 : 84) * (0.55 + 0.7 * scatter(k, i + 9))
-      // It goes on in jerks, now to the one side and now to the other.
-      const joints = [0, 1, 2, 3, 4].map((joint) => {
-        const aside = joint === 0 ? 0 : (joint % 2 === 0 ? 1 : -1) * 0.13 * long
-        const along = (joint / 4) * long
-        return [
-          Math.cos(angle) * along - Math.sin(angle) * aside,
-          Math.sin(angle) * along + Math.cos(angle) * aside,
-        ]
-      })
-      return joints.flat()
+    // Three or five, never four alike: that would look like a sign of some kind.
+    const ways = isLarge ? 5 : 3
+    const size = isLarge ? 128 : 92
+    const arms = Array.from({ length: ways }, (_, i) => {
+      const angle = ((i + 0.75 * scatter(k, i)) / ways) * 2 * Math.PI + k
+      const long =
+        size * (i % 2 === 0 ? 1 : 0.5) * (0.7 + 0.5 * scatter(k, i + 9))
+      const at = (along: number, aside: number) => [
+        Math.cos(angle) * along - Math.sin(angle) * aside,
+        Math.sin(angle) * along + Math.cos(angle) * aside,
+      ]
+      // It wanders to both sides, each time another bit.
+      const aside = [1, 2, 3].map(
+        (joint) => 0.22 * long * (scatter(k * 5 + i, joint + 50) - 0.5),
+      )
+      const main = [
+        ...at(0, 0),
+        ...at(0.3 * long, aside[0]),
+        ...at(0.62 * long, aside[1]),
+        ...at(long, aside[2]),
+      ]
+      const turns = scatter(k, i + 70) < 0.5 ? 1 : -1
+      const fork = [
+        ...at(0.3 * long, aside[0]),
+        ...at(0.55 * long, aside[0] + 0.2 * long * turns),
+        ...at(0.72 * long, aside[0] + 0.24 * long * turns),
+      ]
+      return { main, fork, isLong: i % 2 === 0 }
     })
-    for (const arm of arms) scar.poly(taper(arm, 19))
+    for (const { main, fork, isLong } of arms) {
+      scar.poly(taper(main, 17))
+      if (isLong) scar.poly(taper(fork, 9))
+    }
     scar.fill(DARK)
-    for (const arm of arms) scar.poly(taper(arm, 9))
+    // The day shines through where it is widest.
+    for (const { main } of arms) scar.poly(taper(main.slice(0, 6), 6))
     scar.fill(DAY)
     scar.position.set(x, y)
     return scar
@@ -384,12 +422,13 @@ export const createKing = () => {
     ruins,
     rock,
     light,
+    // Behind his mouth, as they can't go on in the air
+    ...scars,
     jaw,
     ...eyes.map(({ eye }) => eye),
     nose,
     lump,
     ...brows,
-    ...scars,
     weak,
     wounds,
   )
@@ -404,6 +443,9 @@ export const createKing = () => {
       struck: number | null,
       /** The beat at which each of his stones came back to him, or null */
       blows: readonly (number | null)[],
+      /** How the last thing he sent went, and how many there were */
+      last: Dodged | null,
+      count: number,
     ) {
       const bar = beat / 4 + 1
       // One eye first: a crack of light that wasn't there a moment ago
@@ -413,6 +455,10 @@ export const createKing = () => {
       ]
       const rage = ramp(bar, 42, 52)
       const beating = pulse(beat, 3)
+      const mood = moodAfter(beat, last, count)
+      const startled = rage * mood.startled
+      const doubts = rage * mood.doubts
+      const gloats = rage * mood.gloats
       const place = placeAt(beat)
       // How hard he is still shaken by what came back
       const jolt = blows.reduce<number>(
@@ -520,23 +566,32 @@ export const createKing = () => {
           ? 1.35
           : isShut
             ? 0.3
-            : awake[i] * (isBlinking ? clamp(beat % 1) : 1)
+            : awake[i] *
+              (isBlinking ? clamp(beat % 1) : 1) *
+              (1 +
+                0.42 * startled -
+                0.5 * gloats -
+                (i === 0 ? 0.5 : 0) * doubts)
         eye.scale.y = Math.max(0.02, open)
         eye.visible = awake[i] > 0.01 && (!isShut || isBroken)
         ball.tint = mixColors(palette.glow, color, 0.22 * haze)
         const to = clamp((runnerX - container.x - eye.x) / 14, -40, 40)
         pupil.x = to + 6 * Math.sin(beat * 0.7) * (1 - rage)
         pupil.y = 8
+        pupil.scale.set(1 - 0.45 * startled)
       })
       brows.forEach((brow, i) => {
         const side = i === 0 ? 1 : -1
-        brow.rotation = side * mix(-0.05, 0.3, rage)
+        brow.rotation =
+          side * (mix(-0.05, 0.3, rage) - 0.42 * startled - 0.3 * gloats)
         brow.y =
           -90 +
           34 * (1 - awake[i]) +
           14 * rage -
           5 * beating * rage -
           40 * jolt -
+          34 * startled -
+          (i === 1 ? 44 : -8) * doubts -
           260 * bursts +
           88 * bursts ** 2
         if (isBroken) brow.rotation = -side * 0.35
@@ -544,7 +599,12 @@ export const createKing = () => {
       })
       // From the chase on, it sings along with all of its teeth.
       jaw.visible = bar > 41 && !isBroken
-      const sings = mix(0.5, 0.35 + 0.65 * beating, rage)
+      // When one of his things hits them, he laughs.
+      const sings = mix(
+        mix(0.5, 0.35 + 0.65 * beating, rage),
+        0.9 + 0.5 * Math.sin(beat * 4 * Math.PI),
+        gloats,
+      )
       // He opens it wide for each stone.
       const spits = SPAT.reduce(
         (sum, { at }) =>

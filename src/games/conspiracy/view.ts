@@ -147,7 +147,19 @@ export const createView = (field: Container): View<State> => {
     camera: number,
     palette: ReturnType<typeof paletteAt>,
     wildness: number,
+    blows: readonly (number | null)[],
   ) => {
+    // When he is hit, they duck, and don't dare to look for a while.
+    const ducks = blows.reduce<number>(
+      (most, at) =>
+        at === null || beat < at
+          ? most
+          : Math.max(
+              most,
+              ramp(beat, at, at + 0.15) * (1 - ramp(beat, at + 1, at + 1.8)),
+            ),
+      0,
+    )
     const gap = 330
     crowd.forEach((troll, i) => {
       const all = gap * CROWD
@@ -158,7 +170,9 @@ export const createView = (field: Container): View<State> => {
       const isUp = scatter(turn, i) < mix(0.35, 0.95, wildness)
       const within = (beat / 4 + i * 0.37) % 1
       const peep = isUp
-        ? smooth(ramp(within, 0, 0.12)) * (1 - smooth(ramp(within, 0.86, 1)))
+        ? smooth(ramp(within, 0, 0.12)) *
+          (1 - smooth(ramp(within, 0.86, 1))) *
+          (1 - 0.8 * ducks)
         : 0
       const bob = 12 * wildness * pulse(beat + (i % 2) * 0.5, 3)
       troll.container.position.set(x, mix(GROUND + 90, GROUND - 14, peep) - bob)
@@ -227,10 +241,19 @@ export const createView = (field: Container): View<State> => {
       const dodge = now.dodges[CUES.indexOf(cue)]
       return dodge && !dodge.isHit ? backAt(beatAt(dodge.at)) : null
     })
-    king.draw(beat, palette, RUNNER_X, struck, blows)
+    const last = now.dodges.at(-1)
+    king.draw(
+      beat,
+      palette,
+      RUNNER_X,
+      struck,
+      blows,
+      last ? { at: beatAt(last.at), isHit: last.isHit } : null,
+      now.dodges.length,
+    )
     collapse.draw(beat, palette, blows, escape)
     bank.draw(camera, palette, escape)
-    drawCrowd(beat, camera, palette, wildness)
+    drawCrowd(beat, camera, palette, wildness, blows)
     placeObstacles(beat)
     for (const [i, obstacle] of obstacles) {
       obstacle.draw({ beat, camera, palette, state: now })

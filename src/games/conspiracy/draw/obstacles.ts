@@ -459,6 +459,16 @@ const createMissile = (
       body.scale.set(size)
       body.rotation = spin
       trail.clear()
+      if (isRock) {
+        // Still far away, it glows, or it would be lost among his teeth.
+        const near = clamp((size - 0.16) / 0.84)
+        const wide = Math.max(radius * size * 1.35, 30)
+        trail
+          .circle(x, y, wide * 1.45)
+          .fill({ color: WEAK, alpha: 0.35 * (1 - near) })
+          .circle(x, y, wide)
+          .fill({ color: 0xfff3b8, alpha: 0.9 * (1 - near) })
+      }
       for (let i = 1; i <= 7; i += 1) {
         const place = placeAt(beat - i * 0.07)
         const { size: wide = 1 } = place
@@ -469,10 +479,19 @@ const createMissile = (
     breakAt({ x, y }, after) {
       show(false)
       pieces.forEach((piece, i) => {
-        const angle = (i / pieces.length) * 2 * Math.PI
+        // Each its own way and speed, as a ring of them looks like a flower.
+        const angle =
+          ((i + 1.3 * scatter(index, i)) / pieces.length) * 2 * Math.PI
+        const fast = 90 + 260 * scatter(index, i + 20)
+        const off = radius * (0.2 + 0.7 * scatter(index, i + 40))
+        piece.scale.set(0.55 + 0.75 * scatter(index, i + 60))
         piece.position.set(
-          x + (Math.cos(angle) * 190 + 210) * after,
-          y + Math.sin(angle) * 200 * after - 120 * after + 460 * after ** 2,
+          x + Math.cos(angle) * off + (Math.cos(angle) * fast + 210) * after,
+          y +
+            Math.sin(angle) * off +
+            Math.sin(angle) * fast * after -
+            120 * after +
+            460 * after ** 2,
         )
         piece.rotation = angle + after * 7
         piece.alpha = clamp(2.4 - 2 * after)
