@@ -100,11 +100,19 @@ const createTracks = (isOver: boolean) => {
   const arrows = createPool(arrowLayer, () => new Graphics(arrow))
   return {
     layer,
-    draw(cell: number, froms: readonly Side[], to: Side, time: number) {
+    draw(
+      cell: number,
+      froms: readonly Side[],
+      to: Side,
+      time: number,
+      grown: number,
+    ) {
       const middle = centreOf(cell)
       const track = tracks.next()
       track.context = trackOf(froms, to, isOver)
       track.position.copyFrom(middle)
+      // A little more than its size on the way, so that it springs into place.
+      track.scale.set(0.75 + 0.25 * grown + Math.sin(grown * Math.PI) * 0.15)
 
       const share = (time / BELT_STEPS) % 1
       const { x, y, angle } = alongWay(froms[0], to, share)
@@ -143,7 +151,12 @@ const createBlobs = () => {
   }
 }
 
+/** In how many steps a new belt grows to its size. */
+const GROW_STEPS = 8
+
 export const createBelts = () => {
+  /** When each belt was laid. */
+  const laid = new Map<number, number>()
   const belts = new Container()
   const low = { tracks: createTracks(false), blobs: createBlobs() }
   const high = { tracks: createTracks(true), blobs: createBlobs() }
@@ -153,7 +166,13 @@ export const createBelts = () => {
     belts,
     draw({ things }: Factory, time: number, alpha: number) {
       things.forEach((thing, cell) => {
-        if (thing?.kind !== "belt") return
+        if (thing?.kind !== "belt") {
+          laid.delete(cell)
+          return
+        }
+        const since = laid.get(cell) ?? time
+        laid.set(cell, since)
+        const grown = Math.min(1, (time - since) / GROW_STEPS)
         thing.lanes.forEach((lane, i) => {
           const { to } = lane
           const feeds = isBridge(thing)
@@ -161,7 +180,7 @@ export const createBelts = () => {
             : feedsOf(things, cell).filter((side) => side !== to)
           const froms = feeds.length === 0 ? [opposite(to)] : feeds
           const level = i === 0 ? low : high
-          level.tracks.draw(cell, froms, to, time)
+          level.tracks.draw(cell, froms, to, time, grown)
           for (const blob of lane.blobs) {
             const at = blob.isMoving ? blob.at - 1 + alpha : blob.at
             const share = at / BELT_STEPS

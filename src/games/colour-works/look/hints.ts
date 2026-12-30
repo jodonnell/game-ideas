@@ -1,7 +1,9 @@
 import { Container, Graphics, Text } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { feedsOf, type Factory } from "../sim/factory"
-import { CELL, centreOf, inletOf } from "../sim/ground"
+import { BLUE, YELLOW, type Colour } from "../sim/colour"
+import { CELL, centreOf, inletOf, neighbour, type Side } from "../sim/ground"
+import type { State } from "../sim/rules"
 import { ease, type Moment } from "./moment"
 import { createPool } from "./pool"
 
@@ -31,12 +33,31 @@ const toInlet = (part: number, { x, y }: Vector): Line => {
   return y === inlet.y ? [{ x, y }, end] : [{ x, y }, { x, y: inlet.y }, end]
 }
 
+/** The paint that a line of belts brings into a cell from a pump. */
+const paintInto = (
+  things: Factory["things"],
+  start: number,
+  into: Side,
+): Colour | null => {
+  let cell = neighbour(start, into)
+  for (let far = 0; far < things.length && cell !== null; far += 1) {
+    const thing = things[cell]
+    if (thing?.kind !== "belt") return thing?.colour ?? null
+    const [feed] = feedsOf(things, cell)
+    cell = feed ? neighbour(cell, feed) : null
+  }
+  return null
+}
+
 /** What to do next, for a player who has never mixed anything. */
-const hintFor = ({ things, parts }: Factory): Hint | null => {
-  const [sky, leaves] = parts
+const hintFor = ({ factory, drag }: State): Hint | null => {
+  const { things, parts } = factory
+  const isFed = (part: number) => feedsOf(things, inletOf(part)).length > 0
+  // They would be in the way of a line that is being laid.
+  if (drag) return null
   const isLearnt = parts.some(({ filled }, part) => part > 0 && filled > 0)
-  if (isLearnt || sky.filled === 0) {
-    return isLearnt
+  if (isLearnt || !isFed(0)) {
+    return isLearnt || parts[0].filled > 0
       ? null
       : {
           words: "Drag from the blue lake to the sky",
@@ -58,17 +79,29 @@ const hintFor = ({ things, parts }: Factory): Hint | null => {
     (thing) => thing?.kind === "mixer" && thing.colour,
   )
   if (!isMixing && feedsOf(things, mixer).length < 2) {
+    const paints = feedsOf(things, mixer).map((side) =>
+      paintInto(things, mixer, side),
+    )
+    const shores = [
+      ...(paints.includes(BLUE) ? [] : [BLUE_SHORE]),
+      ...(paints.includes(YELLOW) ? [] : [YELLOW_SHORE]),
+    ]
     return {
-      words: "Drag blue into it, and yellow",
+      words:
+        shores.length === 2
+          ? "Drag blue into it, and yellow"
+          : shores[0] === YELLOW_SHORE
+            ? "Now yellow"
+            : "Now blue",
       at: place(12, 9),
-      lines: [BLUE_SHORE, YELLOW_SHORE].map((shore) => [
+      lines: shores.map((shore) => [
         shore,
         { x: middle.x, y: shore.y },
         middle,
       ]),
     }
   }
-  return leaves.filled === 0 && isMixing
+  return !isFed(1) && isMixing
     ? {
         words: "Now drag from the mixer to the leaves",
         at: place(12, 9),
@@ -133,8 +166,8 @@ export const createHints = () => {
 
   return {
     hints,
-    draw(factory: Factory, moment: Moment) {
-      const hint = hintFor(factory)
+    draw(state: State, moment: Moment) {
+      const hint = hintFor(state)
       const isSame = hint?.words === shown?.words
       hints.alpha = ease(hints.alpha, hint && isSame ? 1 : 0, 0.12, moment)
       // The last one goes before the next one comes.

@@ -104,12 +104,16 @@ export const createView = (field: Container): View<State> => {
       picture.draw(now.factory, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
-      hints.draw(now.factory, moment)
+      hints.draw(now, moment)
       cursor.draw(now, time)
     },
     onStep(before, now) {
       steps += 1
       playSounds(before, now)
+      before.factory.things.forEach((thing, cell) => {
+        const isGone = thing !== null && now.factory.things[cell] === null
+        if (isGone) sparks.puff(centreOf(cell), steps)
+      })
       PARTS.forEach(({ id, wants }, part) => {
         if (finished[part] || !isPainted(now.factory, part)) return
         finished[part] = steps

@@ -274,8 +274,9 @@ export const drawIcon = (id: PartId, colour: number, size: number) => {
   }
   const part = drawPart(id, colour)
   const { x, y, width, height } = part.getLocalBounds()
-  part.position.set(-x - width / 2, -y - height / 2)
+  const scale = size / Math.max(width, height)
+  part.scale.set(scale)
+  part.position.set(-(x + width / 2) * scale, -(y + height / 2) * scale)
   icon.addChild(part)
-  icon.scale.set(size / Math.max(width, height))
   return icon
 }

@@ -107,6 +107,8 @@ const createInlet = (part: number) => {
   inlet.addChild(plate, icon, tick, cross)
   advice.bubble.position.x += inlet.x
   advice.bubble.position.y += inlet.y
+  let filled = 0
+  let gulp = 0
   return {
     inlet,
     bubble: advice.bubble,
@@ -116,6 +118,11 @@ const createInlet = (part: number) => {
       advice.draw(wrong, moment)
       cross.visible = wrong !== null && !isDone
       tick.visible = isDone
+      // It swallows each blob of the right colour.
+      if (factory.parts[part].filled > filled) gulp = 1
+      filled = factory.parts[part].filled
+      gulp = ease(gulp, 0, 0.12, moment)
+      icon.scale.set(1 + gulp * 0.16)
     },
   }
 }

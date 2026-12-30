@@ -9,12 +9,13 @@ type Drop = Readonly<{
   /** In units a step. */
   speed: Vector
   since: number
+  /** In steps. */
+  life: number
+  /** How much faster it falls with each step. */
+  fall: number
   colour: number
   size: number
 }>
-
-const FALL = 0.16
-const LIFE = 80
 
 /** Paint that splashes about when a part is finished. */
 export const createSparks = () => {
@@ -38,23 +39,39 @@ export const createSparks = () => {
           from,
           speed: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed - 3 },
           since,
+          life: 80,
+          fall: 0.16,
           colour,
           size: 0.3 + draw() * 0.8,
         }
       })
       drops = [...drops, ...fresh]
     },
+    /** A little dust, where something was taken away. */
+    puff(from: Vector, since: number) {
+      const dust = [0, 1, 2, 3, 4].map((i) => ({
+        from,
+        speed: { x: Math.cos(i * 1.26) * 1.1, y: Math.sin(i * 1.26) * 1.1 },
+        since,
+        life: 18,
+        fall: 0,
+        colour: 0xd9dade,
+        size: 0.9,
+      }))
+      drops = [...drops, ...dust]
+    },
     draw(time: number) {
-      drops = drops.filter(({ since }) => time - since < LIFE)
-      for (const { from, speed, since, colour, size } of drops) {
+      drops = drops.filter(({ since, life }) => time - since < life)
+      for (const drop of drops) {
+        const { from, speed, since, life, fall, colour, size } = drop
         const age = Math.max(0, time - since)
         const spark = pool.next()
         spark.position.set(
           from.x + speed.x * age,
-          from.y + speed.y * age + (FALL * age ** 2) / 2,
+          from.y + speed.y * age + (fall * age ** 2) / 2,
         )
         spark.tint = colour
-        spark.scale.set(size * (1 - (age / LIFE) ** 3))
+        spark.scale.set(size * (1 - (age / life) ** 3))
       }
       pool.finish()
     },
