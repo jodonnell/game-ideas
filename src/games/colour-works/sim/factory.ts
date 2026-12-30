@@ -121,9 +121,13 @@ export const forked = <Forking extends Belt | Mixer>(
   to: Side,
 ): Forking => {
   const fork: Fork = { to, isNext: true }
-  return thing.kind === "mixer"
-    ? { ...thing, fork }
-    : { ...thing, lanes: [{ ...thing.lanes[0], fork }] }
+  if (thing.kind === "mixer") return { ...thing, fork }
+  const [lane] = thing.lanes
+  // What isn't past the middle can still choose.
+  const blobs = lane.blobs.map((blob) =>
+    blob.at > SPLIT_AT ? blob : { ...blob, to: null },
+  )
+  return { ...thing, lanes: [{ ...lane, fork, blobs }] }
 }
 
 /** Whether a belt's lane or a mixer lets paint out by a side. */

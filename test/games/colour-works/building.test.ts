@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 import { BLUE } from "@/src/games/colour-works/sim/colour"
 import {
   BELT_STEPS,
+  flow,
   type Belt,
   type Blob,
+  type Factory,
 } from "@/src/games/colour-works/sim/factory"
 import {
   cellAt,
@@ -423,6 +425,23 @@ describe("a drag over other belts", () => {
     const line = drag(row, at(11, 8), at(11, 6), at(12, 6))
     const state = drag(line, at(13, 6), at(12, 6), at(11, 6), at(11, 7))
     expect(read(state, at(11, 6))).not.toContain("/")
+  })
+
+  it("takes paint from a belt that is full", () => {
+    // It ends on open ground, so all of it waits.
+    const line = drag(START, SHORE, at(14, rowOf(SHORE)))
+    const wait = (state: State) => ({
+      ...state,
+      factory: Array.from({ length: 40 * BELT_STEPS }).reduce<Factory>(
+        (now) => flow(now),
+        state.factory,
+      ),
+    })
+    const from = at(12, rowOf(SHORE))
+    const end = at(12, rowOf(SHORE) + 3)
+    const state = wait(drag(wait(line), from, end))
+    expect(read(state, from)).toBe("belt right/down")
+    expect(blobsAt(state.factory, end).length).toBeGreaterThan(0)
   })
 
   it("joins a split that a line comes to, and lays no bridge there", () => {
