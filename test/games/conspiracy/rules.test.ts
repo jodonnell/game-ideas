@@ -238,6 +238,16 @@ describe("a hit", () => {
     expect(caught.dodges.length).toBeLessThan(CUES.length)
   })
 
+  it("never costs more instruments than there are, so nobody is caught early", () => {
+    const enough = PARTS[MOST_LOST - 1].joins
+    PARTS.slice(0, MOST_LOST).forEach(({ joins }, i) => {
+      const joinedNow = playUntil(never, hasStep(Math.ceil(stepAt(joins)) - 1))
+      expect(joinedNow.lost).toBeLessThanOrEqual(i)
+    })
+    const caught = playUntil(never, hasEnded)
+    expect(caught.end!.at).toBeGreaterThan(stepAt(enough))
+  })
+
   it("costs nothing while there is no orchestra yet", () => {
     const [first] = PARTS
     const state = playUntil(never, hasStep(Math.floor(stepAt(first.joins))))

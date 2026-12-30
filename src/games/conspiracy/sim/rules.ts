@@ -309,13 +309,14 @@ const meetNext = (state: State): State => {
   const beat = beatAt(now)
   const next = state.next + 1
   const isCaught = state.lost === MOST_LOST && next < CUES.length
-  const hasOrchestra = joinedAt(beat).length > 0
+  // Who isn't there yet can't drop out either.
+  const most = Math.min(MOST_LOST, joinedAt(beat).length)
   return {
     ...state,
     body: null,
     next,
     dodges: [...state.dodges, { cue: state.next, at: now, isHit: true }],
-    lost: Math.min(MOST_LOST, state.lost + (hasOrchestra ? 1 : 0)),
+    lost: Math.min(most, state.lost + 1),
     streak: 0,
     notes: [
       ...state.notes,
