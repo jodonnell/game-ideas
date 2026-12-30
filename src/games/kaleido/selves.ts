@@ -3,8 +3,8 @@ import { angleOf, pointAt, type Point } from "./polar"
 import { distance, ORBIT } from "./sim/circle"
 
 /** A star, the only shape on the screen that curves in between its points. */
-const STAR = [0, -32, 7, -8, 18, 0, 7, 8, 0, 26, -7, 8, -18, 0, -7, -8]
-const RIGHT_HALF = [0, -32, 7, -8, 18, 0, 7, 8, 0, 26]
+const STAR = [0, -24, 7, -7, 20, 0, 7, 7, 0, 21, -7, 7, -20, 0, -7, -7]
+const RIGHT_HALF = [0, -24, 7, -7, 20, 0, 7, 7, 0, 21]
 const DARK = "#07060c"
 
 /** What a self looks like: a star of light, or only its outline if not yet real. */
@@ -71,9 +71,9 @@ export const createStars = (isReal: boolean) => {
 /** Shows which of the selves is steered. */
 export const createMark = () =>
   new Graphics()
-    .circle(0, 0, 34)
+    .circle(0, 0, 32)
     .stroke({ width: 7, color: DARK, alpha: 0.7 })
-    .circle(0, 0, 34)
+    .circle(0, 0, 32)
     .stroke({ width: 3, color: "#c8f6ff" })
 
 /** The way that each self has just come, thinner the longer ago. */
