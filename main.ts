@@ -2,6 +2,7 @@ import "./style.css"
 import { createScreen } from "./src/draw/screen"
 import { play } from "./src/play"
 import type { PlayableGame } from "./src/session/game"
+import { openSound } from "./src/session/sound"
 import { createMenu } from "./src/ui/menu"
 
 // Every folder in src/games is a game, so none has to be listed anywhere.
@@ -19,6 +20,7 @@ const newSeed = () =>
   askedSeed === null ? Math.floor(Math.random() * 2 ** 32) : Number(askedSeed)
 
 const screen = await createScreen()
+openSound()
 const menu = createMenu([...games].map(([id, game]) => ({ id, game })))
 let playing: ReturnType<typeof play> | null = null
 

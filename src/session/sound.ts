@@ -10,6 +10,12 @@ type Sound = Readonly<{
 
 let audio: AudioContext | null = null
 
+/**
+ * Gets the loudspeaker ready. That can take a quarter of a second, in which
+ * nothing moves, so it is done before a game begins.
+ */
+export const openSound = (): AudioContext => (audio ??= new AudioContext())
+
 /** Plays a made-up sound, so that a game needs no recordings to be tried out. */
 export const playSound = ({
   from,
@@ -18,7 +24,7 @@ export const playSound = ({
   wave = "triangle",
   volume = 0.2,
 }: Sound): void => {
-  audio ??= new AudioContext()
+  const audio = openSound()
   // A browser keeps it silent until the player has pressed something.
   if (audio.state === "suspended") void audio.resume()
   const start = audio.currentTime
