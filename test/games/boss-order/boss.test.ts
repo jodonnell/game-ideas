@@ -3,7 +3,6 @@ import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   BOSS,
   isAngry,
-  newBoss,
   signSteps,
   stepBoss,
   type Attack,
@@ -25,19 +24,12 @@ import {
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { begun, holdJump, jump, run, shoot } from "./helpers"
 
 const LONG = 5 * STEPS_PER_SECOND
-const jump: GameInput = {
-  ...NO_INPUT,
-  primary: { isDown: true, isPressed: true, isReleased: false },
-}
-const holdJump: GameInput = {
-  ...NO_INPUT,
-  primary: { isDown: true, isPressed: false, isReleased: false },
-}
 /** The boss as it begins to give the sign of an attack. */
 const about = (attack: Attack, health: number = BOSS.health): State => {
-  const start = begin(1)
+  const start = begun()
   const boss: Boss = {
     ...start.boss,
     health,
@@ -106,11 +98,6 @@ describe("rolling", () => {
     const player = { ...start.player, x: x + width / 2, y }
     expect(isHurtBy({ ...start, player }, () => NO_INPUT)).toBe(false)
   })
-})
-
-const run = (way: number): GameInput => ({
-  ...NO_INPUT,
-  move: { x: way, y: 0 },
 })
 
 /** Plays until the boss lands from its leap. */
@@ -243,7 +230,7 @@ describe("bringing down stones", () => {
 /** The attacks that the boss begins with. */
 const firstAttacks = (seed: number, count: number, health?: number) => {
   const attacks: Boss[] = []
-  let boss: Boss = { ...begin(seed).boss, health: health ?? BOSS.health }
+  let boss: Boss = { ...begun(seed).boss, health: health ?? BOSS.health }
   while (attacks.length < count) {
     const next = stepBoss(boss, FIELD.width / 2)
     if (next.act === "sign" && boss.act !== "sign") attacks.push(next)
@@ -323,19 +310,42 @@ describe("the boss below half its health", () => {
   })
 
   it("stops everything for a moment as it begins", () => {
-    const start = begin(1)
+    const start = begun()
     const boss = { ...start.boss, health: BOSS.health / 2 + 1 }
-    let now = step({ ...start, boss }, { ...NO_INPUT, use: jump.primary })
+    let now = step({ ...start, boss }, shoot)
     while (now.boss.health > BOSS.health / 2) now = step(now, NO_INPUT)
     expect(isAngry(now.boss)).toBe(true)
     expect(now.stopped).toBe(STOP_STEPS.angry)
   })
 })
 
+describe("coming in", () => {
+  it("falls from above onto the floor, and hurts nobody at a distance", () => {
+    let now = begin(1)
+    expect(now.boss.y).toBeLessThan(-BOSS.reach)
+    let height = now.boss.y
+    while (now.boss.act === "enter") {
+      now = step(now, NO_INPUT)
+      expect(now.boss.y).toBeGreaterThanOrEqual(height)
+      height = now.boss.y
+    }
+    expect(height).toBe(FLOOR - BOSS.reach)
+    expect(now.player.health).toBe(PLAYER.health)
+  })
+
+  it("is there for a moment before it attacks", () => {
+    let boss = begin(1).boss
+    while (boss.y < FLOOR - BOSS.reach) boss = stepBoss(boss, 0)
+    let steps = 0
+    for (; boss.act !== "sign"; steps += 1) boss = stepBoss(boss, 0)
+    expect(steps).toBeGreaterThan(STEPS_PER_SECOND / 2)
+  })
+})
+
 describe("the boss", () => {
   it("turns to the player for a roll, unless a wall is in the way", () => {
     const next = (x: number, playerX: number) => {
-      let boss: Boss = newBoss(x, 1)
+      let boss: Boss = { ...begun().boss, x }
       while (boss.act !== "sign") boss = stepBoss(boss, playerX)
       return boss.facing
     }
@@ -347,6 +357,6 @@ describe("the boss", () => {
   })
 
   it("stands on the floor", () => {
-    expect(begin(1).boss.y + BOSS.reach).toBe(FLOOR)
+    expect(begun().boss.y + BOSS.reach).toBe(FLOOR)
   })
 })

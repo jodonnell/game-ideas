@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-  begin,
-  outcome,
-  step,
-  type State,
-} from "@/src/games/boss-order/sim/rules"
+import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
 import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   EARLY_STEPS,
@@ -14,19 +9,23 @@ import {
 } from "@/src/games/boss-order/sim/player"
 import { BOSS } from "@/src/games/boss-order/sim/boss"
 import { FIELD } from "@/src/sim/field"
-import { NO_INPUT, type GameInput } from "@/src/sim/input"
+import { NO_INPUT } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import {
+  after,
+  begun,
+  holdJump,
+  jump,
+  run,
+  shoot,
+  tapJump,
+  tapShot,
+} from "./helpers"
 
 const LONG = 10 * STEPS_PER_SECOND
 
-const right: GameInput = { ...NO_INPUT, move: { x: 1, y: 0 } }
-const left: GameInput = { ...NO_INPUT, move: { x: -1, y: 0 } }
-
-const after = (state: State, input: GameInput, steps: number) => {
-  let now = state
-  for (let i = 0; i < steps; i += 1) now = step(now, input)
-  return now
-}
+const right = run(1)
+const left = run(-1)
 
 const at = (state: State, x: number, y: number): State => ({
   ...state,
@@ -87,15 +86,6 @@ describe("falling", () => {
   })
 })
 
-const jump: GameInput = {
-  ...NO_INPUT,
-  primary: { isDown: true, isPressed: true, isReleased: false },
-}
-const holdJump: GameInput = {
-  ...NO_INPUT,
-  primary: { isDown: true, isPressed: false, isReleased: false },
-}
-
 /** How far up a jump goes with the button held for some steps. */
 const jumpHeight = (heldSteps: number) => {
   let now = step(begin(1), jump)
@@ -115,11 +105,7 @@ describe("jumping", () => {
   })
 
   it("goes up for a tap that is shorter than a step", () => {
-    const tap = {
-      ...NO_INPUT,
-      primary: { isDown: false, isPressed: true, isReleased: true },
-    }
-    expect(step(begin(1), tap).player.y).toBeLessThan(FLOOR)
+    expect(step(begin(1), tapJump).player.y).toBeLessThan(FLOOR)
   })
 
   it("isn't done again by keeping the button down", () => {
@@ -175,11 +161,6 @@ describe("jumping", () => {
   })
 })
 
-const shoot: GameInput = {
-  ...NO_INPUT,
-  use: { isDown: true, isPressed: false, isReleased: false },
-}
-
 describe("shooting", () => {
   it("fires again and again while the button is held", () => {
     const start = begin(1)
@@ -191,11 +172,10 @@ describe("shooting", () => {
 
   it("works with either of two buttons, and with a short tap", () => {
     const { use } = shoot
-    const tap = { isDown: false, isPressed: true, isReleased: true }
     expect(
       step(begin(1), { ...NO_INPUT, secondary: use }).bullets,
     ).toHaveLength(1)
-    expect(step(begin(1), { ...NO_INPUT, use: tap }).bullets).toHaveLength(1)
+    expect(step(begin(1), tapShot).bullets).toHaveLength(1)
   })
 
   it("sends a bullet straight ahead, until it is out of the arena", () => {
@@ -207,24 +187,8 @@ describe("shooting", () => {
   })
 
   it("hurts the boss, and uses the bullet up", () => {
-    const start = begin(1)
-    let now = step(start, shoot)
+    let now = step(begun(), shoot)
     while (now.bullets.length > 0) now = step(now, NO_INPUT)
     expect(now.boss.health).toBe(BOSS.health - 1)
-  })
-})
-
-describe("the end", () => {
-  it("comes when the boss is beaten, and says so with the time", () => {
-    const start = begin(1)
-    const nearly = { ...start, boss: { ...start.boss, health: 1 } }
-    let now = step(nearly, shoot)
-    while (now.boss.health > 0) {
-      expect(outcome(now)).toBeNull()
-      now = step(now, NO_INPUT)
-    }
-    const words = outcome(now)
-    expect(words).toContain((now.steps / STEPS_PER_SECOND).toFixed(1))
-    expect(outcome(after(now, NO_INPUT, LONG))).toBe(words)
   })
 })

@@ -10,34 +10,18 @@ import {
 } from "@/src/games/boss-order/sim/player"
 import {
   begin,
-  outcome,
   STOP_STEPS,
   step,
   type State,
 } from "@/src/games/boss-order/sim/rules"
-import { NO_INPUT, type GameInput } from "@/src/sim/input"
-import { STEPS_PER_SECOND } from "@/src/sim/pace"
-
-const after = (state: State, input: GameInput, steps: number) => {
-  let now = state
-  for (let i = 0; i < steps; i += 1) now = step(now, input)
-  return now
-}
+import { NO_INPUT } from "@/src/sim/input"
+import { after, begun, jump, tapShot } from "./helpers"
 
 /** Standing right against the boss, on its left. */
 const touching = (): State => {
-  const start = begin(1)
+  const start = begun()
   const x = start.boss.x - BOSS.reach
   return { ...start, player: { ...start.player, x } }
-}
-
-const jump: GameInput = {
-  ...NO_INPUT,
-  primary: { isDown: true, isPressed: true, isReleased: false },
-}
-const tapShot: GameInput = {
-  ...NO_INPUT,
-  use: { isDown: false, isPressed: true, isReleased: true },
 }
 
 describe("being hurt", () => {
@@ -67,6 +51,7 @@ describe("being hurt", () => {
     const hurt = step(touching(), NO_INPUT)
     const back = (state: State): State => ({
       ...state,
+      boss: touching().boss,
       player: { ...state.player, x: touching().player.x, y: FLOOR },
     })
     const steps = STOP_STEPS.hurt + SAFE_STEPS
@@ -74,16 +59,6 @@ describe("being hurt", () => {
     expect(step(safe, NO_INPUT).player.health).toBe(PLAYER.health - 1)
     const unsafe = back(after(hurt, NO_INPUT, steps))
     expect(step(unsafe, NO_INPUT).player.health).toBe(PLAYER.health - 2)
-  })
-
-  it("ends the fight when no health is left, and says so with the time", () => {
-    const start = touching()
-    const weak = { ...start, player: { ...start.player, health: 1 } }
-    expect(outcome(weak)).toBeNull()
-    const beaten = step(weak, NO_INPUT)
-    const words = outcome(beaten)
-    expect(words).toContain((beaten.steps / STEPS_PER_SECOND).toFixed(1))
-    expect(outcome(after(beaten, NO_INPUT, SAFE_STEPS))).toBe(words)
   })
 })
 

@@ -5,6 +5,11 @@ import { betweenWalls, FLOOR } from "./arena"
 
 export const BOSS = { reach: 70, health: 120 } as const
 
+const HIGH_UP = -2 * BOSS.reach
+const ENTER_STEPS = 95
+/** How long it stays where it came down before it goes on. */
+const LANDED_STEPS = 58
+const ENTER_SPEED = 2800 / STEPS_PER_SECOND
 const REST_STEPS = 55
 const ANGRY_REST_STEPS = 34
 const SIGN_STEPS = 46
@@ -28,8 +33,8 @@ export type Boss = Readonly<{
   x: number
   y: number
   health: number
-  /** It rests, then gives the sign of an attack, and then does it. */
-  act: "rest" | "sign" | "attack"
+  /** It comes in from above. Then it rests, gives the sign of an attack, and then does it. */
+  act: "enter" | "rest" | "sign" | "attack"
   /** The attack that it does, or did last. */
   attack: Attack | null
   /** It does the same attack for the second time. */
@@ -50,13 +55,13 @@ export type Boss = Readonly<{
 
 export const newBoss = (x: number, seed: number): Boss => ({
   x,
-  y: FLOOR - BOSS.reach,
+  y: HIGH_UP,
   health: BOSS.health,
-  act: "rest",
+  act: "enter",
   attack: null,
   isAgain: false,
   toCome: [],
-  stepsLeft: REST_STEPS,
+  stepsLeft: ENTER_STEPS,
   facing: -1,
   speed: 0,
   target: x,
@@ -73,6 +78,13 @@ export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 /** How long its sign is to be seen. */
 export const signSteps = ({ isAgain }: Pick<Boss, "isAgain">) =>
   isAgain ? SIGN_AGAIN_STEPS : SIGN_STEPS
+
+const enter = (boss: Boss): Boss => {
+  const stepsLeft = boss.stepsLeft - 1
+  const height = Math.max(0, stepsLeft - LANDED_STEPS) * ENTER_SPEED
+  const y = Math.max(HIGH_UP, FLOOR - BOSS.reach - height)
+  return { ...boss, y, stepsLeft, act: stepsLeft === 0 ? "rest" : "enter" }
+}
 
 /** The other way than the first time, or into the columns that were free. */
 const beginAgain = (boss: Boss): Boss => ({
@@ -171,6 +183,7 @@ const beginAttack = (boss: Boss): Boss => ({
 
 /** What it does next. It begins nothing if there is no player to fight. */
 export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
+  if (boss.act === "enter") return enter(boss)
   if (boss.act === "attack") return attack(boss)
   if (boss.act === "rest") {
     if (boss.stepsLeft > 0) return { ...boss, stepsLeft: boss.stepsLeft - 1 }

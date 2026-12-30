@@ -27,11 +27,16 @@ import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 /** How long everything stands still, so that a heavy blow is felt. */
 export const STOP_STEPS = { hurt: 8, angry: 20, end: 24 } as const
 
+/** How long the last blow is watched before the words come. */
+export const END_STEPS = 100
+
 export type State = Readonly<{
   /** How long the fight took so far. */
   steps: number
   /** For how many steps everything still stands still. */
   stopped: number
+  /** How long ago the fight ended. */
+  stepsOver: number
   player: Player
   boss: Boss
   bullets: readonly Bullet[]
@@ -42,6 +47,7 @@ export type State = Readonly<{
 export const begin = (seed: number): State => ({
   steps: 0,
   stopped: 0,
+  stepsOver: 0,
   player: newPlayer(FIELD.width / 4),
   boss: newBoss((FIELD.width * 3) / 4, seed),
   bullets: [],
@@ -49,7 +55,8 @@ export const begin = (seed: number): State => ({
   stones: [],
 })
 
-const isOver = ({ player, boss }: State) =>
+/** Whether one of the two is beaten. */
+export const isOver = ({ player, boss }: State) =>
   player.health === 0 || boss.health === 0
 
 const shootOn = (state: State): State => {
@@ -84,8 +91,10 @@ const strike = (state: State): State => {
   return { ...state, stopped: STOP_STEPS.hurt, player: hurt(player, met.x) }
 }
 
+/** Without a player to fight, the boss begins nothing more. */
 const moveBoss = (state: State, playerX: number | null): State => {
-  const boss = stepBoss(state.boss, playerX)
+  const isBeaten = state.boss.health === 0
+  const boss = isBeaten ? state.boss : stepBoss(state.boss, playerX)
   const waves = runOn(state.waves)
   const stones = fallOn(state.stones)
   return {
@@ -118,6 +127,7 @@ const rest = (state: State, input: GameInput): State => {
   if (state.stopped > 0) return { ...state, stopped: state.stopped - 1 }
   return {
     ...moveBoss(state, null),
+    stepsOver: state.stepsOver + 1,
     player: stepPlayer(state.player, input),
     bullets: flyOn(state.bullets),
   }
@@ -127,7 +137,7 @@ export const step = (state: State, input: GameInput): State =>
   isOver(state) ? rest(state, input) : fight(state, input)
 
 export const outcome = (state: State): string | null => {
-  if (!isOver(state)) return null
+  if (state.stepsOver < END_STEPS) return null
   const seconds = (state.steps / STEPS_PER_SECOND).toFixed(1)
   return state.boss.health === 0
     ? `You broke the Millstone in ${seconds} seconds`
