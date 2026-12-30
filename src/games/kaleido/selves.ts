@@ -2,9 +2,9 @@ import { Container, Graphics } from "pixi.js"
 import { angleOf, pointAt, type Point } from "./polar"
 import { distance, ORBIT } from "./sim/circle"
 
-/** A star, the only shape on the screen that curves in between its points. */
-const STAR = [0, -24, 7, -7, 20, 0, 7, 7, 0, 21, -7, 7, -20, 0, -7, -7]
-const RIGHT_HALF = [0, -24, 7, -7, 20, 0, 7, 7, 0, 21]
+/** A star, the only such shape on the screen. It is longest the way that it goes. */
+const STAR = [0, -26, 9, -9, 34, 0, 9, 9, 0, 24, -9, 9, -34, 0, -9, -9]
+const RIGHT_HALF = [0, -26, 9, -9, 34, 0, 9, 9, 0, 24]
 const DARK = "#07060c"
 
 /** What a self looks like: a star of light, or only its outline if not yet real. */
@@ -68,12 +68,23 @@ export const createStars = (isReal: boolean) => {
   }
 }
 
+/** It is darker behind a self, so that it stands out from any glass. */
+export const drawShades = (graphics: Graphics, stars: readonly Star[]) => {
+  for (const { point } of stars) {
+    graphics
+      .circle(point.x, point.y, 42)
+      .fill({ color: DARK, alpha: 0.35 })
+      .circle(point.x, point.y, 32)
+      .fill({ color: DARK, alpha: 0.45 })
+  }
+}
+
 /** Shows which of the selves is steered. */
 export const createMark = () =>
   new Graphics()
-    .circle(0, 0, 32)
+    .circle(0, 0, 41)
     .stroke({ width: 7, color: DARK, alpha: 0.7 })
-    .circle(0, 0, 32)
+    .circle(0, 0, 41)
     .stroke({ width: 3, color: "#c8f6ff" })
 
 /** The way that each self has just come, thinner the longer ago. */

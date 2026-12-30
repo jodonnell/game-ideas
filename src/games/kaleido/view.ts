@@ -10,6 +10,7 @@ import { angleOf, pointAt } from "./polar"
 import {
   createMark,
   createStars,
+  drawShades,
   drawWakes,
   onCircle,
   onTheWay,
@@ -73,6 +74,7 @@ export const createView = (field: Container): View<State> => {
     .circle(0, 0, ORBIT)
     .stroke({ width: 1.5, color: "#a9c4f2", alpha: 0.6 })
   const danger = new Graphics()
+  /** What is under the stones: the shades and wakes of the selves. */
   const wakes = new Graphics()
   const mark = createMark()
   const ghosts = createStars(false)
@@ -229,6 +231,7 @@ export const createView = (field: Container): View<State> => {
       mark.visible = stage > 0
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
       wakes.clear()
+      drawShades(wakes, real)
       if (!now.hit) {
         const way = [...trail.slice(0, -1), place]
         drawWakes(
