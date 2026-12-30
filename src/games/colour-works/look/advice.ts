@@ -11,6 +11,7 @@ import {
   lakeAt,
   neighbour,
   rowOf,
+  SIDES,
   type Side,
 } from "../sim/ground"
 import { PARTS } from "../sim/picture"
@@ -194,13 +195,16 @@ const fullMixerFor = (
 ): number | null => {
   const source = sourceOf(things, inletOf(part), "left")
   const { wrong } = parts[part]
-  if (source === null || things[source]?.kind !== "mixer" || !wrong) return null
+  const mixer = source === null ? null : things[source]
+  if (source === null || mixer?.kind !== "mixer" || !wrong) return null
   const { wants } = PARTS[part]
   const isSpoilt = (["red", "yellow", "blue"] as const).some(
     (paint) => wrong[paint] > 0 && wants[paint] === 0,
   )
   if (isSpoilt) return null
-  return feedsOf(things, source).length === 3 ? source : null
+  const { fork } = mixer
+  const taken = feedsOf(things, source).length + (fork ? 2 : 1)
+  return taken === SIDES.length ? source : null
 }
 
 /** Points to the next part to paint, but not to how. */
