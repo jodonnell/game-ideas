@@ -68,6 +68,7 @@ export const SOUNDS = {
   light: sound(
     [240, 90, 0.08, 0.13, "square"],
     [1400, 500, 0.03, 0.07, "sawtooth"],
+    [190, 65, 0.09, 0.17, "sine"],
   ),
   heavy() {
     crunch(5, 0.09, 0.03)
@@ -97,7 +98,8 @@ export const SOUNDS = {
   shoot: sound([1300, 420, 0.22, 0.12]),
   warn: {
     lunge: sound([180, 520, 0.3, 0.2, "sine"]),
-    swing: sound([620, 780, 0.22, 0.05, "square"]),
+    // A blade is drawn: the hardest blow is not the one to miss.
+    swing: sound([620, 780, 0.26, 0.09, "square"], [1860, 2340, 0.3, 0.07]),
     cast: sound([500, 1500, 0.6, 0.09, "sine"]),
   },
   intoBattle: sound(
