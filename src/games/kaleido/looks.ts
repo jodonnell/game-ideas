@@ -48,7 +48,7 @@ export const LOOKS: readonly Look[] = [
     wonder: "none",
     ripples: 9,
     swirl: 0,
-    panes: ["#101a5c", "#241f8a", "#0c3f7a", "#46209a"],
+    panes: ["#1c3cb8", "#5a2ed0", "#0a86a0", "#8a2cc4"],
     paint: ["#22d8a8", "#9a5cff"],
   },
   {
