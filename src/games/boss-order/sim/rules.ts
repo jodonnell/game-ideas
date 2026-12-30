@@ -1,7 +1,14 @@
 import { FIELD } from "@/src/sim/field"
 import type { GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { BOSS, isInBoss, newBoss, stepBoss, type Boss } from "./boss"
+import {
+  BOSS,
+  hasSlammed,
+  isInBoss,
+  newBoss,
+  stepBoss,
+  type Boss,
+} from "./boss"
 import { bulletFrom, flyOn, type Bullet } from "./bullets"
 import {
   FIRE_STEPS,
@@ -12,6 +19,7 @@ import {
   stepPlayer,
   type Player,
 } from "./player"
+import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 
 /** How long everything stands still, so that a heavy blow is felt. */
 export const STOP_STEPS = { hurt: 8, end: 24 } as const
@@ -24,6 +32,7 @@ export type State = Readonly<{
   player: Player
   boss: Boss
   bullets: readonly Bullet[]
+  waves: readonly Wave[]
 }>
 
 export const begin = (_seed: number): State => ({
@@ -32,6 +41,7 @@ export const begin = (_seed: number): State => ({
   player: newPlayer(FIELD.width / 4),
   boss: newBoss((FIELD.width * 3) / 4),
   bullets: [],
+  waves: [],
 })
 
 const isOver = ({ player, boss }: State) =>
@@ -50,29 +60,40 @@ const shootOn = (state: State): State => {
   }
 }
 
+/** Lets whatever touches the player hurt them. */
 const strike = (state: State): State => {
-  const { player, boss } = state
-  if (player.safe > 0 || !isTouching(player, boss, BOSS.reach)) return state
+  const { player, boss, waves } = state
+  if (player.safe > 0) return state
+  const dangers = [
+    { x: boss.x, y: boss.y, reach: BOSS.reach },
+    ...waves.map(({ x, y }) => ({ x, y, reach: WAVE.reach })),
+  ]
+  const met = dangers.find((each) => isTouching(player, each, each.reach))
+  if (!met) return state
+  return { ...state, stopped: STOP_STEPS.hurt, player: hurt(player, met.x) }
+}
+
+const moveBoss = (state: State, playerX: number | null): State => {
+  const boss = stepBoss(state.boss, playerX)
+  const waves = runOn(state.waves)
   return {
     ...state,
-    stopped: STOP_STEPS.hurt,
-    player: hurt(player, boss.x),
+    boss,
+    waves: hasSlammed(state.boss, boss)
+      ? [...waves, ...wavesFrom(boss)]
+      : waves,
   }
 }
 
 const fight = (state: State, input: GameInput): State => {
   const steps = state.steps + 1
-  const player = listen(state.player, input)
+  const listening = listen(state.player, input)
   if (state.stopped > 0) {
-    return { ...state, steps, player, stopped: state.stopped - 1 }
+    const stopped = state.stopped - 1
+    return { ...state, steps, player: listening, stopped }
   }
-  const moved = {
-    ...state,
-    steps,
-    player: stepPlayer(player, input),
-    boss: stepBoss(state.boss, player.x),
-  }
-  const shot = shootOn(moved)
+  const player = stepPlayer(listening, input)
+  const shot = shootOn(moveBoss({ ...state, steps, player }, player.x))
   const next = isOver(shot) ? shot : strike(shot)
   return isOver(next) ? { ...next, stopped: STOP_STEPS.end } : next
 }
@@ -81,9 +102,8 @@ const fight = (state: State, input: GameInput): State => {
 const rest = (state: State, input: GameInput): State => {
   if (state.stopped > 0) return { ...state, stopped: state.stopped - 1 }
   return {
-    ...state,
+    ...moveBoss(state, null),
     player: stepPlayer(state.player, input),
-    boss: stepBoss(state.boss, null),
     bullets: flyOn(state.bullets),
   }
 }

@@ -84,6 +84,82 @@ describe("rolling", () => {
   })
 })
 
+const run = (way: number): GameInput => ({
+  ...NO_INPUT,
+  move: { x: way, y: 0 },
+})
+
+/** Plays until the boss lands from its leap. */
+const untilSlam = (start: State, hands: (state: State) => GameInput) => {
+  let now = start
+  while (now.waves.length === 0) now = step(now, hands(now))
+  return now
+}
+
+describe("leaping", () => {
+  it("comes down where the player was as it leapt, with a wave each way", () => {
+    const start = about("leap")
+    const slam = untilSlam(start, () => NO_INPUT)
+    expect(slam.boss.x).toBeCloseTo(start.player.x)
+    expect(slam.boss.y).toBe(FLOOR - BOSS.reach)
+    expect(slam.waves.map(({ direction }) => direction)).toEqual([-1, 1])
+  })
+
+  it("shows where it will come down before it does", () => {
+    const start = about("leap")
+    let now = start
+    while (now.boss.act === "sign") {
+      now = step(now, run(1))
+      expect(now.boss.target).toBe(now.player.x)
+    }
+    const { target } = now.boss
+    expect(untilSlam(now, () => run(1)).boss.x).toBeCloseTo(target)
+  })
+
+  it("goes over whoever stands in between", () => {
+    const start = about("leap")
+    let now = start
+    while (now.boss.act === "sign") now = step(now, NO_INPUT)
+    const x = (now.boss.x + now.player.x) / 2
+    now = { ...now, player: { ...now.player, x } }
+    expect(untilSlam(now, () => NO_INPUT).player.health).toBe(PLAYER.health)
+  })
+
+  it("hurts whoever stays where they are", () => {
+    expect(isHurtBy(about("leap"), () => NO_INPUT)).toBe(true)
+  })
+
+  /** Out from under it, and over the wave. */
+  const dodge = (state: State) => {
+    const { player, waves, boss } = state
+    if (!player.isStanding) return holdJump
+    const isWaveNear = waves.some(({ x }) => Math.abs(x - player.x) < 90)
+    if (isWaveNear) return jump
+    const isUnder = Math.abs(boss.target - player.x) < 3 * BOSS.reach
+    return boss.act === "attack" && isUnder ? run(1) : NO_INPUT
+  }
+
+  it.each([BOSS.reach, FIELD.width / 4, FIELD.width / 2])(
+    "can be run away from at %d, and its wave jumped over",
+    (x) => {
+      const start = about("leap")
+      const player = { ...start.player, x }
+      let now = untilSlam({ ...start, player }, dodge)
+      const isPast = ({ player: { x }, waves }: State) =>
+        waves.every((wave) => (wave.x - x) * wave.direction > BOSS.reach)
+      while (!isPast(now)) now = step(now, dodge(now))
+      expect(now.player.health).toBe(PLAYER.health)
+    },
+  )
+
+  it("sends waves that hurt whoever doesn't jump", () => {
+    const slam = untilSlam(about("leap"), dodge)
+    let now = slam
+    while (now.waves.length > 0) now = step(now, NO_INPUT)
+    expect(now.player.health).toBe(slam.player.health - 1)
+  })
+})
+
 describe("the boss", () => {
   it("turns to the player for a roll, unless a wall is in the way", () => {
     const next = (x: number, playerX: number) => {

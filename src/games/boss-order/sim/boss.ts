@@ -8,7 +8,10 @@ const REST_STEPS = 55
 const SIGN_STEPS = 46
 const ROLL_SPEED = 640 / STEPS_PER_SECOND
 
-export type Attack = "roll"
+const LEAP_STEPS = 52
+const LEAP_HEIGHT = 380
+
+export type Attack = "roll" | "leap"
 
 export type Boss = Readonly<{
   /** Its middle: it is a wheel. */
@@ -19,9 +22,11 @@ export type Boss = Readonly<{
   act: "rest" | "sign" | "attack"
   /** The attack that it does, or did last. */
   attack: Attack
-  /** How long it still rests or gives its sign. */
+  /** How long it still rests, gives its sign, or is in the air. */
   stepsLeft: number
   facing: 1 | -1
+  /** Where its leap comes down. */
+  target: number
 }>
 
 export const newBoss = (x: number): Boss => ({
@@ -32,6 +37,7 @@ export const newBoss = (x: number): Boss => ({
   attack: "roll",
   stepsLeft: REST_STEPS,
   facing: -1,
+  target: x,
 })
 
 export const isInBoss = ({ x, y }: Vector, boss: Boss) =>
@@ -59,9 +65,16 @@ const wayToRoll = ({ x }: Boss, playerX: number): 1 | -1 => {
     : towards
 }
 
-const beginSign = (boss: Boss, playerX: number): Boss => ({
+/** Its leap comes down where the player is until it begins. */
+const aim = (boss: Boss, playerX: number): Boss => ({
   ...boss,
+  target: betweenWalls(playerX, BOSS.reach),
+})
+
+const beginSign = (boss: Boss, playerX: number): Boss => ({
+  ...aim(boss, playerX),
   act: "sign",
+  attack: boss.attack === "roll" ? "leap" : "roll",
   stepsLeft: signSteps(boss),
   facing: wayToRoll(boss, playerX),
 })
@@ -71,10 +84,34 @@ const roll = (boss: Boss): Boss => {
   return rolled.x === boss.x ? beginRest(boss) : rolled
 }
 
+const leap = (boss: Boss): Boss => {
+  const stepsLeft = boss.stepsLeft - 1
+  const progress = 1 - stepsLeft / LEAP_STEPS
+  const leapt = {
+    ...boss,
+    stepsLeft,
+    x: boss.x + (boss.target - boss.x) / boss.stepsLeft,
+    y: FLOOR - BOSS.reach - LEAP_HEIGHT * 4 * progress * (1 - progress),
+  }
+  return stepsLeft === 0 ? beginRest(leapt) : leapt
+}
+
+const ATTACKS = { roll, leap }
+
 /** What it does next. It begins nothing if there is no player to fight. */
 export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
-  if (boss.act === "attack") return roll(boss)
-  if (boss.stepsLeft > 0) return { ...boss, stepsLeft: boss.stepsLeft - 1 }
-  if (boss.act === "sign") return roll({ ...boss, act: "attack" })
-  return playerX === null ? boss : beginSign(boss, playerX)
+  const attack = ATTACKS[boss.attack]
+  if (boss.act === "attack") return attack(boss)
+  if (boss.act === "rest") {
+    if (boss.stepsLeft > 0) return { ...boss, stepsLeft: boss.stepsLeft - 1 }
+    return playerX === null ? boss : beginSign(boss, playerX)
+  }
+  const aimed = playerX === null ? boss : aim(boss, playerX)
+  return boss.stepsLeft > 0
+    ? { ...aimed, stepsLeft: boss.stepsLeft - 1 }
+    : attack({ ...aimed, act: "attack", stepsLeft: LEAP_STEPS })
 }
+
+/** Whether it has just come down from a leap. */
+export const hasSlammed = (before: Boss, now: Boss) =>
+  before.act === "attack" && before.attack === "leap" && now.act !== "attack"
