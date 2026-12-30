@@ -147,7 +147,6 @@ export const step = (state: State, input: GameInput): State =>
 
 export const outcome = (state: State): string | null => {
   const hasWon = state.boss.health === 0
-  if (!isOver(state)) return null
   if (state.stepsOver < (hasWon ? END_STEPS.won : END_STEPS.lost)) return null
   const seconds = (state.steps / STEPS_PER_SECOND).toFixed(1)
   return hasWon

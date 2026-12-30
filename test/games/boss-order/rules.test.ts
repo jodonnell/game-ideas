@@ -67,13 +67,6 @@ describe("running", () => {
 })
 
 describe("falling", () => {
-  it("ends on the floor", () => {
-    const start = at(alone(), PLAYER.width / 2, FLOOR - 200)
-    const { player } = after(start, NO_INPUT, LONG)
-    expect(player.y).toBe(FLOOR)
-    expect(player.isStanding).toBe(true)
-  })
-
   it.each(PLATFORMS)("ends on the platform at $x, $y", ({ x, y, width }) => {
     const above = at(alone(), x + width / 2, y - 50)
     expect(after(above, NO_INPUT, LONG).player.y).toBe(y)

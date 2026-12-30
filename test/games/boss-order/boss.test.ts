@@ -276,9 +276,9 @@ describe("bringing down stones", () => {
 })
 
 /** The attacks that the boss begins with. */
-const firstAttacks = (seed: number, count: number, health?: number) => {
+const firstAttacks = (seed: number, count: number) => {
   const attacks: Boss[] = []
-  let boss: Boss = { ...begun(seed).boss, health: health ?? BOSS.health }
+  let { boss } = begun(seed)
   while (attacks.length < count) {
     const next = stepBoss(boss, FIELD.width / 2)
     if (next.act === "sign" && boss.act !== "sign") attacks.push(next)
@@ -313,20 +313,17 @@ describe("the order of its attacks", () => {
 describe("the boss below half its health", () => {
   const low = BOSS.health / 2 - 1
 
-  /** What it does from the beginning of a sign until it rests. */
-  const doings = (start: State) => {
-    const boss: Boss[] = []
+  /** The boss as it begins each sign, until it rests. */
+  const signs = (start: State) => {
     let now = start.boss
+    const found = [now]
     while (now.act !== "rest") {
-      boss.push(now)
-      now = stepBoss(now, FIELD.width / 4)
+      const next = stepBoss(now, FIELD.width / 4)
+      if (next.act === "sign" && now.act !== "sign") found.push(next)
+      now = next
     }
-    return boss
+    return found
   }
-  const signs = (start: State) =>
-    doings(start).filter(
-      ({ act }, i, all) => act === "sign" && all[i - 1]?.act !== "sign",
-    )
 
   it.each(["roll", "leap", "stones"] as const)(
     "does its %s twice, each after a sign",

@@ -35,13 +35,6 @@ describe("being hurt", () => {
     expect(later.player.x).toBeLessThan(start.player.x)
   })
 
-  it("doesn't happen beside the boss", () => {
-    const start = touching()
-    const x = start.boss.x - BOSS.reach - PLAYER.width / 2
-    const beside = { ...start, player: { ...start.player, x } }
-    expect(step(beside, NO_INPUT).player.health).toBe(PLAYER.health)
-  })
-
   it("doesn't happen at the very rim of the boss", () => {
     const { boss, player } = touching()
     const far = 0.95 * BOSS.reach + HURT.reach

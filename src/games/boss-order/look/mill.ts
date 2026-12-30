@@ -68,7 +68,7 @@ export const drawTimber = () => {
   return timber
 }
 
-/** One full sack, that stands on the floor at (0, 0). */
+/** One full sack, that stands at (x, y). */
 const drawSack = (sacks: Graphics, x: number, y: number, size: number) => {
   const at = (px: number, py: number) => [x + px * size, y + py * size] as const
   sacks

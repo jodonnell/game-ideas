@@ -410,12 +410,10 @@ export const createBossLook = () => {
       const hurt = 1 - now.health / BOSS.health
       cracks.clear()
       if (angry) {
-        const glow = 0.75 + 0.25 * Math.sin(time * 0.15)
         const light = isBreaking(now) ? COLORS.eye : COLORS.danger
         drawCracks(cracks, CRACKS.length, light)
-        cracks.alpha = glow
+        cracks.alpha = 0.75 + 0.25 * Math.sin(time * 0.15)
       } else {
-        cracks.alpha = 1
         drawCracks(cracks, Math.floor(hurt * 6), COLORS.stoneDark)
       }
 

@@ -143,7 +143,7 @@ export const createView = (field: Container): View<State> => {
   /** Which way the player ran in the last step, or 0. */
   let ranTo = 0
   const showShots = (before: State, now: State) => {
-    if (now.player.untilShot === FIRE_STEPS && before.stopped === 0) {
+    if (now.player.untilShot === FIRE_STEPS) {
       sounds.play("shoot")
     }
     if (now.boss.health === before.boss.health) return
@@ -238,7 +238,7 @@ export const createView = (field: Container): View<State> => {
       // They push off as they set out or turn round.
       dust(x - way * 14, y, 4, way > 0 ? Math.PI + 0.4 : -0.4, 5)
     }
-    if (before.stopped === 0) ranTo = way
+    ranTo = way
     if (hasJumped(before.player, now.player)) {
       sounds.play("jump")
       dust(x, y, 5, UP, 3)
@@ -341,7 +341,6 @@ export const createView = (field: Container): View<State> => {
     }
     if (next.health === 0) {
       const { stepsOver } = now
-      if (stepsOver === before.stepsOver) return
       if (stepsOver === 1) sounds.play("breaking")
       if (stepsOver < BREAK_STEPS) {
         shakeBy(0.15 + (0.5 * stepsOver) / BREAK_STEPS)
@@ -383,7 +382,6 @@ export const createView = (field: Container): View<State> => {
       }
       return
     }
-    if (before.stopped > 0) return
     if (hasEntered(last, next)) slam(x, 1)
     if (peeksFor(next) > 0) {
       if (peeksFor(next) === PEEK.steps - PEEK.comes) sounds.play("peek")
@@ -509,19 +507,18 @@ export const createView = (field: Container): View<State> => {
 
   return {
     onStep(before, now) {
-      const isStill = before.stopped > 0
       steps += 1
       shake = Math.max(0, shake - 0.035)
       show(flash, flash.alpha * 0.86)
       sounds.step()
       music.step(now)
+      hud.onStep(now)
+      if (before.stopped > 0) return
       showShots(before, now)
       showPlayer(before, now)
-      if (!isStill) showDodge(before, now)
+      showDodge(before, now)
       showBoss(before, now)
       showStones(before, now)
-      hud.onStep(now)
-      if (isStill) return
       time += 1
       const hasBroken = now.boss.health === 0 && now.stepsOver >= BREAK_STEPS
       player.onStep(before.player, now.player, hasBroken)
@@ -545,10 +542,13 @@ export const createView = (field: Container): View<State> => {
           ? Math.min(1, (now.stepsOver + part) / BREAK_STEPS)
           : 0
       arena.draw(part, at)
-      const lost = now.player.health === 0 ? (now.stepsOver + part) / 60 : 0
+      const lost =
+        now.player.health === 0 ? Math.min(1, (now.stepsOver + part) / 60) : 0
       const darkness =
-        breaking < 1 ? Math.max(0.8 * breaking * 3, 0.55 * lost, dusk) : 0
-      show(dark, Math.min(lost > 0 ? 0.55 : 0.8, darkness))
+        breaking < 1
+          ? Math.max(Math.min(0.8, 2.4 * breaking), 0.55 * lost, dusk)
+          : 0
+      show(dark, darkness)
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)
@@ -566,8 +566,9 @@ export const createView = (field: Container): View<State> => {
           ? 0
           : smooth(breaking) * Math.max(0, 1 - since / BACK_STEPS)
       const size = 1 + CLOSER * near
-      const seen = (at: number, whole: number) =>
-        Math.max(whole * (1 - size), Math.min(0, whole / 2 - at * size))
+      // With that in the middle, but never past the edges of the field.
+      const seen = (middle: number, whole: number) =>
+        Math.max(whole * (1 - size), Math.min(0, whole / 2 - middle * size))
       world.scale.set(size)
       world.position.set(
         seen(now.boss.x, FIELD.width) + Math.sin(shaking * 1.9) * shaken,

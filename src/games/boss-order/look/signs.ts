@@ -75,7 +75,6 @@ const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
   const length = marks[1] - marks[0]
   const isPast = (place: number) => (boss.x - place) * boss.facing > -1
   const left = boss.act === "attack" ? marks.filter((x) => !isPast(x)) : marks
-  if (left.length === 0) return
   // All that it passes through, as wide as it is: what is under it is free.
   const path = left.flatMap((mark) =>
     Array.from({ length: 21 }, (_, i) => ({
@@ -283,7 +282,6 @@ export const createSigns = () => {
           )
           .fill({ color: COLORS.outline, alpha: 0.7 * near })
       }
-      const isStill = before.stopped > 0
       for (const { x, y, wait } of now.stones) {
         const from = before.stones.find((each) => each.x === x)?.y ?? y
         const at = between(from, y, alpha)
@@ -299,11 +297,11 @@ export const createSigns = () => {
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }
       for (const { x, y, direction } of now.waves) {
-        const at = isStill ? x : x - direction * WAVE_SPEED * (1 - alpha)
+        const at = x - direction * WAVE_SPEED * (1 - alpha)
         drawWave(view, at, y, direction, time)
       }
       for (const { x, y, direction } of now.bullets) {
-        const at = isStill ? x : x - direction * BULLET_SPEED * (1 - alpha)
+        const at = x - direction * BULLET_SPEED * (1 - alpha)
         view
           .roundRect(at - 15, y - 5, 30, 10, 5)
           .fill(COLORS.player)
