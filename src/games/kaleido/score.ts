@@ -18,37 +18,81 @@ const KEYS = [0, 3, 5, -4, -2, 1]
 const keyOf = ({ stage, run }: Pick<Moment, "stage" | "run">) =>
   KEYS[(stage + run) % KEYS.length]
 
+type Tune = readonly (readonly [sixteenth: number, degree: number])[]
 /**
- * The tune of a bar, as a sixteenth and a step above the root for each note. A run
- * has one of them.
+ * A run sings one of these: a call, its answer, and a close that comes to rest. The
+ * notes are steps above the root of the bar, and each rings until the next.
  */
-const TUNES: readonly (readonly (readonly [number, number])[])[] = [
-  [
-    [0, 0],
-    [3, 2],
-    [6, 4],
-    [8, 3],
-    [10, 2],
-    [14, 0],
-  ],
-  [
-    [0, 4],
-    [3, 2],
-    [6, 0],
-    [10, 2],
-    [12, 3],
-    [14, 2],
-  ],
-  [
-    [0, 0],
-    [2, 0],
-    [3, 4],
-    [6, 2],
-    [8, 4],
-    [11, 3],
-    [14, 1],
-  ],
+const TUNES: readonly Readonly<{ call: Tune; answer: Tune; close: Tune }>[] = [
+  {
+    call: [
+      [0, 0],
+      [3, 2],
+      [6, 4],
+      [12, 3],
+      [14, 2],
+    ],
+    answer: [
+      [0, 4],
+      [6, 3],
+      [8, 2],
+      [12, 1],
+    ],
+    close: [
+      [0, 4],
+      [3, 3],
+      [6, 2],
+      [8, 0],
+    ],
+  },
+  {
+    call: [
+      [0, 4],
+      [2, 4],
+      [6, 2],
+      [8, 3],
+      [10, 4],
+    ],
+    answer: [
+      [0, 2],
+      [2, 2],
+      [6, 0],
+      [8, 1],
+      [10, 2],
+    ],
+    close: [
+      [0, 4],
+      [4, 2],
+      [8, 0],
+    ],
+  },
+  {
+    call: [
+      [0, 0],
+      [4, 4],
+      [7, 3],
+      [10, 2],
+    ],
+    answer: [
+      [0, 2],
+      [4, 4],
+      [7, 1],
+      [10, 0],
+    ],
+    close: [
+      [0, 2],
+      [3, 3],
+      [6, 4],
+      [8, 4],
+    ],
+  },
 ]
+/** What is sung in a bar. The last of a stage closes the tune. */
+const sungIn = ({ run, stage }: Moment, bar: number) => {
+  const { call, answer, close } = TUNES[run % TUNES.length]
+  if (bar === stageAt(stage).bars - 1) return close
+  return bar % 2 ? answer : call
+}
 /** The tune in a mirror. With what it mirrors, it is always in harmony. */
 const mirrored = (degree: number) => 4 - degree
 
@@ -75,11 +119,8 @@ type Moment = Readonly<{
 }>
 
 /** Plays all that begins in one sixteenth. Each stage adds to the one before. */
-export const playMoment = (
-  play: Instruments,
-  desk: Desk,
-  { stage, sixteenth, at, length, run }: Moment,
-) => {
+export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
+  const { stage, sixteenth, at, length, run } = moment
   const bar = Math.floor(sixteenth / PER_BAR)
   const inBar = sixteenth % PER_BAR
   const inBeat = sixteenth % PER_BEAT
@@ -107,7 +148,7 @@ export const playMoment = (
   }
   if (!isBreak) {
     if (inBeat === 2) play.hat(desk.drums, at, 0.3)
-    if (stage > 0 && inBeat % 2 === 1) play.hat(desk.drums, at, 0.13, 0.02)
+    if (inBeat % 2 === 1) play.hat(desk.drums, at, 0.13, 0.02)
     if (stage > 1 && inBeat === 2) play.hat(desk.drums, at, 0.16, 0.14)
     if (stage > 0 && inBar % 8 === 4) play.clap(desk.drums, at, 0.42)
     if (left <= 8 && (left <= 4 || inBeat % 2 === 0)) {
@@ -117,25 +158,29 @@ export const playMoment = (
     if (stage > 4 && (inBar === 7 || inBar === 11 || inBar === 14)) {
       play.kick(desk.drums, at, 0.4)
     }
-    const isBass = stage === 0 ? inBeat === 2 : inBeat !== 0
-    if (isBass && left > 4) {
-      const jump = stage > 0 && inBeat === 3 ? 12 : 0
+    if (inBeat !== 0 && left > 4) {
+      const jump = inBeat === 3 ? 12 : 0
       play.bass(desk.pumped, at, note(0) - 24 + jump, length * 1.4, 0.24)
     }
   }
 
-  const tune = TUNES[run % TUNES.length]
-  const sung = tune.find(([when]) => when === inBar)
-  if (sung && (stage > 0 || bar > 0 || run > 0)) {
-    const [, degree] = sung
-    play.glass(desk.voices[0], at, note(degree) + 12, 0.22)
+  const tune = sungIn(moment, bar)
+  const nth = tune.findIndex(([when]) => when === inBar)
+  if (nth >= 0) {
+    const degree = tune[nth][1]
+    const until = tune[nth + 1]?.[0] ?? PER_BAR
+    const rings = Math.max(0.4, (until - inBar) * length * 1.3)
+    // It stays in one place while the roots leap, so that it goes in small steps.
+    const low = root > 3 ? root - 7 : root
+    const sing = (step: number) => key + inScale(low + step)
+    play.glass(desk.voices[0], at, sing(degree) + 12, 0.22, rings)
     if (stage > 0) {
-      play.glass(desk.voices[1], at, note(mirrored(degree)) + 12, 0.2)
+      play.glass(desk.voices[1], at, sing(mirrored(degree)) + 12, 0.2, rings)
     }
     if (stage > 1) {
-      play.pluck(desk.voices[2], at, note(mirrored(degree) + 7), 0.13)
+      play.pluck(desk.voices[2], at, sing(mirrored(degree) + 7), 0.13)
     }
-    if (stage > 3) play.pluck(desk.voices[0], at, note(degree), 0.16)
+    if (stage > 3) play.pluck(desk.voices[0], at, sing(degree), 0.16)
   }
   if (stage > 1 && !isBreak) {
     const steps = [0, 2, 4, 7, 9, 7, 4, 2]
