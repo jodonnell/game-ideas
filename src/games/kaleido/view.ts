@@ -160,24 +160,29 @@ export const createView = (field: Container): View<State> => {
     }
   }
 
+  /** Paint blooms in the symmetry of the glass, from one radius outwards. */
+  const bloom = (inner: number, apart: number) => {
+    for (let i = 0; i < 12; i += 1) {
+      const radius = inner + i * apart
+      const from = Math.random() * 7
+      const color = i % 2 ? 1 : 0
+      const width = Math.max(apart * 0.5, radius * 0.12)
+      glass.paint({ from, to: from + 0.4, radius, width, color })
+    }
+  }
+
   const onHit = ({ hit, place, lasted }: State) => {
     if (!hit) return
     const self = selvesAt(place, beatAt(lasted).stage)[hit.self]
     const at = pointAt(angleOf(self), ORBIT)
     splinters.burst({ at, count: 46, speed: 11, size: 13, color: "#ffffff" })
     splinters.burst({ at, count: 18, speed: 7, size: 10, color: "#ffb13d" })
+    bloom(40, 14)
     punch = 1
   }
   const onCrack = (state: State, stage: number) => {
     glass.change(stage, tiltAt(stage))
-    // The paint blooms in the new symmetry.
-    for (let i = 0; i < 12; i += 1) {
-      const radius = 130 + i * 48
-      const from = Math.random() * 7
-      const color = i % 2 ? 1 : 0
-      const width = radius * 0.12
-      glass.paint({ from, to: from + 0.4, radius, width, color })
-    }
+    bloom(130, 48)
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)
       splinters.burst({ at, count: 16, speed: 6, size: 9, color: "#5cc8f0" })
@@ -317,9 +322,11 @@ export const createView = (field: Container): View<State> => {
         )
         music?.goOn(now.lasted, now.shapes, ways)
       }
+      // At the end all that was drawn in rushes out again.
+      const out = 0.15 - (isCalm.matches ? 0 : 9 * Math.exp(-now.over / 7))
       const pace = isCalm.matches ? 0.3 : surge(beat)
       if (renderer) {
-        glass.step(renderer, now.hit ? 0.15 : pace, now.hit ? 0.5 : 1)
+        glass.step(renderer, now.hit ? out : pace, now.hit ? 0.75 : 1)
       }
     },
   }
