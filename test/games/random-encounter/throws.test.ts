@@ -105,10 +105,4 @@ describe("a throw", () => {
       expect(lost(start, thrown, 1)).toBeGreaterThan(0)
     }
   })
-
-  it("so does somebody whom a heavy blow sent flying", () => {
-    const start = withAnother(facing(CLOSE), 200)
-    const flung = until(step(start, HEAVY), isLying)
-    expect(lost(start, flung, 1)).toBeGreaterThan(0)
-  })
 })

@@ -22,6 +22,12 @@ const play = (seed: number, choose: (state: State) => GameInput) => {
   return seen
 }
 
+/** Everybody but the player is beaten. */
+const won = (state: State): State => ({
+  ...state,
+  enemies: state.enemies.map((each) => ({ ...each, health: 0 })),
+})
+
 const attacksAtOnce = ({ enemies, player }: State) =>
   enemies.map((each) => ({ ...each, rest: 0, x: player.x + 150 }))
 
@@ -50,12 +56,7 @@ describe("the three fights", () => {
     )
     expect(starts.map(({ enemies }) => enemies.length)).toEqual([1, 2, 3])
     const hurt = { ...begin(1), player: { ...begin(1).player, health: 20 } }
-    const beaten = {
-      ...hurt,
-      enemies: hurt.enemies.map((each) => ({ ...each, health: 0 })),
-    }
-    let now: State = beaten
-    while (now.fight === 0) now = step(now, NO_INPUT)
+    const now = until(won(hurt), ({ fight }) => fight === 1)
     expect(now.player.health).toBeGreaterThan(20)
     expect(now.player.health).toBeLessThan(begin(1).player.health)
   })
@@ -91,19 +92,13 @@ describe("the three fights", () => {
     const winding = (from: State) =>
       until(from, ({ enemies }) => enemies[0].act === "lunge").enemies[0].since
     const start = begin(1)
-    const won = { ...start, enemies: [{ ...start.enemies[0], health: 0 }] }
-    const next = until(won, ({ fight }) => fight === 1)
+    const next = until(won(start), ({ fight }) => fight === 1)
     expect(winding(start)).toBeLessThan(winding(next))
   })
 
   it("leave the winner standing there, whatever is pressed", () => {
-    const start = begin(1)
-    const won = {
-      ...start,
-      enemies: start.enemies.map((each) => ({ ...each, health: 0 })),
-    }
     const said = { ...push(1), primary: LIGHT.primary }
-    const seen = [step(won, said)]
+    const seen = [step(won(begin(1)), said)]
     while (seen[seen.length - 1].fight === 0) {
       seen.push(step(seen[seen.length - 1], said))
     }
@@ -116,8 +111,7 @@ describe("the three fights", () => {
 
   it("give no more health back than there was", () => {
     const start = begin(1)
-    const won = { ...start, enemies: [{ ...start.enemies[0], health: 0 }] }
-    const next = until(won, ({ fight }) => fight === 1)
+    const next = until(won(start), ({ fight }) => fight === 1)
     expect(next.player.health).toBe(start.player.health)
   })
 
@@ -129,11 +123,7 @@ describe("the three fights", () => {
 
   it("are lost if both sides fall at once", () => {
     const start = begin(1)
-    const none = {
-      ...start,
-      player: { ...start.player, health: 0 },
-      enemies: [{ ...start.enemies[0], health: 0 }],
-    }
+    const none = won({ ...start, player: { ...start.player, health: 0 } })
     const last = until(none, (now) => outcome(now) !== null)
     expect(outcome(last)).toMatch(/beaten/i)
   })
