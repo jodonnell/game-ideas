@@ -125,6 +125,18 @@ export const knightPose = (knight: Fighter, mood: Mood): Pose => {
   }
   if (hasWon) {
     const pump = Math.sin(clock * 0.16) * 8
+    // Between two cheers, he leans on his sword and laughs.
+    if (Math.sin(clock * 0.03) > 0.1) {
+      return {
+        ...READY,
+        hipY: 39 + pump / 3,
+        lean: -0.16,
+        nod: -0.2,
+        handBackX: 34,
+        handBackY: 66 + pump / 3,
+        tool: -1.5,
+      }
+    }
     return {
       ...READY,
       hipY: 41 + pump / 4,

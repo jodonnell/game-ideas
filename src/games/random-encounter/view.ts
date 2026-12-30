@@ -5,6 +5,7 @@ import { createBackdrop } from "./draw/backdrop"
 import { createCamera } from "./draw/camera"
 import { createEffects } from "./draw/effects"
 import { createFigure, type Figure } from "./draw/figure"
+import { gloating } from "./draw/gloat"
 import { createHud } from "./draw/hud"
 import { createMenu } from "./draw/menu"
 import { createMessage } from "./draw/message"
@@ -122,9 +123,11 @@ export const createView = (field: Container): View<State> => {
       backdrop.draw(under)
       // In a new fight, nobody comes from where they were in the last one.
       const from = all(before.fight === now.fight ? before : now)
-      const fighters = all(now).map((each, i) =>
-        arriving(between(from[i], each, alpha), since + alpha),
-      )
+      const isLost = now.player.health === 0
+      const fighters = all(now).map((each, i) => {
+        const at = arriving(between(from[i], each, alpha), since + alpha)
+        return isLost ? gloating(at, now.player, now.decided + alpha) : at
+      })
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
       // Nothing but the blow is to be seen then, nor signs once it is decided.

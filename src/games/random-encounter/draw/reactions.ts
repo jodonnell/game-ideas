@@ -5,11 +5,14 @@ import { LAST_FIGHT } from "../sim/fights"
 import { AFTERWARDS, LAST_STOP, type State } from "../sim/rules"
 import type { Backdrop } from "./backdrop"
 import { INTO, type Camera } from "./camera"
+import { isBouncing } from "./gloat"
 import { STARTLED } from "./saying"
 import type { Effects } from "./effects"
 import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
 
+/** After a while, the winners are only to be seen. */
+const QUIET = 330
 /** The calm that is left as one sees the health that was given back */
 const GIVEN_AT = 22
 
@@ -196,6 +199,27 @@ export const createReactions = (
         steps: LAST_STOP + 8,
       })
       if (!isWon) SOUNDS.beaten()
+    }
+    const isLost = now.player.health === 0
+    // The mage has fireworks for such an evening, and a slime its fun.
+    if (isLost && now.decided > 60) {
+      const mage = now.enemies.find(
+        ({ kind, health }) => kind === "mage" && health > 0,
+      )
+      if (mage && now.decided % 42 === 0) {
+        const [x, y] = [mage.x + Math.sin(now.decided) * 90, -176]
+        const color = now.decided % 84 === 0 ? "#ff6fd0" : "#ffcf5c"
+        effects.ring(x, y, 62, color)
+        effects.sparks(x, y, 1, 9, color)
+        effects.sparks(x, y, -1, 9, color)
+      }
+      const slime = now.enemies.find(
+        ({ kind, health }) => kind === "slime" && health > 0,
+      )
+      if (slime && isBouncing(now.decided)) {
+        effects.dust(now.player.x, 4)
+        if (now.decided < QUIET) SOUNDS.jump()
+      }
     }
     const isLast = now.fight === LAST_FIGHT
     if (now.decided > 0 && now.player.health > 0) {
