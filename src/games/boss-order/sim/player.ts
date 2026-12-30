@@ -22,10 +22,12 @@ export const FIRE_STEPS = 10
 /** For how long nothing can hurt them again after a hit. */
 export const SAFE_STEPS = 80
 /** For how long a hit throws them back. */
-export const KNOCKED_STEPS = 12
-const KNOCK_SPEED = { x: 320 / STEPS_PER_SECOND, up: 420 / STEPS_PER_SECOND }
+export const KNOCKED_STEPS = 14
+const KNOCK_SPEED = { x: 430 / STEPS_PER_SECOND, up: 420 / STEPS_PER_SECOND }
 /** A stick pushed less than this far to a side is only pushed up or down. */
 const PUSHED = 0.3
+/** Pushed further down than this, they drop through a platform. */
+const DOWN = 0.7
 
 export type Player = Readonly<{
   /** The middle of their feet. */
@@ -68,11 +70,17 @@ export const newPlayer = (x: number): Player => ({
 })
 
 /** What feet at `x` land on as they go down from one height to another. */
-const landingAt = (x: number, from: number, to: number): number | null => {
+const landingAt = (
+  x: number,
+  from: number,
+  to: number,
+  dropsThrough: boolean,
+): number | null => {
   const reach = PLAYER.width / 2
-  const tops = PLATFORMS.filter(
-    (each) => x + reach > each.x && x - reach < each.x + each.width,
-  ).map(({ y }) => y)
+  const platforms = dropsThrough ? [] : PLATFORMS
+  const tops = platforms
+    .filter((each) => x + reach > each.x && x - reach < each.x + each.width)
+    .map(({ y }) => y)
   const met = [...tops, FLOOR].filter((top) => from <= top && to >= top)
   return met.length === 0 ? null : Math.min(...met)
 }
@@ -112,11 +120,11 @@ const jump = (player: Player, { primary }: GameInput): Player => {
   return { ...player, jumpWanted: player.jumpWanted - 1, fallSpeed }
 }
 
-const fall = (player: Player): Player => {
+const fall = (player: Player, { move }: GameInput): Player => {
   const fallSpeed =
     player.fallSpeed + (player.fallSpeed < 0 ? GRAVITY.up : GRAVITY.down)
   const y = player.y + fallSpeed
-  const landing = landingAt(player.x, player.y, y)
+  const landing = landingAt(player.x, player.y, y, move.y > DOWN)
   return landing === null
     ? {
         ...player,
@@ -155,7 +163,7 @@ export const hurt = (player: Player, by: number): Player => ({
 
 export const stepPlayer = (before: Player, input: GameInput): Player => {
   const player = { ...before, safe: Math.max(0, before.safe - 1) }
-  return shoot(fall(jump(run(player, input), input)), input)
+  return shoot(fall(jump(run(player, input), input), input), input)
 }
 
 /** What can be hurt is a little smaller than what is seen. */

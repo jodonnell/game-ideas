@@ -27,6 +27,12 @@ const LONG = 10 * STEPS_PER_SECOND
 const right = run(1)
 const left = run(-1)
 
+/** A fight in which the boss never comes. */
+const alone = (): State => {
+  const start = begin(1)
+  return { ...start, boss: { ...start.boss, stepsLeft: Infinity } }
+}
+
 const at = (state: State, x: number, y: number): State => ({
   ...state,
   player: { ...state.player, x, y },
@@ -34,7 +40,7 @@ const at = (state: State, x: number, y: number): State => ({
 
 describe("running", () => {
   it("goes at full speed at once, and stops at once", () => {
-    const start = begin(1)
+    const start = alone()
     const one = step(start, right)
     const two = step(one, right)
     expect(one.player.x).toBeGreaterThan(start.player.x)
@@ -45,20 +51,20 @@ describe("running", () => {
   })
 
   it("is as fast with up or down held too, or a stick pushed partly", () => {
-    const start = begin(1)
+    const start = alone()
     const partly = { ...NO_INPUT, move: { x: 0.6, y: 0.6 } }
     expect(step(start, partly).player.x).toBe(step(start, right).player.x)
   })
 
   it("faces the way it last went", () => {
-    const start = begin(1)
+    const start = alone()
     expect(step(start, left).player.facing).toBe(-1)
     expect(after(step(start, left), NO_INPUT, 5).player.facing).toBe(-1)
     expect(step(start, right).player.facing).toBe(1)
   })
 
   it("stops at the walls", () => {
-    const start = begin(1)
+    const start = alone()
     expect(after(start, left, LONG).player.x).toBe(PLAYER.width / 2)
     expect(after(start, right, LONG).player.x).toBe(
       FIELD.width - PLAYER.width / 2,
@@ -68,27 +74,35 @@ describe("running", () => {
 
 describe("falling", () => {
   it("ends on the floor", () => {
-    const start = at(begin(1), PLAYER.width / 2, FLOOR - 200)
+    const start = at(alone(), PLAYER.width / 2, FLOOR - 200)
     const { player } = after(start, NO_INPUT, LONG)
     expect(player.y).toBe(FLOOR)
     expect(player.isStanding).toBe(true)
   })
 
   it.each(PLATFORMS)("ends on the platform at $x, $y", ({ x, y, width }) => {
-    const above = at(begin(1), x + width / 2, y - 50)
+    const above = at(alone(), x + width / 2, y - 50)
     expect(after(above, NO_INPUT, LONG).player.y).toBe(y)
+  })
+
+  it("goes on through a platform while down is held", () => {
+    const [{ x, y, width }] = PLATFORMS
+    const down = { ...NO_INPUT, move: { x: 0, y: 1 } }
+    const start = at(alone(), x + width / 2, y)
+    expect(step(start, down).player.y).toBeGreaterThan(y)
+    expect(after(start, down, LONG).player.y).toBe(FLOOR)
   })
 
   it("begins past the edge of a platform", () => {
     const [{ x, y }] = PLATFORMS
-    const { player } = after(at(begin(1), x + 10, y), left, LONG)
+    const { player } = after(at(alone(), x + 10, y), left, LONG)
     expect(player.y).toBe(FLOOR)
   })
 })
 
 /** How far up a jump goes with the button held for some steps. */
 const jumpHeight = (heldSteps: number) => {
-  let now = step(begin(1), jump)
+  let now = step(alone(), jump)
   let top = now.player.y
   for (let i = 1; !now.player.isStanding; i += 1) {
     now = step(now, i < heldSteps ? holdJump : NO_INPUT)
@@ -105,16 +119,16 @@ describe("jumping", () => {
   })
 
   it("goes up for a tap that is shorter than a step", () => {
-    expect(step(begin(1), tapJump).player.y).toBeLessThan(FLOOR)
+    expect(step(alone(), tapJump).player.y).toBeLessThan(FLOOR)
   })
 
   it("isn't done again by keeping the button down", () => {
-    const landed = after(step(begin(1), jump), holdJump, LONG)
+    const landed = after(step(alone(), jump), holdJump, LONG)
     expect(landed.player.isStanding).toBe(true)
   })
 
   it("can't be done in the air", () => {
-    const falling = after(at(begin(1), 640, 0), NO_INPUT, LEDGE_STEPS + 1)
+    const falling = after(at(alone(), 640, 0), NO_INPUT, LEDGE_STEPS + 1)
     expect(step(falling, jump).player.fallSpeed).toBeGreaterThan(0)
   })
 
@@ -129,12 +143,12 @@ describe("jumping", () => {
 
   it("goes up through a platform, and lands on it", () => {
     const [{ x, y, width }] = PLATFORMS
-    const below = at(begin(1), x + width / 2, FLOOR)
+    const below = at(alone(), x + width / 2, FLOOR)
     expect(after(step(below, jump), holdJump, LONG).player.y).toBe(y)
   })
 
   it("still counts if it is pressed just before landing", () => {
-    const falling = at(begin(1), 640, FLOOR - 250)
+    const falling = at(alone(), 640, FLOOR - 250)
     const untilLanding = (state: State) => {
       let steps = 0
       for (let now = state; !now.player.isStanding || steps === 0; steps += 1) {
@@ -153,7 +167,7 @@ describe("jumping", () => {
 
   it("still counts just after leaving a ledge, but not later", () => {
     const [{ x, y }] = PLATFORMS
-    let now = step(at(begin(1), x, y), NO_INPUT)
+    let now = step(at(alone(), x, y), NO_INPUT)
     while (now.player.isStanding) now = step(now, left)
     expect(step(now, jump).player.fallSpeed).toBeLessThan(0)
     const late = after(now, NO_INPUT, LEDGE_STEPS)
@@ -163,7 +177,7 @@ describe("jumping", () => {
 
 describe("shooting", () => {
   it("fires again and again while the button is held", () => {
-    const start = begin(1)
+    const start = alone()
     expect(step(start, NO_INPUT).bullets).toHaveLength(0)
     expect(step(start, shoot).bullets).toHaveLength(1)
     expect(after(start, shoot, 2).bullets).toHaveLength(1)
@@ -172,14 +186,14 @@ describe("shooting", () => {
 
   it("works with either of two buttons, and with a short tap", () => {
     const { use } = shoot
-    expect(
-      step(begin(1), { ...NO_INPUT, secondary: use }).bullets,
-    ).toHaveLength(1)
-    expect(step(begin(1), tapShot).bullets).toHaveLength(1)
+    expect(step(alone(), { ...NO_INPUT, secondary: use }).bullets).toHaveLength(
+      1,
+    )
+    expect(step(alone(), tapShot).bullets).toHaveLength(1)
   })
 
   it("sends a bullet straight ahead, until it is out of the arena", () => {
-    const fired = step(step(begin(1), left), shoot)
+    const fired = step(step(alone(), left), shoot)
     const next = step(fired, NO_INPUT)
     expect(next.bullets[0].x).toBeLessThan(fired.bullets[0].x)
     expect(next.bullets[0].y).toBe(fired.bullets[0].y)
