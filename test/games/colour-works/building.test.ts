@@ -941,6 +941,29 @@ describe("undoing", () => {
     expect(has(undo(mixed), BLUE)).toBe(true)
   })
 
+  it("leaves the paint of a line alone that the undone one crossed", () => {
+    const wait = Array(20 * BELT_STEPS).fill({})
+    const line = drag(START, SHORE, at(12, rowOf(SHORE)))
+    const middle = at(10, rowOf(SHORE))
+    const cross = [10, 10].map((column, i) => at(column, 4 * i))
+    const crossed = play(drag(line, ...cross), ...wait)
+    expect(read(crossed, middle)).toContain("+")
+    const after = neighbour(middle, "right")!
+    for (const cell of [middle, after]) {
+      const blobs = blobsAt(crossed.factory, cell)
+      expect(blobs.length).toBeGreaterThan(0)
+      expect(blobsAt(undo(crossed).factory, cell).length).toBe(blobs.length)
+    }
+  })
+
+  it("remembers nothing of a line that was pulled all the way back", () => {
+    const [first, second] = [at(10, 5), at(14, 5)]
+    const one = click(START, first)
+    const state = drag(one, at(10, 9), second, at(10, 9))
+    expect(count(state)).toBe(1)
+    expect(count(undo(state))).toBe(0)
+  })
+
   it("remembers nothing of a hand that changed nothing", () => {
     const state = remove(click(START, A), RIGHT)
     expect(count(undo(play(state, {})))).toBe(0)

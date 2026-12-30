@@ -1,4 +1,14 @@
-import { EMPTY, hasWay, isTaken, mixer, pump, type Thing } from "./factory"
+import {
+  EMPTY,
+  hasWay,
+  isTaken,
+  laneFrom,
+  mixer,
+  pump,
+  type Lane,
+  type Mixer,
+  type Thing,
+} from "./factory"
 import {
   centreOf,
   clockwise,
@@ -6,7 +16,9 @@ import {
   lakeAt,
   lakeBeside,
   neighbour,
+  opposite,
   SIDES,
+  type Side,
 } from "./ground"
 import { put, freeSide, type Things } from "./turning"
 
@@ -50,44 +62,78 @@ export const click = (things: Things, cell: number): Things => {
   return spot === null ? things : put(things, spot, clicked(things, spot))
 }
 
-const exitsOf = (thing: Thing | null): string => {
-  if (thing?.kind === "pump") return `pump ${thing.to}`
-  const lanes = thing?.kind === "belt" ? thing.lanes : thing ? [thing] : []
-  const ways = lanes.map(({ to, fork }) => `${to}/${fork?.to}`)
-  return `${thing?.kind} ${ways.join()}`
+/** The ways out of a thing. A belt has one or two for each of its lanes. */
+const exitsOf = (thing: Thing | null): readonly Side[] => {
+  if (!thing) return []
+  const lanes = thing.kind === "belt" ? thing.lanes : [thing]
+  return SIDES.filter((side) =>
+    lanes.some((lane) =>
+      "fork" in lane ? hasWay(lane, side) : lane.to === side,
+    ),
+  )
 }
 
-/** The cells that paint goes through from some others on, without those. */
-const downFrom = (things: Things, starts: readonly number[]) => {
-  const found = new Set<number>()
-  const way = [...starts]
-  for (const cell of way) {
-    const thing = things[cell]
-    const exits = thing?.kind === "belt" ? thing.lanes : thing ? [thing] : []
-    for (const side of SIDES) {
-      const ahead = neighbour(cell, side)
-      const isOut = exits.some((exit) =>
-        "fork" in exit ? hasWay(exit, side) : exit.to === side,
-      )
-      if (!isOut || ahead === null || found.has(ahead)) continue
-      if (!isTaken(things, cell, side)) continue
-      found.add(ahead)
-      way.push(ahead)
-    }
+/** The lanes and mixers that get paint by what is new since then. */
+const fedByNew = (things: Things, before: Things) => {
+  const found = new Set<Lane | Mixer>()
+  const isNew = (cell: number) => (side: Side) =>
+    things[cell]?.kind !== before[cell]?.kind ||
+    !exitsOf(before[cell]).includes(side)
+  const way = things.flatMap((thing, cell) =>
+    exitsOf(thing)
+      .filter(isNew(cell))
+      .map((side) => ({ cell, side })),
+  )
+  // An array goes on to what is added to it on the way.
+  for (const { cell, side } of way) {
+    const ahead = neighbour(cell, side)
+    const thing = ahead === null ? null : things[ahead]
+    if (ahead === null || !thing || !isTaken(things, cell, side)) continue
+    const fed = thing.kind === "belt" ? laneFrom(thing, opposite(side)) : thing
+    if (!fed || !("fork" in fed) || found.has(fed)) continue
+    found.add(fed)
+    way.push(
+      ...SIDES.filter((out) => hasWay(fed, out)).map((out) => ({
+        cell: ahead,
+        side: out,
+      })),
+    )
   }
   return found
 }
+
+const isSameWay = (a: Lane, b: Lane) =>
+  a.to === b.to && a.fork?.to === b.fork?.to
+
+/** Whether two things lead the same ways, wherever their paint is. */
+const isSameThing = (a: Thing | null, b: Thing | null): boolean =>
+  a?.kind === "belt" && b?.kind === "belt"
+    ? a.lanes.length === b.lanes.length &&
+      a.lanes.every((lane, i) => isSameWay(lane, b.lanes[i]))
+    : a?.kind === b?.kind && exitsOf(a).join() === exitsOf(b).join()
+
+export const isSameFactory = (a: Things, b: Things): boolean =>
+  a.every((thing, cell) => isSameThing(thing, b[cell]))
 
 /**
  * Puts back what stood there before. The paint goes on, but for what is on the
  * way from the things that go now: they may have brought it.
  */
 export const restore = (things: Things, before: Things): Things => {
-  const isOther = (cell: number) =>
-    exitsOf(before[cell]) !== exitsOf(things[cell])
-  const gone = things.flatMap((_, cell) => (isOther(cell) ? [cell] : []))
-  const touched = downFrom(things, gone)
-  return before.map((thing, cell) =>
-    isOther(cell) || touched.has(cell) ? thing : things[cell],
-  )
+  const fed = fedByNew(things, before)
+  return before.map((old, cell) => {
+    const now = things[cell]
+    if (old?.kind === "belt" && now?.kind === "belt") {
+      const laneOf = (lane: Lane) =>
+        now.lanes.find((each) => isSameWay(each, lane) && !fed.has(each)) ??
+        lane
+      const [first, second] = old.lanes
+      return {
+        ...old,
+        lanes: second ? [laneOf(first), laneOf(second)] : [laneOf(first)],
+      }
+    }
+    const isFed = now?.kind === "mixer" && fed.has(now)
+    return isSameThing(old, now) && !isFed ? now : old
+  })
 }

@@ -1,6 +1,6 @@
 import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { click, restore } from "./building"
+import { click, isSameFactory, restore } from "./building"
 import { beginDrag, dragTo, endDrag, joinOf } from "./laying"
 import type { Drag } from "./turning"
 import { clear, clearLine } from "./clearing"
@@ -185,16 +185,19 @@ const sweep = (state: State, { secondary }: GameInput): State => {
   }
 }
 
-/** Remembers how it was before the first change that a hand makes. */
+/** Remembers how it was before a hand changes anything, if that stays changed. */
 const keep = (before: State, state: State): State => {
   const { things } = before.factory
   const hasChanged = state.factory.things !== things
-  const past =
-    hasChanged && !before.isKept
-      ? [...before.past, things].slice(-MOST_UNDONE)
-      : before.past
-  const isBusy = state.drag !== null || state.sweep !== null
-  return { ...state, past, isKept: isBusy && (before.isKept || hasChanged) }
+  const isNew = hasChanged && !before.isKept
+  const past = isNew
+    ? [...before.past, things].slice(-MOST_UNDONE)
+    : before.past
+  const isKept = before.isKept || hasChanged
+  if (state.drag || state.sweep) return { ...state, past, isKept }
+  const last = past.at(-1)
+  const isBack = isKept && last && isSameFactory(last, state.factory.things)
+  return { ...state, past: isBack ? past.slice(0, -1) : past, isKept: false }
 }
 
 const undo = (state: State, { use }: GameInput): State => {
