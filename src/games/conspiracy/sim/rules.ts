@@ -302,6 +302,8 @@ const answer = (state: State, action: Action): State => {
     dodges: [...state.dodges, dodge],
     notes: [
       ...state.notes,
+      // Where the melody has a rest, there is still something to be heard.
+      ...(cue.tones.length === 0 ? playIdle(action, now) : []),
       ...withBassoon(state, playCue(cue, now)),
       ...(action === "strike" ? [clash(cue, now)] : []),
     ],

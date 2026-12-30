@@ -142,6 +142,15 @@ describe("the notes of an action", () => {
     return state.notes.filter(isMelody)
   }
 
+  it("are heard at once, even where the melody has a rest", () => {
+    for (const { cue, at } of perfect.dodges) {
+      const heard = perfect.notes.filter(
+        ({ voice, at: from }) => voice === CUES[cue].action && from === at,
+      )
+      expect(heard.length, `cue ${cue}`).toBeGreaterThan(0)
+    }
+  })
+
   it("begin when the player acts, not when they are due", () => {
     expect(firstNote(() => cue.opens)[0].at).toBe(cue.opens)
     expect(firstNote(() => cue.closes)[0].at).toBe(cue.closes)
