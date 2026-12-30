@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from "pixi.js"
+import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { feedsOf, type Factory } from "../sim/factory"
 import { BLUE, YELLOW, type Colour } from "../sim/colour"
@@ -6,6 +6,7 @@ import { CELL, centreOf, inletOf, neighbour, type Side } from "../sim/ground"
 import type { State } from "../sim/rules"
 import { ease, type Moment } from "./moment"
 import { createPool } from "./pool"
+import { createWords } from "./words"
 
 type Line = readonly Vector[]
 type Hint = Readonly<{
@@ -55,17 +56,17 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
   const isFed = (part: number) => feedsOf(things, inletOf(part)).length > 0
   // They would be in the way of a line that is being laid.
   if (drag) return null
-  const isLearnt = parts.some(({ filled }, part) => part > 0 && filled > 0)
-  if (isLearnt || !isFed(0)) {
-    return isLearnt || parts[0].filled > 0
-      ? null
-      : {
-          words: "Drag from the blue lake to the sky",
-          at: place(12, 3),
-          lines: [toInlet(0, place(4, 1))],
-        }
-  }
+  // Who has got this far needs no more of them.
+  if (parts.some(({ filled }, part) => part > 0 && filled > 0)) return null
   const mixer = things.findLastIndex((thing) => thing?.kind === "mixer")
+  const hasSky = paintInto(things, inletOf(0), "left") === BLUE
+  if (mixer < 0 && !hasSky && parts[0].filled === 0) {
+    return {
+      words: "Drag from the blue lake to the sky",
+      at: place(12, 3),
+      lines: [toInlet(0, place(4, 1))],
+    }
+  }
   if (mixer < 0) {
     return {
       words: "The leaves want green. Click here for a mixer",
@@ -126,11 +127,7 @@ const dashesOf = (line: Line): readonly Vector[] =>
 const createLabel = () => {
   const label = new Container()
   const back = new Graphics()
-  const text = new Text({
-    style: { fontFamily: "Open Sans, sans-serif", fontSize: 19, fill: "white" },
-    anchor: 0.5,
-    resolution: 2,
-  })
+  const text = createWords("", 19, () => write(text.text))
   label.addChild(back, text)
   const write = (words: string) => {
     text.text = words
@@ -140,12 +137,6 @@ const createLabel = () => {
       .roundRect(-width / 2, -height / 2, width, height, height / 2)
       .fill({ color: 0x2a2a30, alpha: 0.92 })
   }
-  // The page's own font may still be on its way.
-  void document.fonts.load('19px "Open Sans"').then(() => {
-    if (label.destroyed) return
-    text.style.fontSize = 19.01
-    write(text.text)
-  })
   return { label, write }
 }
 
