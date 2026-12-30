@@ -81,7 +81,7 @@ export const drawShades = (graphics: Graphics, stars: readonly Star[]) => {
 }
 
 /**
- * A ring of light opens around each new self, so that one is seen to come even where
+ * A star of light opens around each new self, so that one is seen to come even where
  * the player is in front of it. `part` is how much of that is over.
  */
 export const drawBirths = (
@@ -90,12 +90,19 @@ export const drawBirths = (
   part: number,
 ) => {
   if (part >= 1) return
-  const opened = 1 - (1 - part) ** 3
-  for (const { point } of stars) {
-    graphics.circle(point.x, point.y, 24 + 66 * opened).stroke({
+  const large = 1 + 2.6 * (1 - (1 - part) ** 3)
+  for (const { angle, point } of stars) {
+    const [cos, sin] = [large * Math.cos(angle), large * Math.sin(angle)]
+    const points = STAR.map((each, i) =>
+      i % 2
+        ? point.y + STAR[i - 1] * sin + each * cos
+        : point.x + each * cos - STAR[i + 1] * sin,
+    )
+    graphics.poly(points).stroke({
       width: 9 * (1 - part),
       color: "#8fe9ff",
       alpha: 1 - part,
+      join: "round",
     })
   }
 }
