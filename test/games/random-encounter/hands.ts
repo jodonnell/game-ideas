@@ -1,3 +1,4 @@
+import { HABITS, type Enemy } from "@/src/games/random-encounter/sim/enemies"
 import { beginAct, newFighter } from "@/src/games/random-encounter/sim/fighter"
 import { begin, step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
@@ -31,18 +32,18 @@ const PRESSED = { isDown: true, isPressed: true, isReleased: false }
 export const LIGHT: GameInput = { ...NO_INPUT, primary: PRESSED }
 export const HEAVY: GameInput = { ...NO_INPUT, secondary: PRESSED }
 
-/** A slime that does nothing, so far in front of the player. */
-export const facing = (distance: number): State => {
+/** An enemy who does nothing, so far in front of the player. */
+export const facing = (distance: number, kind: Enemy = "slime"): State => {
   const start = begin(1)
-  const slime = newFighter("slime", 1, start.player.x + distance, -1)
-  return { ...start, calm: Infinity, enemies: [slime] }
+  const enemy = newFighter(kind, 1, start.player.x + distance, -1)
+  return { ...start, calm: Infinity, enemies: [enemy] }
 }
 
 /** The same, but the one enemy attacks now, and nobody else does. */
 export const attacking = (state: State, who = 0): State => ({
   ...state,
   enemies: state.enemies.map((each, i) =>
-    i === who ? beginAct(each, "lunge") : each,
+    i === who ? beginAct(each, HABITS[each.kind as Enemy].attack) : each,
   ),
 })
 
@@ -52,13 +53,17 @@ export const doMove = (state: State, input: GameInput) =>
 
 export const THROW: GameInput = { ...NO_INPUT, use: PRESSED }
 
-/** Another slime that does nothing, so far from the player: less than 0 is behind. */
-export const withAnother = (state: State, distance: number): State => ({
+/** Another one who does nothing, so far from the player: less than 0 is behind. */
+export const withAnother = (
+  state: State,
+  distance: number,
+  kind: Enemy = "slime",
+): State => ({
   ...state,
   enemies: [
     ...state.enemies,
     newFighter(
-      "slime",
+      kind,
       state.enemies.length + 1,
       state.player.x + distance,
       distance < 0 ? 1 : -1,

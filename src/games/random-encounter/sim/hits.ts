@@ -20,8 +20,8 @@ const canBeHit = ({ act, grace, kind }: Fighter) =>
   // Who is alone against several isn't hit again before they can do something.
   !(kind === "player" && act === "stunned")
 
-const blocks = ({ act, facing }: Fighter, way: Side) =>
-  act === "guard" && facing !== way
+const blocks = ({ act, facing, hasShield }: Fighter, way: Side) =>
+  facing !== way && (act === "guard" || (hasShield && act !== "stunned"))
 
 /** How fast somebody flies, at least, to knock others over. */
 const FLYING = 4
@@ -72,6 +72,7 @@ export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => ({
   ...beginAct(target, blow.lift > 0 ? "flung" : "stunned"),
   health: Math.max(0, target.health - blow.damage),
   stun: blow.stun,
+  hasShield: target.hasShield && blow.lift === 0,
   vx: way * blow.push,
   rise: blow.lift,
   // Off the floor at once, so that they don't land before they fly
@@ -79,8 +80,8 @@ export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => ({
 })
 
 /** Whoever leaps at someone bounces off them, and is dazed by a block. */
-const bounced = (from: Fighter, isBlocked: boolean): Fighter => ({
-  ...(isBlocked
+const bounced = (from: Fighter): Fighter => ({
+  ...(from.isBlocked
     ? { ...beginAct(from, "stunned"), stun: DAZED }
     : recovering(from)),
   vx: -from.facing * 2,
@@ -110,8 +111,8 @@ export const landBlows = (fighters: readonly Fighter[]) => {
       const attack = attackOf(from)
       if (!attack || from.act === "throw" || !reaches(from, to)) continue
       const isBlocked = blocks(to, from.facing)
-      const after = { ...from, hit: [...from.hit, to.id] }
-      now[i] = attack.leap > 0 ? bounced(after, isBlocked) : after
+      const after = { ...from, isBlocked, hit: [...from.hit, to.id] }
+      now[i] = attack.leap > 0 ? bounced(after) : after
       now[j] = isBlocked
         ? { ...to, vx: (from.facing * attack.push) / 2 }
         : strike(to, attack, from.facing)

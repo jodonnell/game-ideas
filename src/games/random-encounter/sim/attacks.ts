@@ -31,7 +31,8 @@ type Attack = Blow &
 /** Most are done standing. */
 const STANDING = { dash: 0, leap: 0 }
 
-export type AttackName = "light" | "heavy" | "kick" | "throw" | "lunge"
+export type AttackName =
+  "light" | "heavy" | "kick" | "throw" | "lunge" | "swing"
 
 export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   light: {
@@ -107,6 +108,20 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     stop: 7,
     dash: 14,
     leap: 9,
+  },
+  swing: {
+    ...STANDING,
+    windUp: 40,
+    active: 5,
+    recover: 36,
+    reach: 112,
+    low: 0,
+    high: 90,
+    damage: 18,
+    stun: 0,
+    push: 8,
+    lift: 7,
+    stop: 10,
   },
 }
 

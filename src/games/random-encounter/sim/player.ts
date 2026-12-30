@@ -67,13 +67,14 @@ const turned = (
 
 /** What the wish comes to from here, or null if it can't be done yet. */
 const attackFor = (
-  { act, hit, height }: Fighter,
+  { act, hit, height, isBlocked }: Fighter,
   { wish, lights }: Hands,
 ): AttackName | null => {
   if (!wish || wish.what === "jump") return null
   if (act === "free" || act === "guard") return height > 0 ? "kick" : wish.what
   // Light leads on as soon as it has landed.
-  if (act !== "light" || hit.length === 0 || wish.what === "throw") return null
+  const hasLanded = act === "light" && hit.length > 0 && !isBlocked
+  if (!hasLanded || wish.what === "throw") return null
   return wish.what === "light" && lights >= MOST_LIGHTS ? null : wish.what
 }
 

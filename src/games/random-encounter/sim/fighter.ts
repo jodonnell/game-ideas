@@ -2,7 +2,7 @@ import { FIELD } from "@/src/sim/field"
 import { ATTACKS, type AttackName } from "./attacks"
 
 export type Side = -1 | 1
-type Kind = "player" | "slime"
+export type Kind = "player" | "slime" | "knight"
 
 /** What someone is in the middle of. */
 type Act =
@@ -40,6 +40,10 @@ export type Fighter = Readonly<{
   stun: number
   /** Whom their attack has hit already. */
   hit: readonly number[]
+  /** Their attack ran into a block, so it leads into nothing. */
+  isBlocked: boolean
+  /** Stops all that comes from the front, until they are off their feet. */
+  hasShield: boolean
   /** For how long nothing can hit them. */
   grace: number
   /** How long an enemy waits until their next attack. */
@@ -51,6 +55,7 @@ export const BODIES: Readonly<
 > = {
   player: { health: 100, half: 24, tall: 100 },
   slime: { health: 60, half: 34, tall: 56 },
+  knight: { health: 55, half: 30, tall: 116 },
 }
 
 /** How close to the walls anyone can get. */
@@ -83,6 +88,8 @@ export const newFighter = (
   since: 0,
   stun: 0,
   hit: [],
+  isBlocked: false,
+  hasShield: kind === "knight",
   grace: 0,
   rest: 0,
 })
@@ -92,6 +99,7 @@ export const beginAct = (fighter: Fighter, act: Act): Fighter => ({
   act,
   since: 0,
   hit: [],
+  isBlocked: false,
 })
 
 export const attackOf = ({ act }: Fighter) =>
