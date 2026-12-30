@@ -85,7 +85,8 @@ export const createReactions = (
     const attack = attackOf(fighter)
     if (!attack) return
     const { act, since, x, facing, height } = fighter
-    if (act === "light" && since === attack.windUp - 3) SOUNDS.whoosh()
+    const isQuick = act === "light" || act === "kick" || act === "throw"
+    if (isQuick && since === attack.windUp - 3) SOUNDS.whoosh()
     if ((act === "heavy" || act === "swing") && since === attack.windUp - 6) {
       SOUNDS.bigWhoosh()
     }
