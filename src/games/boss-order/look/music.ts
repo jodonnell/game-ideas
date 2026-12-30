@@ -20,48 +20,54 @@ const TUNE = [
 ]
 const pitchOf = (halftones: number) => 55 * 2 ** (halftones / 12)
 
-/** A pounding mill, that goes faster once the boss is angry. */
+type Mood = keyof typeof PACE
+
+/** Near the end, all of it is a third higher. */
+const RAISED = { calm: 0, angry: 0, breaking: 3 } as const
+/** It makes way for the sound of a sign. */
+const HUSHED = 0.45
+
+/** A pounding mill. It gets a tune once the boss is angry. */
 export const createMusic = () => {
   let beat = 0
   let stepsLeft = 0
 
-  const playBeat = (angry: boolean) => {
+  const playBeat = (mood: Mood, loudness: number) => {
     const bar = Math.floor(beat / 8) % 4
     const place = beat % 8
-    const bass = BASS[bar][place]
-    if (bass !== null) {
-      const pitch = pitchOf(bass)
-      playSound({
-        from: pitch,
-        to: pitch,
-        seconds: 0.17,
-        wave: "sawtooth",
-        volume: 0.075,
-      })
+    const hold = (
+      halftones: number,
+      seconds: number,
+      wave: OscillatorType,
+      volume: number,
+    ) => {
+      const pitch = pitchOf(halftones + RAISED[mood])
+      const sound = { from: pitch, to: pitch, seconds, wave }
+      playSound({ ...sound, volume: volume * loudness })
     }
-    if (place % 4 === 0 || (angry && place % 2 === 0)) {
-      playSound({ from: 150, to: 38, seconds: 0.16, wave: "sine", volume: 0.3 })
+    const bass = BASS[bar][place]
+    if (bass !== null) hold(bass, 0.17, "sawtooth", 0.075)
+    const isPounding =
+      place % 4 === 0 ||
+      (mood === "angry" && place % 2 === 0) ||
+      (mood === "breaking" && place !== 7)
+    if (isPounding) {
+      const volume = (mood === "breaking" ? 0.24 : 0.3) * loudness
+      playSound({ from: 150, to: 38, seconds: 0.16, wave: "sine", volume })
     }
     if (place % 4 === 2) {
-      playSound({
-        from: 1900,
-        to: 700,
-        seconds: 0.05,
-        wave: "square",
-        volume: 0.025,
-      })
+      const volume = 0.025 * loudness
+      playSound({ from: 1900, to: 700, seconds: 0.05, wave: "square", volume })
     }
     const note = TUNE[bar][place]
-    if (angry && note !== null) {
-      const pitch = pitchOf(note + 12)
-      playSound({
-        from: pitch,
-        to: pitch,
-        seconds: 0.2,
-        wave: "square",
-        volume: 0.03,
-      })
+    if (note === null) return
+    if (mood === "calm") {
+      // Only hummed, and not at first: the tune is still to come.
+      if (beat >= 32 && place % 4 === 0) hold(note, 0.6, "sine", 0.07)
+      return
     }
+    hold(note + 12, 0.2, "square", 0.03)
+    if (mood === "breaking") hold(note + 24, 0.24, "triangle", 0.05)
   }
 
   return {
@@ -71,10 +77,13 @@ export const createMusic = () => {
       if (isOver || stopped > 0 || boss.act === "enter") return
       stepsLeft -= 1
       if (stepsLeft > 0) return
-      const angry = isAngry(boss)
-      const pace = isBreaking(boss) ? "breaking" : angry ? "angry" : "calm"
-      stepsLeft = PACE[pace]
-      playBeat(angry)
+      const mood = isBreaking(boss)
+        ? "breaking"
+        : isAngry(boss)
+          ? "angry"
+          : "calm"
+      stepsLeft = PACE[mood]
+      playBeat(mood, boss.act === "sign" ? HUSHED : 1)
       beat += 1
     },
   }

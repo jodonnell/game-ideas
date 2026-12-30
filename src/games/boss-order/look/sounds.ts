@@ -133,9 +133,10 @@ const SOUNDS = {
       after: 13,
     },
   ],
+  /** It is over a moment before the boss breaks: then nothing is heard. */
   breaking: [
-    { from: 60, to: 900, seconds: 1.05, wave: "sawtooth", volume: 0.12 },
-    { from: 63, to: 940, seconds: 1.05, volume: 0.2 },
+    { from: 60, to: 900, seconds: 0.72, wave: "sawtooth", volume: 0.12 },
+    { from: 63, to: 940, seconds: 0.72, volume: 0.2 },
   ],
   broken: [
     { from: 200, to: 20, seconds: 1.4, volume: 0.62 },
