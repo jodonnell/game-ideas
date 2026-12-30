@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { begin } from "@/src/games/random-encounter/sim/rules"
+import { begin, step, type State } from "@/src/games/random-encounter/sim/rules"
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT } from "@/src/sim/input"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { after, push, until } from "./hands"
 
 describe("moving", () => {
@@ -22,6 +23,15 @@ describe("moving", () => {
     expect(jumping.player.height).toBeGreaterThan(0)
     const landed = until(jumping, ({ player }) => player.height === 0)
     expect(after(landed, NO_INPUT, 5).player.height).toBe(0)
+  })
+
+  it("needs a moment on the floor before the next jump", () => {
+    const up = push(0, -1)
+    const isDown = ({ player }: State) => player.height === 0
+    const landed = until(step(begin(1), up), isDown)
+    expect(after(landed, up, 3).player.height).toBe(0)
+    const later = after(landed, NO_INPUT, STEPS_PER_SECOND / 2)
+    expect(after(later, up, 3).player.height).toBeGreaterThan(0)
   })
 
   it("jumps once for each push", () => {

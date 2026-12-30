@@ -8,6 +8,8 @@ const WALK = 5
 /** Backwards, with an eye on them */
 const WALK_BACK = 3.5
 const JUMP = 15.5
+/** From one jump to the next: most of it is in the air. Else hopping on would win. */
+const JUMP_AGAIN = 60
 /** A stick is pushed some way only from here on. */
 const PUSHED = 0.4
 /** For how long a press is remembered that can't be done yet. */
@@ -25,9 +27,16 @@ export type Hands = Readonly<{
   wasUp: boolean
   /** How many light ones have followed each other. */
   lights: number
+  /** In how many steps they can jump again. */
+  tired: number
 }>
 
-export const IDLE_HANDS: Hands = { wish: null, wasUp: false, lights: 0 }
+export const IDLE_HANDS: Hands = {
+  wish: null,
+  wasUp: false,
+  lights: 0,
+  tired: 0,
+}
 
 /** W and A at once is a jump, but a stick that isn't held quite level is none. */
 const isUp = ({ move }: GameInput) =>
@@ -54,7 +63,11 @@ export const readHands = (hands: Hands, input: GameInput): Hands => ({
 const forgetInTime = (hands: Hands): Hands => {
   const { wish } = hands
   const isOver = !wish || wish.steps <= 1
-  return { ...hands, wish: isOver ? null : { ...wish, steps: wish.steps - 1 } }
+  return {
+    ...hands,
+    wish: isOver ? null : { ...wish, steps: wish.steps - 1 },
+    tired: Math.max(0, hands.tired - 1),
+  }
 }
 
 /** Which way the player turns. They never turn their back on everybody. */
@@ -120,7 +133,8 @@ export const control = (
     }
   }
   if (player.height > 0) return waiting
-  const isJumping = isFree(player) && hands.wish?.what === "jump"
+  const isJumping =
+    isFree(player) && hands.tired === 0 && hands.wish?.what === "jump"
   // A light one that has landed can be broken off to block.
   const canGuard = !isJumping && (isFree(player) || canLeadOn(player))
   if (canGuard && way !== 0 && isThreatened(player, way, enemies, shots)) {
@@ -136,6 +150,8 @@ export const control = (
       vx: way * (way === facing ? WALK : WALK_BACK),
       rise: isJumping ? JUMP : 0,
     },
-    hands: isJumping ? { ...hands, wish: null } : waiting.hands,
+    hands: isJumping
+      ? { ...hands, wish: null, tired: JUMP_AGAIN }
+      : waiting.hands,
   }
 }
