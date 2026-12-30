@@ -250,16 +250,16 @@ void main() {
   float ripple = pane.edge * life.z - flowed.x * 1.1;
   float soft = min(fwidth(ripple), 0.5);
   float wave = abs(fract(ripple) - 0.5) * 2.0;
-  color *= 1.0 - 0.2 * lit * smoothstep(150.0, 330.0, radius) * smoothstep(0.5 - soft, 0.5 + soft, wave);
+  color *= 1.0 - 0.2 * lit * smoothstep(250.0, 480.0, radius) * smoothstep(0.5 - soft, 0.5 + soft, wave);
 
   // As the look changes, the old panes shrink into nothing and the new ones grow.
   float gone = uOver.y > 0.0 ? 0.0 : 1.0 - smoothstep(0.0, 45.0, abs(radius - uWave));
   float lead = smoothstep(0.02, 0.05, pane.edge - gone * 0.14);
   // Near the circle the lead is fainter, so that its lines aren't in the way there.
-  color *= mix(mix(0.5, 0.08, smoothstep(150.0, 300.0, radius)) * (1.0 - gone), 1.0, lead);
+  color *= mix(mix(0.62, 0.08, smoothstep(170.0, 360.0, radius)) * (1.0 - gone), 1.0, lead);
 
   // It is calm around the circle where the selves are, and black in the middle.
-  color *= mix(0.4, 1.0, smoothstep(130.0, 340.0, radius)) * smoothstep(8.0, 60.0, radius);
+  color *= mix(0.38, 1.0, smoothstep(140.0, 400.0, radius)) * smoothstep(8.0, 60.0, radius);
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
   finalColor = vec4(color * uLight * spot.light, 1.0);
 }
