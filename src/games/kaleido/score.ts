@@ -1,10 +1,14 @@
 import type { Instruments } from "./instruments"
+import { BEYOND, INSIDE_OUT } from "./cuts"
 import { BAR_BEATS, stageAt } from "./sim/stages"
 
 /** The beat is written in sixteenths. */
 export const PER_BEAT = 4
 const PER_BAR = BAR_BEATS * PER_BEAT
 export const perStage = (stage: number) => stageAt(stage).bars * PER_BAR
+
+/** For so many sixteenths before a crack, nothing new sounds. */
+const BREATH = 2
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10]
 /** A step of the scale, in semitones. The scale goes on above and below. */
@@ -40,11 +44,15 @@ const TUNES = [
     close: "2..3..4.4.......",
   },
 ]
-/** What is sung in a bar. The last of a stage closes the tune. */
+/**
+ * What is sung in a bar. The last of a stage closes the tune. Where the picture is
+ * inside out, the others go backwards.
+ */
 const sungIn = ({ run, stage }: Moment, bar: number) => {
   const { call, answer, close } = TUNES[run % TUNES.length]
   if (bar === stageAt(stage).bars - 1) return close
-  return bar % 2 ? answer : call
+  const tune = bar % 2 ? answer : call
+  return stage === INSIDE_OUT ? [...tune].reverse().join("") : tune
 }
 /** The tune in a mirror. With what it mirrors, it is always in harmony. */
 const mirrored = (degree: number) => 4 - degree
@@ -80,11 +88,16 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
   const root = ROOTS[bar]
   const key = keyOf({ stage, run })
   const note = (degree: number) => key + inScale(root + degree)
+  /** A chord fills the bar, but for the breath. */
+  const lastsPad = Math.min(PER_BAR, perStage(stage) - sixteenth - BREATH)
   /** After a crack there is only the tune, before all of it comes back at once. */
   const isBreak = stage > 0 && bar === 0
   const left = perStage(stage) - sixteenth
 
-  if (left === PER_BAR) play.riser(desk.drums, at, left * length, 0.16)
+  if (left === PER_BAR) {
+    play.riser(desk.drums, at, (left - BREATH) * length, 0.16)
+  }
+  if (left <= BREATH) return
 
   if (inBeat === 0 && !isBreak && left > 8) {
     play.kick(desk.drums, at, 0.62)
@@ -92,7 +105,7 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
   }
   if (isBreak && inBar === 0) {
     play.kick(desk.drums, at, 0.7)
-    play.boom(desk.drums, at, 0.55)
+    play.boom(desk.drums, at, 0.75)
   }
   // The pieces ring: up the chord as they come together at the start of a run, and down
   // as they fall.
@@ -111,11 +124,11 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
     if (inBeat % 2 === 1) play.hat(desk.drums, at, 0.13, 0.02)
     if (stage > 1 && inBeat === 2) play.hat(desk.drums, at, 0.16, 0.14)
     if (stage > 0 && inBar % 8 === 4) play.clap(desk.drums, at, 0.42)
-    if (left <= 8 && (left <= 4 || inBeat % 2 === 0)) {
+    if (left <= 8 && (left <= 5 || inBeat % 2 === 0)) {
       play.clap(desk.drums, at, 0.4 - left * 0.035)
     }
-    // From the sixth stage on, the drum stumbles forward.
-    if (stage > 4 && (inBar === 7 || inBar === 11 || inBar === 14)) {
+    // In the last glass, the drum stumbles forward.
+    if (stage === BEYOND - 1 && (inBar === 7 || inBar === 11 || inBar === 14)) {
       play.kick(desk.drums, at, 0.4)
     }
     if (inBeat !== 0 && left > 4) {
@@ -139,15 +152,26 @@ export const playMoment = (play: Instruments, desk: Desk, moment: Moment) => {
     if (stage > 1) {
       play.pluck(desk.voices[2], at, sing(mirrored(degree) + 7), 0.13)
     }
+    if (stage > 2) play.ting(desk.voices[0], at, sing(degree) + 24, 0.07)
     if (stage > 3) play.pluck(desk.voices[0], at, sing(degree), 0.16)
   }
   if (stage > 1 && !isBreak) {
     const steps = [0, 2, 4, 7, 9, 7, 4, 2]
-    play.pluck(desk.pumped, at, note(steps[sixteenth % 8]) + 12, 0.07)
+    play.pluck(desk.pumped, at, note(steps[sixteenth % 8]) + 12, 0.1)
   }
   if (inBar === 0 && (stage > 2 || isBreak)) {
     const chord = [0, 2, 4, 7].map(note)
-    play.pad(desk.pumped, at, chord, PER_BAR * length, 0.05)
+    play.pad(desk.pumped, at, chord, lastsPad * length, 0.05)
+  }
+  // The night is wide: chords high up, and glass that climbs over two octaves.
+  if (stage >= BEYOND) {
+    if (inBar === 0) {
+      const high = [4, 9, 11].map(note)
+      play.pad(desk.pumped, at, high, lastsPad * length, 0.05)
+    }
+    const climbs = [0, 4, 7, 9, 11, 14, 16, 18]
+    const voice = desk.voices[inBar % 3]
+    play.ting(voice, at, note(climbs[sixteenth % 8]) + 12, 0.06)
   }
 }
 
