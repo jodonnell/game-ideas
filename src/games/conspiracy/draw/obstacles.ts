@@ -47,6 +47,13 @@ import { createTroll } from "./troll"
 const WHITE = 0xffffff
 const TONGUE = 0xd8364a
 const GUMS = 0x7a1230
+/** How far the lids of its eyes are down: bored, eager, doubtful, or very tired */
+const LIDS = [
+  [0.75, 0.75],
+  [0, 0],
+  [1.15, 0.15],
+  [1.3, 1.05],
+] as const
 /** The ground yawns. It snaps shut as the runner lands on the other side. */
 const createMouth = (cue: Cue, index: number): Obstacle => {
   const container = new Container()
@@ -66,6 +73,8 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
     all.position.set(i * 36, -16 - i * 5)
     return { all, eye, pupil, lid }
   })
+  const lids =
+    LIDS[CUES.slice(0, index).filter(({ kind }) => kind === "mouth").length % 4]
   const face = new Container()
   face.addChild(...eyes.map(({ all }) => all))
   container.addChild(graphics, face)
@@ -166,14 +175,14 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
       face.visible = shut < 1
       const isLooking = beat < cue.until
       const isPlotting = isWithFriends(beat, cue.at - 3)
-      for (const { pupil, lid } of eyes) {
+      eyes.forEach(({ pupil, lid }, i) => {
         const away = RUNNER_X - (container.x + face.x)
         pupil.x = isPlotting ? 8 : clamp(away / 40, -7, 7)
         pupil.y = isLooking ? 0 : 3
         lid.tint = skin
         // Half closed while it waits, and squeezed as it bites on nothing
-        lid.scale.y = mix(mix(1.9, 0.75, yawn), 2, shut)
-      }
+        lid.scale.y = mix(mix(1.9, lids[i], yawn), 2, shut)
+      })
     },
   }
 }

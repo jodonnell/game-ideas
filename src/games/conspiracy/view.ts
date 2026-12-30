@@ -292,7 +292,11 @@ export const createView = (field: Container): View<State> => {
     shadow.alpha = 0.35 * clamp(1 - height / 260)
     shadow.scale.set(clamp(1 - height / 400, 0.3))
     darkness.draw(GROUND - height, fullness, beat)
-    band.draw(bandOf(now), { x: RUNNER_X, y: GROUND - height }, time, beat)
+    // They duck when the runner does.
+    const { body } = now
+    const isLow = body?.action === "slide" && time < body.until
+    const above = isLow ? GROUND + 58 : GROUND - height
+    band.draw(bandOf(now), { x: RUNNER_X, y: above }, time, beat)
     sparks.draw(time, camera)
 
     const calms = 0.86 ** clamp(time - drawnAt, 0, 6)
