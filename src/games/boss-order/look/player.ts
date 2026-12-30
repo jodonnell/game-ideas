@@ -63,9 +63,9 @@ export const createPlayerLook = () => {
       const isRunning = way !== 0 && now.isStanding
       stretch.goTo(now.isStanding ? 0 : Math.abs(now.fallSpeed) * 0.008, 0.25)
       if (hasLanded(before, now)) {
-        stretch.set(-Math.min(0.32, before.fallSpeed * 0.018))
+        stretch.set(-Math.min(0.4, before.fallSpeed * 0.022))
       } else if (hasJumped(before, now)) {
-        stretch.set(0.28)
+        stretch.set(0.36)
       }
       lean.goTo(isRunning ? 0.24 : way !== 0 ? 0.1 : 0, 0.3)
       sinceShot = now.untilShot > 0 ? 0 : sinceShot + 1
@@ -142,6 +142,8 @@ export const createPlayerLook = () => {
           }
         }
         if (now.isStanding) return { x: side * (lift > 4 ? 4 : 9), y: -5 }
+        // Knees up at the top of a jump.
+        if (Math.abs(now.fallSpeed) < 5) return { x: side * 9 + 3, y: -15 }
         return now.fallSpeed < 0
           ? { x: side > 0 ? 12 : -10, y: side > 0 ? -17 : -2 }
           : { x: side * 13, y: side > 0 ? -10 : -5 }
@@ -215,13 +217,13 @@ export const createPlayerLook = () => {
         .stroke({ color: COLORS.white, width: 6, cap: "round" })
       // The dark between cap and collar, with two bright eyes in it.
       const face = at(7, -40)
-      body.roundRect(face.x - 8, face.y - 6, 17, 12, 6).fill(COLORS.outline)
+      body.roundRect(face.x - 10, face.y - 7, 20, 14, 7).fill(COLORS.outline)
       const isBlinking = time % 170 < 6 || isHurt
       const isAiming = now.untilShot > 0
-      const tall = isBlinking ? 1.5 : isAiming ? 5 : 8
-      for (const side of [-3, 4]) {
+      const tall = isBlinking ? 1.5 : isAiming ? 6 : 10
+      for (const side of [-4, 4]) {
         body
-          .roundRect(face.x + side - 1.5, face.y - tall / 2, 4, tall, 2)
+          .roundRect(face.x + side - 2.5, face.y - tall / 2, 5, tall, 2.5)
           .fill(COLORS.white)
       }
       const band = [onGun(8, -4), onGun(8, 5)] as const
@@ -230,8 +232,8 @@ export const createPlayerLook = () => {
         .lineTo(band[1].x, band[1].y)
         .stroke({ color: COLORS.playerDark, width: 4 })
       if (now.untilShot > FIRE_STEPS - 3) {
-        const end = onGun(36, 0)
-        body.star(end.x, end.y, 4, 18, 5, phase).fill(COLORS.white)
+        const end = onGun(40, 0)
+        body.star(end.x, end.y, 4, 13, 5, phase).fill(COLORS.white)
       }
     },
   }
