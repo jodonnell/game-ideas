@@ -15,6 +15,7 @@ import {
   scatter,
   smooth,
 } from "./shapes"
+import { SPAT_AT } from "./runner"
 import { createTroll } from "./troll"
 
 type Palette = ReturnType<typeof paletteAt>
@@ -81,12 +82,26 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
 
   return {
     container,
-    draw({ beat, camera, palette }) {
+    draw({ beat, camera, palette, state }) {
       container.x = middle - camera
       const yawn = smooth(ramp(beat, cue.at - 4.2, cue.at - 3.2))
-      const shut = ramp(beat, cue.until - 0.12, cue.until + 0.06)
-      const chewing = 0.06 * pulse(beat) * (1 - shut)
-      const open = (0.4 + 0.6 * overshoot(yawn) + chewing) * (1 - shut)
+      const dodge = state.dodges[index]
+      // It bites on whoever walks into it, but they don't taste good.
+      const bitten = dodge?.isHit ? beatAt(dodge.at) : null
+      const lands = cue.until + 0.2
+      const isFull = bitten !== null && beat < mix(bitten, lands, SPAT_AT)
+      const shut =
+        bitten !== null && beat < lands - 0.1
+          ? isFull
+            ? ramp(beat, bitten, bitten + 0.12)
+            : 0.25
+          : ramp(beat, cue.until - 0.12, cue.until + 0.06)
+      const chewing =
+        (isFull ? 0.12 * Math.sin(beat * 30) ** 2 : 0.06 * pulse(beat)) *
+        (isFull ? 1 : 1 - shut)
+      const open =
+        (0.4 + 0.6 * overshoot(yawn) + chewing) *
+        (isFull ? 1 - 0.8 * shut : 1 - shut)
       const half = mix(widest * 0.94, widest * (0.9 + 0.1 * yawn), 1 - shut)
       const deep = 16 + 84 * open
       const lip = GROUND + 1
@@ -267,7 +282,15 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
 
   return {
     container,
-    draw({ beat, camera, palette }) {
+    draw({ beat, camera, palette, state }) {
+      const dodge = state.dodges[index]
+      const lands = dodge?.isHit ? beatAt(dodge.at) : null
+      // It sits down on whoever stands in the way.
+      const press =
+        lands === null
+          ? 0
+          : ramp(beat, lands, lands + 0.08) -
+            ramp(beat, cue.until, cue.until + 0.2)
       const fall = ramp(beat, cue.at - 3.25, cue.at - 3)
       const leave = smooth(ramp(beat, cue.until + 0.35, cue.until + 1.6))
       const bounce = Math.sin(Math.PI * ramp(beat, cue.at - 3, cue.at - 2.6))
@@ -276,7 +299,8 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         GROUND -
         CLEARANCE -
         mix(250, 0, fall ** 2) -
-        14 * bounce -
+        14 * bounce +
+        26 * press -
         420 * leave -
         5 * pulse(beat)
       const skin = mixColors(palette.near, palette.rim, 0.2)

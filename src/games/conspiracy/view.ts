@@ -76,6 +76,8 @@ export const createView = (field: Container): View<State> => {
   let shake = 0
   let memory: ReturnType<typeof createMemory> | null = null
   let overAt: number | null = null
+  /** How many instruments had dropped out from when on */
+  const losses: { from: number; lost: number }[] = []
 
   const placeObstacles = (beat: number) => {
     while (first < CUES.length && CUES[first].until < beat - SEEN_AFTER) {
@@ -202,6 +204,9 @@ export const createView = (field: Container): View<State> => {
     onStep(before, now) {
       performer.onStep(now)
       if (now.replay !== null) return
+      if (now.lost !== before.lost) {
+        losses.push({ from: now.steps, lost: now.lost })
+      }
       const camera = beatAt(now.steps) * BEAT_WIDTH
       for (const note of now.notes.slice(before.notes.length)) {
         band.sound(note.voice, note.force)
@@ -270,19 +275,15 @@ export const createView = (field: Container): View<State> => {
         return
       }
       if (!memory) {
-        memory = createMemory(now, now.end.at)
+        memory = createMemory(now, losses)
         field.addChild(memory.container)
         world.visible = false
         dark.visible = false
       }
       if (now.isOver) overAt ??= now.steps
       const heard = Math.min(now.end.at, now.steps - 1 + alpha - now.replay)
-      memory.draw(
-        heard,
-        now.isOver,
-        overAt === null ? 0 : now.steps + alpha - overAt,
-        beatAt(heard),
-      )
+      const time = now.steps + alpha
+      memory.draw(heard, time, overAt === null ? 0 : time - overAt)
     },
   }
 }

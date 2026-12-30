@@ -1,136 +1,466 @@
-import { Container, Graphics } from "pixi.js"
+import { Container, FillGradient, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
-import type { State } from "../sim/rules"
-import { MARGIN, RIGHT } from "./place"
+import { CUES } from "../sim/course"
+import { bandOf, type State } from "../sim/rules"
+import { BARS, BEATS_PER_BAR } from "../sim/score"
+import { beatAt, stepAt } from "../sim/tempo"
+import { createBand } from "./band"
+import { mixColors } from "./palette"
+import { DANGER, MARGIN, RIGHT } from "./place"
 import { createRunner } from "./runner"
 import { clamp, mix, ramp, scatter, smooth } from "./shapes"
 
-/** How wide a step is while the run is heard again, and how high a half tone. */
+/** The whole piece, in steps. */
+const LENGTH = stepAt(BARS * BEATS_PER_BAR)
+/** How wide a step of time is on the way up, and how high a half tone. */
 const STEP_WIDTH = 4
-const TONE_HEIGHT = 5
-const BASE = 610
-const LOWEST = 30
-const COLORS = { jump: 0x3f8f8a, slide: 0xd99a3d, strike: 0xc8473f }
-const RIM = 0xfff1cf
+const TONE_HEIGHT = 6
+const MIDDLE_TONE = 66
+/** Where the runner is on the screen on the way up, and how large. */
+const PLACE = { x: 480, y: 400 }
+const SIZE = 0.85
+/** Where the whole mountain is in the end: its foot on the left, and its top. */
+const FOOT = { x: 40, y: 690 }
+const TOP = { x: 850, y: 455 }
+const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
+const HEIGHT = (FOOT.y - TOP.y) / WHOLE
 
-type Heard = Readonly<{
-  at: number
-  /** How high it stands. */
-  top: number
-  color: number
-}>
+const COLORS = { jump: 0x6fd9c8, slide: 0xffc24d, strike: 0xff6a5c }
+const DARK = 0x0c0710
+const ROCK = 0x1a1330
 
-const heightOf = (pitch: number) => (pitch - LOWEST) * TONE_HEIGHT
+/** It gets steeper and steeper, as the piece gets faster. */
+const climbAt = (step: number) => HEIGHT * clamp(step / LENGTH, 0, 1.2) ** 1.6
 
-/** What the player played, as a mountain: each note stands as high as it is. */
-const readRun = ({ notes, dodges }: State): readonly Heard[] =>
-  [
-    ...notes.flatMap(({ at, voice, pitches, isWritten }) =>
-      isWritten && (voice === "jump" || voice === "slide" || voice === "strike")
-        ? [{ at, top: heightOf(Math.max(...pitches)), color: COLORS[voice] }]
-        : [],
-    ),
-    // Where they were hit, there is a hole.
-    ...dodges.flatMap(({ at, isHit }) =>
-      isHit ? [{ at, top: 0, color: 0x2a1830 }] : [],
-    ),
-  ].sort((a, b) => a.at - b.at)
+type Stair = Readonly<{ at: number; high: number; cue: number; order: number }>
 
-/** The view while the player hears what they played. */
-export const createMemory = (state: State, ended: number) => {
+/** Each note of the tune is a stair, as high as it sounds. */
+const STAIRS: readonly Stair[] = CUES.flatMap(({ tones }, cue) =>
+  tones.map(({ at, pitches }, order) => {
+    const step = stepAt(at)
+    return {
+      at: step,
+      high: climbAt(step) + (Math.max(...pitches) - MIDDLE_TONE) * TONE_HEIGHT,
+      cue,
+      order,
+    }
+  }),
+)
+
+const endOf = (index: number) => STAIRS[index + 1]?.at ?? LENGTH
+
+/** The sky from the night to the morning, at the top and at the bottom. */
+const SKIES = [
+  { high: 0x0b0a20, low: 0x2a1f52 },
+  { high: 0x1a1748, low: 0x7a3f78 },
+  { high: 0x35509a, low: 0xf08f6e },
+  { high: 0x5b8fc4, low: 0xffe3b0 },
+]
+
+const skyAt = (share: number) => {
+  const place = share * (SKIES.length - 1)
+  const i = Math.min(SKIES.length - 2, Math.floor(place))
+  return {
+    high: mixColors(SKIES[i].high, SKIES[i + 1].high, place - i),
+    low: mixColors(SKIES[i].low, SKIES[i + 1].low, place - i),
+  }
+}
+
+const wholeField = () =>
+  new Graphics().rect(
+    -MARGIN,
+    -MARGIN,
+    RIGHT + 2 * MARGIN,
+    FIELD.height + 2 * MARGIN,
+  )
+
+const createSky = () => {
   const container = new Container()
-  const heard = readRun(state)
-  const sky = new Graphics()
-    .rect(-MARGIN, -MARGIN, RIGHT + MARGIN, FIELD.height + 2 * MARGIN)
-    .fill(0x1b1330)
-  for (let i = 0; i < 90; i += 1) {
-    sky.circle(
+  const low = wholeField().fill(0xffffff)
+  const high = wholeField().fill(
+    new FillGradient({
+      type: "linear",
+      start: { x: 0, y: 0 },
+      end: { x: 0, y: 1 },
+      colorStops: [
+        { offset: 0.1, color: "rgba(255,255,255,1)" },
+        { offset: 0.8, color: "rgba(255,255,255,0)" },
+      ],
+    }),
+  )
+  const stars = new Graphics()
+  for (let i = 0; i < 110; i += 1) {
+    stars.circle(
       scatter(i, 1) * FIELD.width,
-      scatter(i, 2) * 430,
-      0.8 + 1.6 * scatter(i, 3),
+      scatter(i, 2) * 560,
+      0.8 + 1.8 * scatter(i, 3) ** 2,
     )
   }
-  sky.fill({ color: 0xffe9c4, alpha: 0.5 })
-  const dawn = new Graphics()
-    .circle(FIELD.width / 2, 660, 520)
-    .fill({ color: 0xff9d5c, alpha: 0.18 })
-    .circle(FIELD.width / 2, 660, 390)
-    .fill({ color: 0xffb870, alpha: 0.25 })
-    .circle(FIELD.width / 2, 660, 270)
-    .fill({ color: 0xffd58a, alpha: 0.4 })
-
-  const mountain = new Container()
-  const known = new Graphics()
-  const crest = new Graphics()
-  heard.forEach(({ at, top, color }, i) => {
-    const next = heard[i + 1]
-    const from = at * STEP_WIDTH
-    const to = Math.min(next?.at ?? at + 40, at + 70) * STEP_WIDTH
-    const lean = next ? (heightOf(LOWEST) + next.top - top) * 0.12 : 0
-    known.poly([from, 200, from, -top, to, -top - lean, to, 200]).fill(color)
-    if (top > 0) {
-      crest.poly([
-        from,
-        -top,
-        to,
-        -top - lean,
-        to,
-        -top - lean + 7,
-        from,
-        -top + 7,
-      ])
+  stars.fill(0xffe9c4)
+  const sun = new Graphics()
+    .circle(0, 0, 210)
+    .fill({ color: 0xfff4d0, alpha: 0.35 })
+    .circle(0, 0, 150)
+    .fill(0xfff4d0)
+  // Other mountains, and clouds. The higher they climb, the lower these are.
+  const ranges = [0, 1, 2].map((layer) => {
+    const range = new Graphics()
+    const points: number[] = [-MARGIN, 1400]
+    for (let i = 0; i <= 28; i += 1) {
+      points.push(
+        -MARGIN + i * 60,
+        (i % 2) * (60 + 40 * layer) + 90 * scatter(i, layer + 11),
+      )
     }
+    range.poly([...points, -MARGIN + 28 * 60, 1400]).fill(0xffffff)
+    return range
   })
-  crest.fill(RIM)
-  const floor = new Graphics()
-    .rect(-MARGIN, 0, RIGHT + MARGIN, 700)
-    .fill(0x120b1f)
-  mountain.addChild(known, crest)
+  const clouds = Array.from({ length: 9 }, (_, i) => {
+    const cloud = new Graphics()
+    for (let puff = 0; puff < 5; puff += 1) {
+      cloud.ellipse(
+        (puff - 2) * 62,
+        -14 * scatter(i, puff) * (2 - Math.abs(puff - 2)),
+        70,
+        20 + 16 * scatter(i, puff + 9),
+      )
+    }
+    cloud.fill(0xffffff)
+    return cloud
+  })
+  container.addChild(low, high, stars, sun, ...ranges, ...clouds)
+  return {
+    container,
+    /** `share` of the piece, `climbed` in the same way, and how much is seen. */
+    draw(share: number, climbed: number, out: number, time: number) {
+      const sky = skyAt(share)
+      low.tint = sky.low
+      high.tint = sky.high
+      stars.alpha = 0.8 * (1 - ramp(share, 0.35, 0.8))
+      sun.visible = share > 0.95 && out > 0
+      sun.position.set(TOP.x, mix(700, TOP.y - 10, out))
+      ranges.forEach((range, layer) => {
+        range.x = -((time * (0.05 + 0.05 * layer)) % 120)
+        const sunk = climbed * (150 + 130 * layer)
+        range.y = mix(330 + 70 * layer + sunk, 480 + 50 * layer, out)
+        range.tint = mixColors(sky.low, sky.high, 0.35 + 0.25 * layer)
+      })
+      clouds.forEach((cloud, i) => {
+        const gap = 1700 / clouds.length
+        const drift = i * gap - time * (0.25 + 0.1 * (i % 3))
+        cloud.x = (((drift % 1700) + 1700) % 1700) - 200
+        cloud.y =
+          mix(-500, 640, climbed * 1.5 - 0.25 * scatter(i, 21)) +
+          70 * scatter(i, 20)
+        cloud.tint = mixColors(sky.low, 0xffffff, 0.25)
+        cloud.alpha = 0.5 * (1 - out)
+      })
+    },
+  }
+}
 
-  const cover = new Graphics()
-    .rect(0, -MARGIN, 2 * FIELD.width, FIELD.height + 2 * MARGIN)
-    .fill(0x1b1330)
+/** The one whose head it is, seen from outside. */
+const drawFace = (graphics: Graphics, hasSpoon: boolean, time: number) => {
+  graphics.clear()
+  const isBlinking = time % 260 < 9
+  for (const side of [-1, 1]) {
+    const x = side * 62
+    if (hasSpoon) {
+      // As glad as he can be
+      graphics
+        .moveTo(x - 30, 8)
+        .quadraticCurveTo(x, -34, x + 30, 8)
+        .stroke({ width: 9, color: DANGER, cap: "round" })
+    } else {
+      graphics
+        .poly([x - 36, -8, x - 6, -22, x + 34, -8, x + 12, 14, x - 20, 12])
+        .fill(DANGER)
+        .circle(x + 2 + 4 * Math.sin(time * 0.02), -11, 8)
+        .fill(DARK)
+      if (isBlinking) graphics.rect(x - 40, -26, 80, 44).fill(ROCK)
+    }
+    const slant = hasSpoon ? -6 : 14
+    graphics
+      .poly([
+        x - 46,
+        -34 - side * -slant,
+        x + 46,
+        -34 + side * -slant,
+        x + 42,
+        -52 + side * -slant,
+        x - 42,
+        -52 - side * -slant,
+      ])
+      .fill(0x2d2350)
+  }
+  if (hasSpoon) {
+    graphics
+      .moveTo(-74, 58)
+      .quadraticCurveTo(0, 104, 74, 58)
+      .quadraticCurveTo(0, 66, -74, 58)
+      .fill(DANGER)
+      .moveTo(-120, 74)
+      .lineTo(92, 70)
+      .stroke({ width: 13, color: DARK, cap: "round" })
+      .moveTo(-120, 74)
+      .lineTo(92, 70)
+      .stroke({ width: 7, color: 0xffcf3f, cap: "round" })
+      .ellipse(112, 69, 30, 19)
+      .fill(DARK)
+      .ellipse(112, 69, 26, 15)
+      .fill(0xffcf3f)
+      .ellipse(114, 68, 16, 8)
+      .fill(0xfff3b8)
+  } else {
+    graphics
+      .moveTo(-58, 78)
+      .quadraticCurveTo(0, 42, 58, 78)
+      .stroke({ width: 9, color: DANGER, cap: "round" })
+  }
+}
+
+/**
+ * The view while the player hears what they played: they climb the mountain from
+ * outside, and each note that they play lights the stair that it is. In the end, all
+ * of the mountain can be seen, and how much of it they lit.
+ */
+export const createMemory = (
+  state: State,
+  /** From which step on so many instruments had dropped out. */
+  losses: readonly Readonly<{ from: number; lost: number }>[],
+) => {
+  const isCaught = state.end?.isCaught === true
+  const ended = state.end?.at ?? LENGTH
+  const container = new Container()
+  const sky = createSky()
+  const rock = new Graphics()
+  const face = new Graphics()
+  face.position.set(TOP.x + 6, 580)
+  const lights = new Graphics()
+  const band = createBand()
   const runner = createRunner()
   const figure = new Container()
   figure.addChild(runner.graphics)
-  figure.scale.set(0.62)
-  container.addChild(sky, dawn, mountain, floor, cover, figure)
+  container.addChild(sky.container, rock, face, lights, band.container, figure)
 
-  let height = 0
+  /** When each stair was lit, or null. */
+  const litAt = STAIRS.map(({ at, cue, order }) => {
+    const dodge = state.dodges[cue]
+    if (!dodge || dodge.isHit) return null
+    return order === 0 ? dodge.at : Math.max(at, dodge.at)
+  })
+  const written = state.notes.filter(({ isWritten }) => isWritten)
+  let sounded = 0
+
+  /** What they did at that moment. */
+  const stateAt = (now: number): State => {
+    const dodges = state.dodges.filter(({ at }) => at <= now)
+    const moveOf = (isStrike: boolean) => {
+      const dodge = dodges.findLast(
+        ({ cue }) => (CUES[cue].action === "strike") === isStrike,
+      )
+      if (!dodge || dodge.isHit) return null
+      const { action, until } = CUES[dodge.cue]
+      return {
+        action,
+        from: dodge.at,
+        until: isStrike ? dodge.at + 14 : stepAt(until),
+        cue: dodge.cue,
+      }
+    }
+    return { ...state, body: moveOf(false), flair: moveOf(true), dodges }
+  }
+
+  const drawMountain = (
+    now: number,
+    xAt: (step: number) => number,
+    yAt: (high: number) => number,
+    out: number,
+  ) => {
+    rock.clear()
+    lights.clear()
+    const near = 1 - ramp(out, 0, 0.35)
+    const first = Math.max(
+      0,
+      STAIRS.findLastIndex(({ at }) => xAt(at) < -MARGIN),
+    )
+    let last = STAIRS.findIndex(({ at }) => xAt(at) > RIGHT)
+    if (last < 0) last = STAIRS.length
+    const outline = [xAt(first === 0 ? -400 : STAIRS[first].at), 900]
+    if (first === 0) {
+      outline.push(xAt(-400), yAt(0), xAt(STAIRS[0].at) - 14 * near, yAt(0))
+    }
+    for (let i = first; i < last; i += 1) {
+      const y = yAt(STAIRS[i].high)
+      const rough = 5 * near
+      outline.push(
+        xAt(STAIRS[i].at) - 8 * near + rough * scatter(i, 2),
+        y,
+        xAt(endOf(i)) - 8 * near - rough * scatter(i, 3),
+        y + rough * scatter(i, 4),
+      )
+    }
+    if (last === STAIRS.length) {
+      // The other side, where nobody went
+      const top = { x: xAt(LENGTH), y: yAt(climbAt(LENGTH)) }
+      for (const [x, y] of [
+        [0, 0],
+        [40, 60],
+        [120, 90],
+        [190, 170],
+        [300, 210],
+        [470, 330],
+      ]) {
+        outline.push(top.x + x + 90 * near, top.y + y)
+      }
+      outline.push(top.x + 560, 900)
+    } else outline.push(xAt(STAIRS[last].at), 900)
+    rock.poly(outline).fill(ROCK)
+
+    // Its inhabitants look out of their windows, as they hear it too.
+    if (near > 0) {
+      for (let i = first; i < last; i += 1) {
+        const x = xAt(STAIRS[i].at)
+        const y = yAt(climbAt(STAIRS[i].at))
+        if (i % 3 === 0) {
+          const down = 90 + 60 * scatter(i, 5)
+          rock
+            .poly([x, y + down, x + 90, y + down + 24, x + 46, y + down + 150])
+            .fill({ color: 0x2d2350, alpha: 0.6 * near })
+        }
+        if (i % 7 === 2) {
+          const down = 170 + 70 * scatter(i, 6)
+          const isAwake = STAIRS[i].at < now + 60
+          rock
+            .ellipse(x + 40, y + down, 30, 36)
+            .fill({ color: DARK, alpha: near })
+          if (isAwake) {
+            const look = clamp((PLACE.x - x) / 60, -4, 4)
+            for (const side of [-1, 1]) {
+              rock
+                .circle(x + 40 + side * 11, y + down - 4, 8)
+                .fill({ color: 0xffd977, alpha: near })
+                .circle(x + 40 + side * 11 + look, y + down - 8, 3.4)
+                .fill({ color: DARK, alpha: near })
+            }
+          }
+        }
+      }
+    }
+
+    for (let i = first; i < last; i += 1) {
+      const { at, high, cue, order } = STAIRS[i]
+      const lit = litAt[i]
+      const color = COLORS[CUES[cue].action]
+      const x = xAt(at) - 8 * near
+      const wide = Math.max(1.6, xAt(endOf(i)) - 8 * near - x - 4 * near)
+      const y = yAt(high)
+      if (lit !== null && now >= lit) {
+        const age = now - lit
+        const fresh = Math.exp(-age / 9)
+        const thick = mix(6, 10, near) + 8 * fresh * near
+        for (const [deep, alpha] of [
+          [74, 0.1],
+          [44, 0.14],
+          [20, 0.24],
+        ]) {
+          lights
+            .rect(x, y, wide, deep * mix(0.55, 1 + 0.5 * fresh, near))
+            .fill({ color, alpha })
+        }
+        lights
+          .rect(x, y - thick / 2, wide, thick)
+          .fill(mixColors(color, 0xffffff, 0.25 + 0.75 * fresh))
+        if (age < 26 && near > 0) {
+          const share = age / 26
+          lights
+            .circle(x + 20, y - 8, 16 + 60 * share)
+            .stroke({ width: 5 * (1 - share), color, alpha: 0.8 * near })
+        }
+      } else {
+        lights
+          .rect(x, y - 2, wide, 3 * near + 1)
+          .fill({ color: 0x4a3d78, alpha: 0.8 })
+      }
+      // Where they were hit, it has bitten.
+      const dodge = state.dodges[cue]
+      if (order === 0 && dodge?.isHit && now >= dodge.at) {
+        const size = mix(0.45, 1, near)
+        for (let tooth = 0; tooth < 4; tooth += 1) {
+          const from = x + tooth * 22 * size
+          lights
+            .poly([
+              from,
+              y + 4,
+              from + 20 * size,
+              y + 4,
+              from + 10 * size,
+              y - 24 * size,
+            ])
+            .fill(DANGER)
+            .stroke({ width: 3 * size, color: DARK, join: "round" })
+        }
+      }
+    }
+  }
+
+  let isSettled = false
   return {
     container,
     /** `now` is how many steps of the run have been heard again. */
-    draw(now: number, isOver: boolean, sinceOver: number, beat: number) {
-      const index = heard.findLastIndex(({ at }) => at <= now)
-      const under = heard[index]?.top ?? 0
-      const from = heard[index]?.at ?? 0
-      const next = heard[index + 1]
-      const wait = Math.min(24, (next?.at ?? now + 24) - from)
-      const hop = next ? Math.max(0, 1 - ramp(next.at - now, 0, wait)) : 0
-      const to = mix(under, next?.top ?? under, smooth(hop))
-      const lift = 16 * Math.sin(Math.PI * hop)
-      height = mix(height, to, 0.1)
+    draw(now: number, time: number, sinceOver: number) {
+      const out = smooth(ramp(sinceOver, 0, 150))
+      const index = STAIRS.findLastIndex(({ at }) => at <= now)
+      const from = STAIRS[index]?.high ?? 0
+      const next = STAIRS[index + 1]
+      const high = next
+        ? mix(from, next.high, smooth(ramp(now, next.at - 7, next.at)))
+        : from
+      const beat = beatAt(now)
 
-      const last = heard.at(-1)?.at ?? 1
-      const out = isOver ? smooth(ramp(sinceOver, 0, 100)) : 0
-      const whole = (FIELD.width * 0.8) / (last * STEP_WIDTH)
-      const wide = Math.exp(mix(0, Math.log(whole), out))
-      // It ends as the whole mountain, with room for the words above.
-      mountain.scale.set(wide, mix(1.25, 0.8, out))
-      mountain.x = mix(520 - now * STEP_WIDTH, FIELD.width * 0.1, out)
-      mountain.y = mix(BASE - 60 + height * 0.75, BASE, out)
-      floor.y = mountain.y
-      cover.x = 520 + 4
-      cover.visible = out === 0
-      cover.alpha = 0.86
-      dawn.alpha = mix(0.35, 1, out)
-      figure.visible = !isOver
-      figure.position.set(520, mountain.y - to * mountain.scale.y - lift)
-      runner.draw(
-        { ...state, body: null, flair: null, dodges: [] },
+      const zoom = Math.exp(mix(0, Math.log(WHOLE), out))
+      // The camera climbs evenly, and the runner goes up and down with the tune.
+      const camera = climbAt(now)
+      const place = {
+        x: mix(PLACE.x, FOOT.x + now * STEP_WIDTH * WHOLE, out),
+        y: mix(PLACE.y, FOOT.y - camera * WHOLE, out),
+      }
+      const xAt = (step: number) => place.x + (step - now) * STEP_WIDTH * zoom
+      const yAt = (each: number) => place.y - (each - camera) * zoom
+
+      const share = now / LENGTH
+      sky.draw(share, share ** 1.6, out, time)
+      if (!isSettled) drawMountain(now, xAt, yAt, out)
+      isSettled = out === 1
+      face.visible = out > 0
+      face.alpha = ramp(out, 0.7, 1)
+      if (out > 0.7) drawFace(face, isCaught, time)
+
+      // Once they are caught, there is nobody left to show.
+      figure.visible = !(isCaught && now >= ended)
+      const cheer = isCaught ? 0 : ramp(now, LENGTH - 60, LENGTH)
+      const height = runner.draw(
+        stateAt(now),
         now,
         beat / 2,
-        clamp(now / ended),
+        clamp(share * 1.4),
+        { beat: time / 40, share: cheer },
+      )
+      const size = mix(SIZE, 0.68, out)
+      figure.scale.set(size)
+      figure.position.set(place.x, yAt(high))
+
+      for (; sounded < written.length; sounded += 1) {
+        if (written[sounded].at > now) break
+        band.sound(written[sounded].voice, written[sounded].force)
+      }
+      const lost = losses.findLast((each) => each.from <= now)?.lost ?? 0
+      band.container.visible = figure.visible
+      band.draw(
+        bandOf({ ...state, steps: now, lost }),
+        { x: place.x, y: figure.y - height * size },
+        time,
+        time / 40,
       )
     },
   }
