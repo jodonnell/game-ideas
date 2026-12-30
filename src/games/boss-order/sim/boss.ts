@@ -48,6 +48,7 @@ export const LEAP_HEIGHT = 380
 
 /** How long it stays where it is while stones fall. */
 const STONES_STEPS = 66
+const HASTY_STONES_STEPS = 30
 
 export type Attack = "roll" | "leap" | "stones"
 const ALL_ATTACKS: readonly Attack[] = ["roll", "leap", "stones"]
@@ -129,6 +130,9 @@ export const damageOf = (bullet: Vector, boss: Boss) =>
 
 /** At half its health or below, it does two attacks in a row, and rests less. */
 export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
+
+/** Whether so little of it is left that it is about to break. */
+export const isBreaking = ({ health }: Boss) => health <= BOSS.health / 4
 
 /** For how many more steps it looks in from above, or 0. */
 export const peeksFor = ({ act, stepsLeft }: Boss) =>
@@ -215,11 +219,14 @@ const beginSign = (boss: Boss, playerX: number): Boss => {
   }
 }
 
+/** About to break, it doesn't wait until its stones have fallen. */
+const isHasty = (boss: Boss) => boss.attack === "stones" && isBreaking(boss)
+
 /** The same again as often as another, so that one has to watch for it. */
 const follow = (boss: Boss, playerX: number): Boss => {
   const { value, random } = randomBelow(boss.random, 2)
   const next = { ...boss, random }
-  return value === 0
+  return value === 0 && !isHasty(boss)
     ? beginAgain(next)
     : { ...beginSign(chooseAttack(next), playerX), isSecond: true }
 }
@@ -289,11 +296,18 @@ const attack = (boss: Boss): Boss => {
   return boss.attack === "leap" ? leap(boss) : waitForStones(boss)
 }
 
+const attackSteps = (boss: Boss) => {
+  if (boss.attack === null) return 0
+  return isHasty(boss) && !boss.isSecond
+    ? HASTY_STONES_STEPS
+    : ATTACK_STEPS[boss.attack]
+}
+
 const beginAttack = (boss: Boss): Boss => ({
   ...boss,
   act: "attack",
   speed: 0,
-  stepsLeft: boss.attack === null ? 0 : ATTACK_STEPS[boss.attack],
+  stepsLeft: attackSteps(boss),
 })
 
 /** What it does next. It begins nothing if there is no player to fight. */

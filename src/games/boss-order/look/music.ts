@@ -1,6 +1,5 @@
 import { playSound } from "@/src/session/sound"
-import { isAngry } from "../sim/boss"
-import { isBreaking } from "./boss"
+import { isAngry, isBreaking } from "../sim/boss"
 import type { State } from "../sim/rules"
 
 /** Steps from one note to the next, eight to a bar. */

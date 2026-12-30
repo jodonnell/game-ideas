@@ -436,6 +436,24 @@ describe("the boss below half its health", () => {
     })
   })
 
+  it("gives its next sign while stones still fall, but only near its end", () => {
+    const falling = (health: number) => {
+      let now = aboutPair("stones", "roll")
+      now = { ...now, boss: { ...now.boss, health } }
+      while (!now.boss.isSecond) now = step(now, NO_INPUT)
+      return now.stones.length
+    }
+    expect(falling(low)).toBe(0)
+    expect(falling(BOSS.health / 4)).toBe(COLUMNS / 2)
+  })
+
+  it("never marks all the floor by more stones while the first fall", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const [, second] = signs(about("stones", BOSS.health / 4, seed))
+      expect(second.attack).not.toBe("stones")
+    }
+  })
+
   it("brings down the second stones where the first didn't fall", () => {
     const [first, second] = signs(aboutPair("stones", "stones"))
     expect(second.marksOdd).toBe(!first.marksOdd)

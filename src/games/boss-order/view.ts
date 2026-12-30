@@ -3,12 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { createArena } from "./look/arena"
-import {
-  BREAK_STEPS,
-  createBossLook,
-  isBreaking,
-  seesSomebody,
-} from "./look/boss"
+import { BREAK_STEPS, createBossLook, seesSomebody } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
 import { createMusic } from "./look/music"
@@ -29,6 +24,7 @@ import {
   hasEntered,
   hasSlammed,
   isAngry,
+  isBreaking,
   LANDED_STEPS,
   PEEK,
   peeksFor,

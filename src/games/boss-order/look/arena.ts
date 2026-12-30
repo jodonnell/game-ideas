@@ -9,8 +9,7 @@ import {
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { FLOOR, PLATFORMS } from "../sim/arena"
-import { isAngry, type Boss } from "../sim/boss"
-import { isBreaking } from "./boss"
+import { isAngry, isBreaking, type Boss } from "../sim/boss"
 import { COLORS } from "./colors"
 import {
   CHAIN_AT,

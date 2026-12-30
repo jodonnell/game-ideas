@@ -11,6 +11,7 @@ import {
   hasSlammed,
   isAngry,
   isBounding,
+  isBreaking,
   LANDED_STEPS,
   peeksFor,
   LEAP_FALL_STEPS,
@@ -32,8 +33,6 @@ const GLOAT_STEPS = 90
 const RAYS = 9
 /** How fast it shakes with laughter. */
 const LAUGHS = 0.22
-/** Whether so little of it is left that it is about to break. */
-export const isBreaking = ({ health }: Boss) => health <= BOSS.health / 4
 const RAY = { length: 1300, width: 130 } as const
 const TEETH = 4
 /** As far out as nothing ever breaks off. */
