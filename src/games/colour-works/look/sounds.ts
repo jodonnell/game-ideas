@@ -1,5 +1,6 @@
 import { playSound } from "@/src/session/sound"
 import { makerOf } from "./inlets"
+import { OPENS_AFTER } from "./panorama"
 import { isPainted, type Factory } from "../sim/factory"
 import { PARTS } from "../sim/picture"
 import { outcome, type State } from "../sim/rules"
@@ -20,6 +21,7 @@ export const createSounds = () => {
   /** Notes to come, one after another. */
   const tune: number[] = []
   let sinceNote = 0
+  let sinceEnd = 0
   /** The parts whose colour a mixer has made before anything led there. */
   const made = new Set<number>()
 
@@ -73,6 +75,11 @@ export const createSounds = () => {
     playPaint(before, now)
     if (outcome(now) && !outcome(before)) {
       tune.push(5, 7, 9, 10, 12, 14, 15, 17, 19, 20)
+    }
+    // One more, up and down again, as the picture opens.
+    if (outcome(now)) sinceEnd += 1
+    if (sinceEnd === OPENS_AFTER) {
+      tune.push(0, 2, 4, 5, 7, 9, 10, 12, 14, 12, 10, 9, 7, 5)
     }
     sinceNote += 1
     if (sinceNote < NOTE_STEPS || tune.length === 0) return

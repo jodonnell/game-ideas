@@ -9,7 +9,7 @@ import { fillOf, PLACE, WIDTH, type PartId } from "./shapes"
 import { drawStrokes } from "./strokes"
 
 /** Steps after the end in which the factory can still be seen at work. */
-const OPENS_AFTER = 270
+export const OPENS_AFTER = 270
 const OPENING = 150
 
 /** The edges of the field, as seen from the picture. */
