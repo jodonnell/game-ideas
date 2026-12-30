@@ -375,6 +375,20 @@ export const createMemory = (
   const written = state.notes.filter(({ isWritten }) => isWritten)
   let sounded = 0
 
+  const leaps = state.dodges.flatMap(({ cue, at, isHit }) => {
+    const { action, until } = CUES[cue]
+    return action === "jump" && !isHit
+      ? [{ from: at, until: stepAt(until) }]
+      : []
+  })
+  /** How high the runner's way is: over the stairs in one arc, not along them */
+  const wayOf = (step: number) => {
+    const leap = leaps.find(({ from, until }) => from <= step && step < until)
+    if (!leap) return highAt(step)
+    const share = (step - leap.from) / (leap.until - leap.from)
+    return mix(highAt(leap.from), highAt(leap.until), share)
+  }
+
   /** What they did at that moment. */
   const stateAt = (now: number): State => {
     const dodges = state.dodges.filter(({ at }) => at <= now)
@@ -601,7 +615,7 @@ export const createMemory = (
           action === "jump"
             ? jumpHeightAt({ from: at, until, isIdle: false }, step) + 34
             : 16
-        const y = yAt(highAt(step)) - up * SIZE
+        const y = yAt(wayOf(step)) - up * SIZE
         // It gets thinner as it gets older.
         const thick = 21 * clamp(1 - (now - step) / TRAIL)
         upper.push(xAt(step), y - thick)
@@ -811,7 +825,7 @@ export const createMemory = (
         ? smooth(ramp(sinceOver, 0, 150))
         : // From further away, so that it can be seen which way it goes
           0.52 * Math.sin(Math.PI * rewinds) ** 0.7
-      const high = highAt(now)
+      const high = wayOf(now)
       const beat = beatAt(now)
       const view = mix(viewAt(beat), 1, ramp(out, 0, 0.35))
       stage.scale.set(view)
