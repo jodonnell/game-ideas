@@ -4,12 +4,12 @@ import { CELLS, inletOf, neighbour, opposite, SIDES, type Side } from "./ground"
 import { PARTS } from "./picture"
 
 /** How long a blob takes over a cell. */
-export const BELT_STEPS = STEPS_PER_SECOND / 3
+export const BELT_STEPS = STEPS_PER_SECOND / 4
 /** How far apart blobs stay on a belt, counted like `at`. */
 export const GAP = BELT_STEPS / 2
 /** From one blob of a pump to the next. */
-export const PUMP_STEPS = (STEPS_PER_SECOND * 2) / 3
-export const MIX_STEPS = STEPS_PER_SECOND / 3
+export const PUMP_STEPS = STEPS_PER_SECOND / 2
+export const MIX_STEPS = STEPS_PER_SECOND / 4
 
 export type Blob = Readonly<{
   colour: Colour
