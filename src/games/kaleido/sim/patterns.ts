@@ -80,6 +80,15 @@ const FOR_TWO: readonly Pattern[] = [
     ],
   },
   {
+    // Two at once, for who stands still in between, and then a long one
+    name: "skip",
+    rows: [
+      { beat: 0, blocked: [0, 6] },
+      { beat: 0.5, blocked: [3, 9] },
+      { beat: 2, blocked: arc(1, 5) },
+    ],
+  },
+  {
     // Apart, close together, and apart again
     name: "clap",
     rows: [
@@ -113,6 +122,15 @@ const FOR_THREE: readonly Pattern[] = [
       { beat: 0, blocked: allBut([1, 5, 7, 11]) },
       { beat: 1, blocked: allBut([2, 4, 8, 10]) },
       { beat: 2, blocked: allBut([1, 5, 7, 11]) },
+    ],
+  },
+  {
+    // Onto one mirror, and over to the other in two quick steps
+    name: "gallop",
+    rows: [
+      { beat: 0, blocked: arc(-1, 1) },
+      { beat: 1.5, blocked: arc(2, 4) },
+      { beat: 2, blocked: [0, 6] },
     ],
   },
   {

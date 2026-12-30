@@ -47,6 +47,16 @@ describe.each(STAGES)("the patterns of stage %i", (stage) => {
     danger: dangerIn(shapes, stage, { from, to }),
   }))
 
+  it("each arrive in time with the beat, on it or halfway to the next", () => {
+    const { beatSteps } = stageAt(stage)
+    for (const { shapes } of all) {
+      for (const { arrives } of shapes) {
+        expect(Number.isInteger(arrives)).toBe(true)
+        expect(arrives % (beatSteps / 2)).toBe(0)
+      }
+    }
+  })
+
   it("each leave the circle before the next one gets there", () => {
     const early = patterns.filter(({ before }) => placesHit(before).length > 0)
     expect(early.map(({ name }) => name)).toEqual([])
