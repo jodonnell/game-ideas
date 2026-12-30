@@ -6,6 +6,7 @@ import { bandOf, type State } from "../sim/rules"
 import { BARS, BEATS_PER_BAR, PARTS } from "../sim/score"
 import { beatAt, stepAt } from "../sim/tempo"
 import { createBand } from "./band"
+import { createBird } from "./bird"
 import { createLights } from "./lights"
 import { mixColors, paletteAt } from "./palette"
 import { DANGER, MARGIN, RIGHT } from "./place"
@@ -30,6 +31,8 @@ const TOP = { x: 850, y: 432 }
 const HIGHEST = 165
 /** When whoever was thrown out comes down again, in steps after all was heard */
 const COMES_DOWN = 160
+/** And when the bird sits down with whoever got out: once one has read who it was */
+const BIRD_COMES = 330
 /** How much of the last row its face needs to each side */
 const FACE_ROOM = 165
 const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
@@ -367,7 +370,8 @@ export const createMemory = (
   const band = createBand()
   const runner = createRunner()
   const figure = new Container()
-  figure.addChild(runner.graphics)
+  const bird = createBird()
+  figure.addChild(runner.graphics, bird.graphics)
   const company = new Container()
   const players = PARTS.map(({ name, joins }) => ({
     ...createMarcher(name),
@@ -968,6 +972,7 @@ export const createMemory = (
         clamp(share * 1.4),
         { beat: time / 40, share: cheer },
       )
+      bird.sit(isCaught ? 0 : sinceOver - BIRD_COMES, runner.spoonEnd())
       const size = mix(SIZE, 0.68, out)
       figure.scale.set(size)
       // The highest leap stays on the screen.

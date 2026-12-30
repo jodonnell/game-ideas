@@ -18,8 +18,75 @@ const RESTS = 14
 /** The first who heard of it out there: it sits down on the spoon to sing. */
 export const createBird = () => {
   const graphics = new Graphics()
+
+  const paint = (time: number, isFlying: boolean, opens: number) => {
+    const swells = 1 + 0.1 * opens
+    graphics
+      .clear()
+      // Its tail goes up with each tone.
+      .poly([-14, -20, -44, -26 - 14 * opens, -40, -14 - 14 * opens, -12, -10])
+      .fill(WING)
+      .stroke({ width: 4, color: LINE, join: "round" })
+    if (!isFlying) {
+      graphics
+        .moveTo(-4, -6)
+        .lineTo(-4, 2)
+        .moveTo(6, -6)
+        .lineTo(6, 2)
+        .stroke({ width: 4, color: LINE, cap: "round" })
+    }
+    const beak = (down: number) =>
+      graphics
+        .poly([19, -39, 38, -37 + down, 18, -31])
+        .fill(BEAK)
+        .stroke({ width: 3, color: LINE, join: "round" })
+    beak(-9 * opens)
+    beak(9 * opens)
+    graphics
+      .ellipse(0, -22, 21 * swells, 19 * swells)
+      .circle(9, -37, 14)
+      .fill(LINE)
+      .ellipse(0, -22, 18 * swells, 16 * swells)
+      .circle(9, -37, 11)
+      .fill(BACK)
+      .ellipse(8, -20, 11 * swells, 13 * swells)
+      .fill(BREAST)
+      .ellipse(4, -12, 10, 6)
+      .fill(BELLY)
+    // It shuts its eyes, as singers do.
+    if (opens > 0) {
+      graphics
+        .moveTo(9, -40)
+        .quadraticCurveTo(13, -44, 17, -40)
+        .stroke({ width: 3, color: LINE, cap: "round" })
+    } else graphics.circle(13, -40, 3.4).fill(LINE)
+    const flap = isFlying ? Math.sin(time * 1.1) : 0.35
+    graphics
+      .poly([
+        6,
+        -26,
+        -16,
+        -28 - 26 * flap * (isFlying ? 1 : 0),
+        -26,
+        -16,
+        -4,
+        -14,
+      ])
+      .fill(WING)
+      .stroke({ width: 4, color: LINE, join: "round" })
+  }
+
   return {
     graphics,
+    /** `since` when it is back, for good this time */
+    sit(since: number, perch: Vector) {
+      graphics.visible = since > 0
+      if (!graphics.visible) return
+      const away = 1 - smooth(ramp(since, 0, FLIES))
+      graphics.position.set(perch.x + 900 * away, perch.y - 300 * away)
+      graphics.scale.set(-1.2, 1.2)
+      paint(since, away > 0, 0)
+    },
     /** `perch` is where the end of the spoon is. */
     draw({ notes, end }: State, time: number, perch: Vector) {
       const song = end ? notes.filter(({ voice }) => voice === "bird") : []
@@ -41,69 +108,7 @@ export const createBird = () => {
 
       const sung = song.findLast(({ at }) => at <= time)
       const opens = sung ? 1 - ramp(time, sung.at + 3, sung.at + 8) : 0
-      const swells = 1 + 0.1 * opens
-      graphics
-        .clear()
-        // Its tail goes up with each tone.
-        .poly([
-          -14,
-          -20,
-          -44,
-          -26 - 14 * opens,
-          -40,
-          -14 - 14 * opens,
-          -12,
-          -10,
-        ])
-        .fill(WING)
-        .stroke({ width: 4, color: LINE, join: "round" })
-      if (!isFlying) {
-        graphics
-          .moveTo(-4, -6)
-          .lineTo(-4, 2)
-          .moveTo(6, -6)
-          .lineTo(6, 2)
-          .stroke({ width: 4, color: LINE, cap: "round" })
-      }
-      const beak = (down: number) =>
-        graphics
-          .poly([19, -39, 38, -37 + down, 18, -31])
-          .fill(BEAK)
-          .stroke({ width: 3, color: LINE, join: "round" })
-      beak(-9 * opens)
-      beak(9 * opens)
-      graphics
-        .ellipse(0, -22, 21 * swells, 19 * swells)
-        .circle(9, -37, 14)
-        .fill(LINE)
-        .ellipse(0, -22, 18 * swells, 16 * swells)
-        .circle(9, -37, 11)
-        .fill(BACK)
-        .ellipse(8, -20, 11 * swells, 13 * swells)
-        .fill(BREAST)
-        .ellipse(4, -12, 10, 6)
-        .fill(BELLY)
-      // It shuts its eyes, as singers do.
-      if (opens > 0) {
-        graphics
-          .moveTo(9, -40)
-          .quadraticCurveTo(13, -44, 17, -40)
-          .stroke({ width: 3, color: LINE, cap: "round" })
-      } else graphics.circle(13, -40, 3.4).fill(LINE)
-      const flap = isFlying ? Math.sin(time * 1.1) : 0.35
-      graphics
-        .poly([
-          6,
-          -26,
-          -16,
-          -28 - 26 * flap * (isFlying ? 1 : 0),
-          -26,
-          -16,
-          -4,
-          -14,
-        ])
-        .fill(WING)
-        .stroke({ width: 4, color: LINE, join: "round" })
+      paint(time, isFlying, opens)
     },
   }
 }
