@@ -241,6 +241,10 @@ const canLeave = (
   if (!cameBy || side === opposite(cameBy) || isOldLine(laid)) return true
   const i = drag.path.findIndex((visit) => visit.cell === cell)
   const thing = i < 0 ? things[cell] : drag.path[i].was
+  // It ends in a mixer that is at work, and doesn't drag its paint along.
+  if (thing?.kind === "mixer") {
+    return hasWay(thing, side) || !isTaken(things, cell, thing.to)
+  }
   if (thing?.kind !== "belt") return true
   if (thing.lanes.length > 1) return side === cameBy
   const [lane] = thing.lanes
@@ -376,6 +380,20 @@ export const joinOf = (drag: Drag) => {
   return way && last.was ? { cell: last.cell, side: opposite(way) } : null
 }
 
+/** The way to an inlet that a line stopped right before or beyond. */
+const wayToInlet = ({ things, drag }: Laid): readonly Side[] | null => {
+  const end = endOf(drag)
+  for (const first of SIDES) {
+    const next = neighbour(end, first)
+    if (next === null || !isLand(next)) continue
+    // It can go one back.
+    if (things[next] && drag.path.at(-2)?.cell !== next) continue
+    const second = SIDES.find((side) => isInlet(neighbour(next, side) ?? end))
+    if (second) return [first, second]
+  }
+  return null
+}
+
 /** Turns the end of a line to a mixer or an inlet beside it, if it leads nowhere. */
 export const endDrag = ({ things, drag }: Laid): Things => {
   const cell = endOf(drag)
@@ -399,9 +417,9 @@ export const endDrag = ({ things, drag }: Laid): Things => {
     const isMixer = next?.kind === "mixer" && !hasWay(next, opposite(each))
     return isMixer || isInlet(beside)
   })
-  return side
-    ? put(things, cell, aimBelt(things, cell, thing, side, null))
-    : things
+  if (side) return put(things, cell, aimBelt(things, cell, thing, side, null))
+  const rest = wayToInlet({ things, drag })
+  return rest ? rest.reduce(goOne, { things, drag }).things : things
 }
 
 /** Where a click on a cell builds: in a lake, that is on the nearest free shore. */

@@ -127,13 +127,9 @@ const lay = (state: State, { primary }: GameInput): State => {
   }
   const far = Math.hypot(cursor.x - pressedAt.x, cursor.y - pressedAt.y)
   // A short line is still one, even if it was never pulled out of its cell.
-  const done =
-    laid.drag.hasMoved || far < 2 * centreOf(0).x * TREMBLE
-      ? laid
-      : dragTo(laid, cellNear(cursor))
-  const built = done.drag.hasMoved
-    ? endDrag(done)
-    : click(things, drag.path[0].cell)
+  const isClick = !laid.drag.hasMoved && far < 2 * centreOf(0).x * TREMBLE
+  const done = isClick ? laid : dragTo(laid, cellNear(cursor))
+  const built = isClick ? click(things, drag.path[0].cell) : endDrag(done)
   return {
     ...state,
     pressedAt,

@@ -8,6 +8,7 @@ import {
   type Factory,
 } from "@/src/games/colour-works/sim/factory"
 import {
+  CELL,
   cellAt,
   CELLS,
   centreOf,
@@ -73,12 +74,31 @@ const follow = ({ factory }: State, start: number) => {
   }
   return cell
 }
+/** The cell that the last belt of a line leads to. */
+const goesTo = (state: State, start: number) => {
+  const last = follow(state, start)
+  const thing = state.factory.things[last]
+  return thing?.kind === "belt" ? neighbour(last, thing.lanes[0].to) : last
+}
 /** Land with a lake on its left, and on no other side. */
 const SHORE = cells.find(
   (cell) => isLand(cell) && wetSides(cell).join() === "left",
 )!
 
 describe("a click", () => {
+  it("changes nothing when it is dragged off the ground", () => {
+    const low = at(10, rowOf(CELLS - 1))
+    const state = drag(START, at(8, rowOf(low)), at(13, rowOf(low)))
+    const { x, y } = centreOf(low)
+    const pulled = play(
+      state,
+      { pointer: { x, y }, primary: PRESS },
+      { pointer: { x, y: y + CELL }, primary: HOLD },
+      { pointer: { x, y: y + CELL }, primary: LET_GO },
+    )
+    expect(read(pulled, low)).toBe(read(state, low))
+  })
+
   it("puts a mixer on open land", () => {
     expect(read(click(START, A), A)).toBe("mixer right")
   })
@@ -390,6 +410,30 @@ describe("a drag over other belts", () => {
     expect(read(state, RIGHT)).toBe(read(corner, RIGHT))
   })
 
+  it("leads a line on to an inlet that it stops short of", () => {
+    const inlet = inletOf(1)
+    const [column, y] = [columnOf(inlet), rowOf(inlet)]
+    for (const end of [
+      at(column - 1, y),
+      at(column - 2, y),
+      at(column - 1, y + 1),
+      at(column - 1, y - 1),
+    ]) {
+      const state = drag(START, at(10, 5), end)
+      expect(goesTo(state, at(10, 5))).toBe(inlet)
+    }
+  })
+
+  it("leads no line on that stops further away, or where something stands", () => {
+    const inlet = inletOf(1)
+    const [column, y] = [columnOf(inlet), rowOf(inlet)]
+    const far = at(column - 4, y)
+    expect(goesTo(drag(START, at(10, 5), far), at(10, 5))).not.toBe(inlet)
+    const blocked = click(START, at(column - 1, y))
+    const state = drag(blocked, at(10, 5), at(column - 1, y + 2))
+    expect(read(state, at(column - 1, y))).toContain("mixer")
+  })
+
   it("doesn't take a line along that it comes into from the side", () => {
     const y = rowOf(inletOf(1))
     const line = drag(START, at(9, y), inletOf(1))
@@ -398,6 +442,15 @@ describe("a drag over other belts", () => {
       expect(read(state, at(column, y))).toContain("belt right")
     }
     expect(follow(state, at(9, y))).toBe(follow(line, at(9, y)))
+  })
+
+  it("goes around a mixer that leads on, and into one that it ends at", () => {
+    const mixing = drag(click(START, A), A, RIGHT)
+    const past = drag(mixing, at(10, 2), at(10, 8))
+    expect(read(past, A)).toBe("mixer right")
+    expect(read(past, at(10, 8))).toBe("belt down")
+    expect(follow(past, at(10, 2))).toBe(at(10, 8))
+    expect(follow(drag(mixing, at(10, 2), A), at(10, 2))).toBe(A)
   })
 
   it("splits a belt that it begins at", () => {
