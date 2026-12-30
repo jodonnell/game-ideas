@@ -22,8 +22,19 @@ const STROKES: Readonly<Record<string, readonly (readonly number[])[]>> = {
   ],
   9: [[1, 16, 7, 16, 10, 13, 10, 0, 3, 0, 0, 3, 0, 9, 10, 9]],
 }
-/** The letters of "best", which are all that there are. */
+/** Only the letters that are needed. */
 const LETTERS: Readonly<Record<string, readonly (readonly number[])[]>> = {
+  a: [
+    [0, 16, 0, 3, 3, 0, 10, 0, 10, 16],
+    [0, 9, 10, 9],
+  ],
+  c: [[10, 0, 3, 0, 0, 3, 0, 16, 10, 16]],
+  n: [[0, 16, 0, 0, 7, 0, 10, 3, 10, 16]],
+  p: [[0, 16, 0, 0, 10, 0, 10, 6, 7, 9, 0, 9]],
+  w: [
+    [0, 0, 0, 16, 7, 16, 10, 13, 10, 0],
+    [5, 6, 5, 16],
+  ],
   b: [
     [0, 0, 7, 0, 10, 3, 10, 13, 7, 16, 0, 16, 0, 0],
     [0, 8, 10, 8],
@@ -94,10 +105,12 @@ export const createFigures = (height: number, align: 0 | 0.5) => {
   }
 }
 
-/** The word "best", in the same hand. */
-export const createBest = (height: number) => {
+/** Words in the same hand, around their middle or from their left. */
+export const createWords = (words: string, height: number, align: 0 | 0.5) => {
   const element = new Container({ scale: height / HEIGHT })
-  for (const [i, letter] of [..."best"].entries()) {
+  element.pivot.x = (words.length * ADVANCE - 5) * align
+  for (const [i, letter] of [...words].entries()) {
+    if (letter === " ") continue
     const sign = new Graphics(contextOf(letter))
     sign.x = i * ADVANCE
     element.addChild(sign)

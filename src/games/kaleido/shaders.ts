@@ -67,6 +67,8 @@ uniform sampler2D uTrails;
 uniform vec4 uPanes[8];
 uniform vec4 uCut[2];
 uniform vec4 uFlow[2];
+// For the old look and the new: how far it bends, how often, and its ripples
+uniform vec4 uLife[2];
 uniform float uWave;
 uniform float uLight;
 // For two cracks: their angle, and how far the glass has slipped along them
@@ -78,16 +80,29 @@ float hash(vec2 p) {
   return fract((p.x + p.y) * p.x * 7.13);
 }
 
-// Each gives how far it is to the lead, a number for the pane, and its slope.
-vec3 triangles(vec2 p) {
+struct Pane {
+  // How far it is to the lead
+  float edge;
+  // A number of its own, from 0 to 1
+  float id;
+  float slope;
+  // Its middle
+  vec2 heart;
+};
+
+Pane triangles(vec2 p) {
   vec2 s = vec2(p.x - p.y * 0.57735, p.y * 1.1547);
   vec2 i = floor(s);
   vec2 f = fract(s);
   bool lower = f.x > f.y;
   vec3 sides = lower ? vec3(1.0 - f.x, f.x - f.y, f.y) : vec3(1.0 - f.y, f.y - f.x, f.x);
-  return vec3(min(sides.x, min(sides.y, sides.z)), hash(i * 2.0 + (lower ? 1.0 : 0.0)), sides.x - sides.z);
+  vec2 heart = i + (lower ? vec2(0.667, 0.333) : vec2(0.333, 0.667));
+  heart.y /= 1.1547;
+  heart.x += heart.y * 0.57735;
+  float edge = min(sides.x, min(sides.y, sides.z));
+  return Pane(edge, hash(i * 2.0 + (lower ? 1.0 : 0.0)), sides.x - sides.z, heart);
 }
-vec3 shards(vec2 p) {
+Pane shards(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   float first = 9.0;
@@ -107,31 +122,33 @@ vec3 shards(vec2 p) {
       } else if (d < second) second = d;
     }
   }
-  return vec3((sqrt(second) - sqrt(first)) * 0.6, hash(nearest + 11.0), way.x + way.y);
+  return Pane((sqrt(second) - sqrt(first)) * 0.6, hash(nearest + 11.0), way.x + way.y, p + way);
 }
-vec3 rhombs(vec2 p) {
+Pane rhombs(vec2 p) {
   vec2 s = vec2(p.x + p.y, p.x - p.y) * 0.75;
   vec2 f = fract(s);
   vec2 side = min(f, 1.0 - f);
-  return vec3(min(side.x, side.y), hash(floor(s)), f.x - f.y);
+  vec2 heart = floor(s) + 0.5;
+  heart = vec2(heart.x + heart.y, heart.x - heart.y) / 1.5;
+  return Pane(min(side.x, side.y), hash(floor(s)), f.x - f.y, heart);
 }
-vec3 scales(vec2 p) {
+Pane scales(vec2 p) {
   for (int k = 0; k < 2; k++) {
     float row = floor(p.y) + 1.0 - float(k);
     float shift = 0.5 * mod(row, 2.0);
     vec2 center = vec2(floor(p.x + shift) + 0.5 - shift, row);
     vec2 to = p - center;
     float d = length(to * vec2(1.0, 0.62));
-    if (d < 0.62) return vec3((0.62 - d), hash(center), to.y);
+    if (d < 0.62) return Pane(0.62 - d, hash(center), to.y, center);
   }
-  return vec3(0.0, 0.0, 0.0);
+  return Pane(0.0, 0.0, 0.0, p);
 }
-vec3 petals(vec2 p) {
+Pane petals(vec2 p) {
   float bend = 0.28 * sin(p.y * TURN * 0.5);
   vec2 s = vec2(p.x + bend, p.y);
   vec2 f = fract(s);
   vec2 side = min(f, 1.0 - f);
-  return vec3(min(side.x, side.y), hash(floor(s)), f.x - 0.5 + bend);
+  return Pane(min(side.x, side.y), hash(floor(s)), f.x - 0.5 + bend, floor(s) + 0.5);
 }
 
 vec2 slipped(vec2 p, float angle, float far) {
@@ -151,35 +168,49 @@ void main() {
   float folded = foldAngle(angle, cut.y, cut.x);
 
   // Seen down a tunnel: each pane is as much smaller as it is nearer to the middle.
+  vec2 scale = vec2(cut.x * 3.0 / TURN, 1.6) * cut.w;
+  vec2 shift = vec2(flowed.y * 2.0 * cut.w, flowed.x * scale.y);
   float depth = log(max(radius, 1.0) / 60.0);
-  vec2 at = vec2(folded * cut.x / TURN * 2.0 * 1.5 + flowed.y * 2.0, (depth + flowed.x) * 1.6) * cut.w;
+  vec4 life = uLife[which];
+  float bend = life.x * sin(depth * life.y + flowed.x * 3.0);
+  vec2 at = vec2(folded + bend, depth) * scale + shift;
   int tiling = int(cut.z + 0.5);
-  vec3 pane = tiling == 0 ? triangles(at)
-    : tiling == 1 ? shards(at)
-    : tiling == 2 ? rhombs(at)
-    : tiling == 3 ? scales(at)
-    : petals(at);
+  Pane pane;
+  if (tiling == 0) pane = triangles(at);
+  else if (tiling == 1) pane = shards(at);
+  else if (tiling == 2) pane = rhombs(at);
+  else if (tiling == 3) pane = scales(at);
+  else pane = petals(at);
 
-  float pick = pane.y * 3.999;
+  float pick = pane.id * 3.999;
   vec3 color = uPanes[which * 4 + int(pick)].rgb;
-  color *= 0.55 + 0.45 * fract(pick) + 0.25 * pane.z;
+  color *= 0.55 + 0.45 * fract(pick);
 
-  // Each pane bends the light a little its own way.
-  float bent = (pane.y - 0.5) * 0.08;
-  vec3 light = texture(uTrails, uvAt(angle + bent, radius * (1.0 + bent))).rgb;
-// Where there is paint, it takes the place of the pane's own colour. Added up,
-  // the two would be white, which only selves are.
-  float painted = min(max(light.r, max(light.g, light.b)) * 1.2, 0.9);
-  color = mix(color * 0.82, light * (0.55 + 0.45 * pane.y), painted);
+  // Each pane is lit by the paint behind its middle, all of it at once. Where there
+  // is paint, it takes the place of the pane's own colour. Added up, the two would be
+  // white, which only selves are.
+  vec2 heart = (pane.heart - shift) / scale;
+  heart.x -= life.x * sin(heart.y * life.y + flowed.x * 3.0);
+  vec3 light = texture(uTrails, uvAt(heart.x + cut.y, 60.0 * exp(heart.y))).rgb;
+  float lit = min(max(light.r, max(light.g, light.b)) * 1.5, 1.0);
+  color = mix(color * 0.8, light * (0.8 + 0.4 * pane.id), lit);
+  color *= 1.0 + 0.5 * pane.slope;
+
+  // In a lit pane, ripples go from the lead to its middle, slowly enough not to flicker.
+  float ripple = pane.edge * life.z - flowed.x * 2.2;
+  float soft = min(fwidth(ripple), 0.5);
+  float wave = abs(fract(ripple) - 0.5) * 2.0;
+  color *= 1.0 - 0.48 * lit * smoothstep(0.5 - soft, 0.5 + soft, wave);
 
   // As the look changes, the old panes shrink into nothing and the new ones grow.
   float gone = 1.0 - smoothstep(0.0, which == 1 ? 260.0 : 150.0, abs(radius - uWave));
-  float lead = smoothstep(0.02, 0.05, pane.x - gone * 0.5);
-  color *= mix(0.08, 1.0, lead);
+  float lead = smoothstep(0.02, 0.05, pane.edge - gone * 0.5);
+  // Near the circle the lead is fainter, so that its lines aren't in the way there.
+  color *= mix(mix(0.5, 0.08, smoothstep(110.0, 260.0, radius)) * (1.0 - gone), 1.0, lead);
 
   // It is calm around the circle where the selves are, and black in the middle.
   color *= mix(0.4, 1.0, smoothstep(90.0, 300.0, radius)) * smoothstep(8.0, 60.0, radius);
   color *= 1.0 - 0.45 * smoothstep(420.0, 760.0, radius);
-  finalColor = vec4(min(color, vec3(0.55)) * uLight, 1.0);
+  finalColor = vec4(min(color, vec3(0.68)) * uLight, 1.0);
 }
 `

@@ -13,13 +13,21 @@ import {
 } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { LOOKS, type Look } from "./looks"
+import { pointAt } from "./polar"
 import { GLASS_FRAGMENT, TILINGS, TRAILS_FRAGMENT, VERTEX } from "./shaders"
 
-/** A point as seen from the middle: the angle is clockwise from the top. */
-type Polar = Readonly<{ angle: number; radius: number }>
+type Stroke = Readonly<{
+  /** Clockwise from the top, in radians. */
+  from: number
+  to: number
+  radius: number
+  width: number
+  color: 0 | 1
+  alpha: number
+}>
 
 const HALF = { width: FIELD.width / 2, height: FIELD.height / 2 }
-/** Trails are soft, so few pixels are enough. */
+/** Trails only light whole panes, so few pixels are enough. */
 const TRAILS_RESOLUTION = 0.5
 const GLASS_RESOLUTION = 1
 /** How much nearer to the middle all is drawn in a step. */
@@ -45,8 +53,8 @@ const wholeField = () =>
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
   })
 
-const newTexture = (resolution: number) =>
-  RenderTexture.create({ ...FIELD, resolution, antialias: false })
+const newTexture = (resolution: number, antialias = false) =>
+  RenderTexture.create({ ...FIELD, resolution, antialias })
 
 const rgb = (color: string): number[] => [...new Color(color).toRgbArray(), 1]
 
@@ -65,7 +73,7 @@ const foldAngle = (angle: number, tilt: number, folds: number) => {
 const createGlass = () => {
   let trails = newTexture(TRAILS_RESOLUTION)
   let nextTrails = newTexture(TRAILS_RESOLUTION)
-  const fresh = newTexture(TRAILS_RESOLUTION)
+  const fresh = newTexture(TRAILS_RESOLUTION, true)
   const glass = newTexture(GLASS_RESOLUTION)
   const brush = new Graphics()
   const brushes = new Container({ children: [brush] })
@@ -93,6 +101,8 @@ const createGlass = () => {
     uCut: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
     // For both as well: how far it has flowed inward and along
     uFlow: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
+    // For both: how far it bends, how often, and how many ripples a pane has
+    uLife: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
     uWave: { value: 0, type: "f32" },
     uLight: { value: 1, type: "f32" },
     uSlip: { value: new Float32Array(4), type: "vec4<f32>" },
@@ -112,8 +122,9 @@ const createGlass = () => {
   let flowed = flowedBefore
 
   const setCut = (which: 0 | 1, of: Look, tilted: number) => {
-    const { uCut, uPanes } = glassUniforms.uniforms
+    const { uCut, uPanes, uLife } = glassUniforms.uniforms
     uCut.set([of.folds, tilted, TILINGS.indexOf(of.tiling), of.size], which * 4)
+    uLife.set([of.bend.far, of.bend.often, of.ripples], which * 4)
     uPanes.set(of.panes.flatMap(rgb), which * 16)
   }
   setCut(0, look, 0)
@@ -136,14 +147,14 @@ const createGlass = () => {
       const other = angles.length > 1 ? -far : 0
       glassUniforms.uniforms.uSlip.set([first, far, second, other])
     },
-    /** Paints a spot, in one of the two colours that this look has for it. */
-    paint({ angle, radius }: Polar, size: number, color: 0 | 1, alpha: number) {
-      const folded = foldAngle(angle, tilt, look.folds)
-      const x = Math.sin(folded) * radius
-      const y = -Math.cos(folded) * radius
+    /** Paints from one angle to another, in one of this look's two colours. */
+    paint({ from, to, radius, width, color, alpha }: Stroke) {
+      const start = pointAt(foldAngle(from, tilt, look.folds), radius)
+      const end = pointAt(foldAngle(to, tilt, look.folds), radius)
       brush
-        .poly([x, y - size, x + size, y, x, y + size, x - size, y])
-        .fill({ color: look.paint[color], alpha })
+        .moveTo(start.x, start.y)
+        .lineTo(end.x, end.y + 0.01)
+        .stroke({ width, color: look.paint[color], alpha, cap: "round" })
     },
     /**
      * Paints a ring at the rim. It is drawn in with everything else, and gets to a

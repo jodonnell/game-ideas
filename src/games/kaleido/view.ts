@@ -4,14 +4,14 @@ import { FIELD } from "@/src/sim/field"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { drawCrack } from "./cracks"
 import { drawShape } from "./danger"
-import { createBest, createFigures } from "./figures"
+import { createFigures, createWords } from "./figures"
 import { theGlass } from "./glass"
 import { angleOf, pointAt } from "./polar"
-import { createStars } from "./selves"
-import { ORBIT, SECTOR, TURN } from "./sim/circle"
+import { createMark, createStars, drawTies } from "./selves"
+import { ORBIT, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
-import { pointsAt, type Shape } from "./sim/shapes"
+import type { Shape } from "./sim/shapes"
 import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
@@ -21,6 +21,12 @@ let best = 0
 
 /** In the last beats of a stage, the next mirrors are shown, but not yet real. */
 const ANNOUNCED_BEATS = 4
+
+/** For how long after a crack light ties the player to their reflections. */
+const TIED_BEATS = 4
+
+/** After so many steps, someone who doesn't begin again is told how. */
+const HINT_AFTER = 50
 
 /** How far out the moves are painted, besides on the circle. */
 const RIMS = [330, 690]
@@ -52,28 +58,44 @@ export const createView = (field: Container): View<State> => {
     .circle(0, 0, ORBIT)
     .stroke({ width: 1.5, color: "#a9c4f2", alpha: 0.6 })
   const danger = new Graphics()
+  const ties = new Graphics()
+  const mark = createMark()
   const ghosts = createStars(false)
   const selves = createStars(true)
   const splinters = createSplinters()
-  const ended = createFigures(52, 0.5)
-  ended.element.y = -26
+  const ended = createFigures(46, 0.5)
+  ended.element.y = -30
+  const record = createWords("new best", 10, 0.5)
+  record.y = -50
+  const hint = createWords("space", 10, 0.5)
+  hint.y = 34
+  const end = new Container({
+    children: [
+      new Graphics().circle(0, 0, 78).fill({ color: "#07060c", alpha: 0.85 }),
+      ended.element,
+      record,
+      hint,
+    ],
+  })
   const middle = new Container({
     x: FIELD.width / 2,
     y: FIELD.height / 2,
     children: [
       cracks,
       orbit,
+      ties,
       danger,
+      mark,
       ghosts.element,
       selves.element,
       splinters.element,
-      ended.element,
+      end,
     ],
   })
 
   const time = createFigures(60, 0)
   time.element.position.set(44, 40)
-  const bestWord = createBest(13)
+  const bestWord = createWords("best", 13, 0)
   bestWord.position.set(46, 125)
   const bestTime = createFigures(20, 0)
   bestTime.element.position.set(106, 121)
@@ -90,27 +112,22 @@ export const createView = (field: Container): View<State> => {
     time: 0,
   }
   let sinceLeft = 100
+  let isRecord = false
   /** How hard the picture is hit, from 1 down to 0. */
   let punch = 0
 
   const paint = (before: State, now: State, stage: number) => {
-    const moved = now.place !== before.place
+    const last = selvesAt(before.place, stage)
     for (const [i, place] of selvesAt(now.place, stage).entries()) {
-      const angle = angleOf(place)
+      const to = angleOf(place)
+      const from = angleOf(between(place, last[i], 1))
+      const hasMoved = from !== to
       const color = i === 0 ? 0 : 1
-      glass.paint({ angle, radius: ORBIT }, 13, color, 0.9)
+      glass.paint({ from, to, radius: ORBIT, width: 14, color, alpha: 1 })
       // Thrown to the rim, it is drawn in over all of the glass.
       for (const radius of RIMS) {
-        const size = radius * (moved ? 0.085 : 0.03)
-        glass.paint({ angle, radius }, size, color, moved ? 1 : 0.6)
-      }
-    }
-    for (const shape of now.shapes) {
-      const radius = pointsAt(shape, now.lasted)
-      if (radius > 460 || radius < 40) continue
-      for (let i = 0; i < shape.stones; i += 1) {
-        const place = shape.place + (i + 0.5 - shape.stones / 2) * SECTOR
-        glass.paint({ angle: angleOf(place), radius }, 6, 1, 0.3)
+        const width = radius * (hasMoved ? 0.14 : 0.05)
+        glass.paint({ from, to, radius, width, color, alpha: 1 })
       }
     }
   }
@@ -128,8 +145,10 @@ export const createView = (field: Container): View<State> => {
     // The paint blooms in the new symmetry.
     for (let i = 0; i < 12; i += 1) {
       const radius = 130 + i * 48
-      const spot = { angle: Math.random() * 7, radius }
-      glass.paint(spot, radius * 0.13, i % 2 ? 1 : 0, 0.9)
+      const from = Math.random() * 7
+      const color = i % 2 ? 1 : 0
+      const width = radius * 0.12
+      glass.paint({ from, to: from + 0.4, radius, width, color, alpha: 1 })
     }
     for (const place of selvesAt(state.place, stage).slice(1)) {
       const at = pointAt(angleOf(place), ORBIT)
@@ -171,47 +190,52 @@ export const createView = (field: Container): View<State> => {
       )
 
       const here = selvesAt(place, stage)
-      selves.show(
-        here.filter((_, i) => i !== now.hit?.self),
-        1.25,
-      )
-      ghosts.show(
-        announced > 0 ? selvesAt(place, stage + 1).slice(1) : [],
-        1.25,
-      )
+      const next = selvesAt(place, stage + 1)
+      selves.show(here.filter((_, i) => i !== now.hit?.self))
+      ghosts.show(announced > 0 ? next.slice(1) : [])
+      mark.visible = stage > 0 && now.hit?.self !== 0
+      mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
+      ties.clear()
+      if (!now.hit && announced > 0) drawTies(ties, next, { beat, alpha: 1 })
+      else if (!now.hit && beat < TIED_BEATS) {
+        drawTies(ties, here, { beat, alpha: 1 - beat / TIED_BEATS })
+      }
 
       if (renderer) glass.draw(renderer, alpha)
 
       cracks.clear()
-      for (const mirror of mirrorsAt(stage)) drawCrack(cracks, mirror, 1)
+      for (const mirror of mirrorsAt(stage)) {
+        const healed = Math.min(1, beat / 2)
+        drawCrack(cracks, mirror, { grown: 1, healed })
+      }
       for (const mirror of mirrorsAt(stage + 1)) {
-        drawCrack(cracks, mirror, announced)
+        drawCrack(cracks, mirror, { grown: announced, healed: 0 })
       }
 
       danger.clear()
       const gone = sinceLeft - 1 + alpha
       if (gone < 24) {
-        const earlier = { time: leaving.time - gone * 5, hasHit: false }
+        const drawing = { time: leaving.time - gone * 9, isReal: false }
         for (const shape of leaving.shapes) {
-          drawShape(danger, shape, { ...earlier, alpha: 0.5 - gone / 48 })
+          drawShape(danger, shape, { ...drawing, hasHit: false })
         }
       }
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
-        const isAside = now.hit !== null && !hasHit
-        drawShape(danger, shape, {
-          time: at,
-          alpha: isAside ? 0.35 : 1,
-          hasHit,
-        })
+        const isReal = now.hit === null || hasHit
+        drawShape(danger, shape, { time: at, isReal, hasHit })
       })
       splinters.draw()
 
-      time.element.visible = now.hit === null
-      ended.element.visible = now.hit !== null
       time.show(now.lasted, STEPS_PER_SECOND)
-      ended.show(now.lasted, STEPS_PER_SECOND)
+      bestWord.visible = best > 0
+      bestTime.element.visible = best > 0
       bestTime.show(best, STEPS_PER_SECOND)
+      end.visible = now.hit !== null
+      if (!end.visible) return
+      ended.show(now.lasted, STEPS_PER_SECOND)
+      record.visible = isRecord
+      hint.visible = now.over > HINT_AFTER
     },
     onStep(before, now) {
       const { stage, beat } = beatAt(now.lasted)
@@ -222,6 +246,7 @@ export const createView = (field: Container): View<State> => {
       if (now.hit && !before.hit) {
         onHit(now)
         music?.end()
+        isRecord = best > 0 && now.lasted > best
         best = Math.max(best, now.lasted)
       }
       if (before.hit && !now.hit) {

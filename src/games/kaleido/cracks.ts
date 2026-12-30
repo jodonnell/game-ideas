@@ -5,11 +5,22 @@ import { TURN } from "./sim/circle"
 const REACH = 760
 const PIECES = 26
 
+type Crack = Readonly<{
+  /** How far it has grown from the middle outwards, from 0 to 1. */
+  grown: number
+  /** How far it has turned from a crack into the clean edge of a mirror, 0 to 1. */
+  healed: number
+}>
+
 /** How far a crack strays from straight, piece by piece: always the same way. */
 const strayAt = (piece: number) =>
   piece === 0 ? 0 : Math.sin(piece * 12.9898) * 4 * (piece % 2 ? 1 : -1)
 
-const trace = (graphics: Graphics, mirror: number, grown: number) => {
+const trace = (
+  graphics: Graphics,
+  mirror: number,
+  { grown, healed }: Crack,
+) => {
   for (const end of [mirror, mirror + TURN / 2]) {
     const angle = angleOf(end)
     graphics.moveTo(0, 0)
@@ -17,21 +28,21 @@ const trace = (graphics: Graphics, mirror: number, grown: number) => {
     for (let i = 1; i <= Math.ceil(pieces); i += 1) {
       const radius = (Math.min(i, pieces) / PIECES) * REACH
       const { x, y } = pointAt(angle, radius)
-      const stray = strayAt(i)
+      const stray = strayAt(i) * (1 - healed)
       graphics.lineTo(x + Math.cos(angle) * stray, y + Math.sin(angle) * stray)
     }
   }
 }
 
-/** Draws a mirror as the crack that it is in the glass, grown from 0 to 1. */
-export const drawCrack = (
-  graphics: Graphics,
-  mirror: number,
-  grown: number,
-) => {
-  if (grown <= 0) return
-  trace(graphics, mirror, grown)
-  graphics.stroke({ width: 7, color: "#07060c", alpha: 0.75 })
-  trace(graphics, mirror, grown)
-  graphics.stroke({ width: 2, color: "#a9c4f2", alpha: 0.9 })
+/** Draws a mirror, which begins as a crack in the glass. */
+export const drawCrack = (graphics: Graphics, mirror: number, crack: Crack) => {
+  if (crack.grown <= 0) return
+  for (const { width, color, alpha } of [
+    { width: 9, color: "#07060c", alpha: 0.8 },
+    { width: 4, color: "#4f6ea8", alpha: 0.35 + 0.55 * crack.healed },
+    { width: 1.5, color: "#c3d6fa", alpha: 0.9 },
+  ]) {
+    trace(graphics, mirror, crack)
+    graphics.stroke({ width, color, alpha, join: "round" })
+  }
 }

@@ -1,25 +1,24 @@
 import { Container, Graphics } from "pixi.js"
 import { angleOf, pointAt } from "./polar"
-import { ORBIT } from "./sim/circle"
+import { distance, ORBIT } from "./sim/circle"
 
 /** A star, the only shape on the screen that curves in between its points. */
-const STAR = [
-  0, -21, 5.5, -5.5, 14, 0, 5.5, 5.5, 0, 17, -5.5, 5.5, -14, 0, -5.5, -5.5,
-]
-const RIGHT_HALF = [0, -21, 5.5, -5.5, 14, 0, 5.5, 5.5, 0, 17]
+const STAR = [0, -24, 5, -6, 13, 0, 5, 6, 0, 19, -5, 6, -13, 0, -5, -6]
+const RIGHT_HALF = [0, -24, 5, -6, 13, 0, 5, 6, 0, 19]
+const DARK = "#07060c"
 
 /** What a self looks like: a star of light, or only its outline if not yet real. */
 const newStar = (isReal: boolean) =>
   isReal
     ? new Graphics()
         .poly(STAR)
-        .stroke({ width: 9, color: "#07060c", join: "round" })
+        .stroke({ width: 9, color: DARK, join: "round" })
         .fill("#ffffff")
         .poly(RIGHT_HALF)
         .fill("#c8f6ff")
     : new Graphics()
         .poly(STAR)
-        .stroke({ width: 7, color: "#07060c", join: "round" })
+        .stroke({ width: 7, color: DARK, join: "round" })
         .poly(STAR)
         .stroke({ width: 2, color: "#ffffff", join: "round" })
 
@@ -29,7 +28,7 @@ export const createStars = (isReal: boolean) => {
   const stars: Graphics[] = []
   return {
     element,
-    show(places: readonly number[], scale = 1) {
+    show(places: readonly number[]) {
       while (stars.length < places.length) {
         const star = newStar(isReal)
         stars.push(star)
@@ -40,9 +39,43 @@ export const createStars = (isReal: boolean) => {
         if (!star.visible) continue
         const angle = angleOf(places[i])
         star.position.copyFrom(pointAt(angle, ORBIT))
-        star.rotation = angle
-        star.scale.set(scale)
+        // Two selves in one place are a star with twice the points.
+        const isDouble = places
+          .slice(0, i)
+          .some((place) => distance(place, places[i]) < 0.5)
+        star.rotation = angle + (isDouble ? Math.PI / 4 : 0)
       }
     },
+  }
+}
+
+/** Shows which of the selves is steered. */
+export const createMark = () =>
+  new Graphics()
+    .circle(0, 0, 25)
+    .stroke({ width: 5, color: DARK, alpha: 0.7 })
+    .circle(0, 0, 25)
+    .stroke({ width: 2, color: "#c8f6ff" })
+
+/** Light that goes from the player through the mirrors to their reflections. */
+export const drawTies = (
+  graphics: Graphics,
+  [player, ...reflections]: readonly number[],
+  { beat, alpha }: Readonly<{ beat: number; alpha: number }>,
+) => {
+  const from = pointAt(angleOf(player), ORBIT)
+  const gone = beat % 1
+  for (const place of reflections) {
+    const to = pointAt(angleOf(place), ORBIT)
+    graphics
+      .moveTo(from.x, from.y)
+      .lineTo(to.x, to.y)
+      .stroke({ width: 2, color: "#c8f6ff", alpha: alpha * 0.45 })
+      .circle(
+        from.x + (to.x - from.x) * gone,
+        from.y + (to.y - from.y) * gone,
+        4,
+      )
+      .fill({ color: "#ffffff", alpha })
   }
 }
