@@ -57,6 +57,8 @@ const createCursor = () => {
     .fill(0xffffff)
   const ghost = createMachines()
   ghost.machines.alpha = 0.6
+  /** Where the hand has just built or removed something, and hasn't moved on. */
+  let doneAt: number | null = null
   const join = createLabel(15)
   join.write("Joins this belt")
   cursor.addChild(ghost.machines, box, turn, join.label)
@@ -70,7 +72,9 @@ const createCursor = () => {
       if (cell !== null) box.position.copyFrom(centreOf(cell))
       join.label.visible = isJoining(state)
       join.label.position.set(place.x, place.y - CELL * 1.1)
-      const isFree = cell !== null && !drag && !sweep
+      if (drag || sweep) doneAt = cell
+      else if (cell !== doneAt) doneAt = null
+      const isFree = cell !== null && !drag && !sweep && doneAt === null
       const spot = isFree ? spotFor(factory.things, cell) : null
       // It would hide what is there already.
       const isNew = spot !== null && !factory.things[spot]
