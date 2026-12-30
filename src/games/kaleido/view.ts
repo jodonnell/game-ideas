@@ -203,10 +203,12 @@ export const createView = (field: Container): View<State> => {
       const jolts = Math.max(0, Math.floor(ANNOUNCED_BEATS - left))
       const jolt = 1 - Math.exp(-8 * (beat % 1))
       const given = left < ANNOUNCED_BEATS ? jolts + jolt : 0
-      glass.slip(mirrorsAt(stage + 1).map(angleOf), now.hit ? 0 : 7 * given)
+      const slip = now.hit || isCalm.matches ? 0 : 7 * given
+      glass.slip(mirrorsAt(stage + 1).map(angleOf), slip)
 
-      middle.scale.set(1 + 0.05 * punch * punch)
-      const shake = isCalm.matches ? 0 : 9 * punch * punch
+      const hard = isCalm.matches ? 0 : punch * punch
+      const shake = 9 * hard
+      middle.scale.set(1 + 0.05 * hard)
       middle.position.set(
         FIELD.width / 2 + (Math.random() - 0.5) * shake,
         FIELD.height / 2 + (Math.random() - 0.5) * shake,
