@@ -54,6 +54,8 @@ export type State = Readonly<{
   isKept: boolean
   /** How long it took so far, until the picture is painted. */
   steps: number
+  /** The most mixers that stood there at once: fewer is cleverer. */
+  mixers: number
 }>
 
 const NO_PUSH: Push = { x: 0, y: 0, steps: 0 }
@@ -75,6 +77,7 @@ export const begin = (_seed: number): State => ({
   past: [],
   isKept: false,
   steps: 0,
+  mixers: 0,
 })
 
 /** Moves the cursor from cell to cell, or to where the mouse has moved. */
@@ -208,16 +211,19 @@ export const step = (state: State, input: GameInput): State => {
   const pointed = undo(point(state, input), input)
   const built = keep(pointed, sweep(lay(pointed, input), input))
   const isOver = isAllPainted(built.factory)
+  const mixers = built.factory.things.filter((each) => each?.kind === "mixer")
   return {
     ...built,
     factory: flow(built.factory, built.drag && joinOf(built.drag)),
+    mixers: Math.max(built.mixers, mixers.length),
     steps: isOver ? built.steps : built.steps + 1,
   }
 }
 
-export const outcome = ({ factory, steps }: State): string | null => {
+export const outcome = ({ factory, steps, mixers }: State): string | null => {
   if (!isAllPainted(factory)) return null
   const seconds = Math.floor(steps / STEPS_PER_SECOND)
   const rest = `${seconds % 60}`.padStart(2, "0")
-  return `Painted in ${Math.floor(seconds / 60)}:${rest}`
+  const used = mixers === 1 ? "1 mixer" : `${mixers} mixers`
+  return `Painted in ${Math.floor(seconds / 60)}:${rest} with ${used}`
 }
