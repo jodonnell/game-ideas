@@ -7,6 +7,7 @@ export const BEAT_WIDTH = 190
 /** Where the ground is, and where the runner is on it. */
 export const GROUND = 575
 export const RUNNER_X = 330
+export const RUNNER_SIZE = 1.18
 /** What is drawn beyond the edges of the field, for when it shakes. */
 export const MARGIN = 90
 export const RIGHT = FIELD.width + MARGIN

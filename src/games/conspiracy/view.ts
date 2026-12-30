@@ -6,7 +6,7 @@ import { createKing } from "./draw/king"
 import { createMemory } from "./draw/memory"
 import { createObstacle, type Obstacle } from "./draw/obstacles"
 import { paletteAt } from "./draw/palette"
-import { BEAT_WIDTH, GROUND, RUNNER_X } from "./draw/place"
+import { BEAT_WIDTH, GROUND, RUNNER_SIZE, RUNNER_X } from "./draw/place"
 import { createRunner } from "./draw/runner"
 import { createScenery } from "./draw/scenery"
 import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
@@ -44,6 +44,7 @@ export const createView = (field: Container): View<State> => {
   const sparks = createSparks()
   const figure = new Container()
   figure.addChild(runner.graphics)
+  figure.scale.set(RUNNER_SIZE)
   const shadow = new Graphics().ellipse(0, 0, 40, 7).fill("#000000")
   const giant = new Container()
   const dark = new Graphics()
@@ -154,7 +155,7 @@ export const createView = (field: Container): View<State> => {
     }
     // Two feet for two beats while sneaking, and twice that in the chase
     const stride = beat < CHASE ? beat / 2 : beat
-    const height = runner.draw(now, time, stride, hurry)
+    const height = RUNNER_SIZE * runner.draw(now, time, stride, hurry)
     figure.position.set(RUNNER_X, GROUND)
     shadow.position.set(RUNNER_X + 4, GROUND + 6)
     shadow.alpha = 0.35 * clamp(1 - height / 260)

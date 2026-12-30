@@ -309,6 +309,23 @@ export const createRunner = (): RunnerView => {
     arm(hands[0], COAT)
   }
 
+  /** What the eye sees of a spoon that is swung as fast as this. */
+  const drawSweep = ({ hands }: Pose, share: number) => {
+    const middle = { x: hands[0].x - 16, y: hands[0].y + 2 }
+    const from = -2.1 + 1.9 * share
+    const to = mix(-0.6, 1.2, 1 - (1 - share) ** 3)
+    const points: number[] = []
+    for (let i = 0; i <= 12; i += 1) {
+      const out = turn(92, mix(from, to, i / 12))
+      points.push(middle.x + out.x, middle.y + out.y)
+    }
+    for (let i = 12; i >= 0; i -= 1) {
+      const out = turn(92 - 46 * (i / 12), mix(from, to, i / 12))
+      points.push(middle.x + out.x, middle.y + out.y)
+    }
+    graphics.poly(points).fill({ color: GOLD_LIGHT, alpha: 0.85 * (1 - share) })
+  }
+
   return {
     graphics,
     draw(state, time, stride, hurry) {
@@ -340,8 +357,10 @@ export const createRunner = (): RunnerView => {
       }
       if (flair && time < flair.until) {
         const share = clamp((time - flair.from) / (flair.until - flair.from))
-        if (flair.action === "strike") pose = strikePose(pose, share)
-        else spin = 2 * Math.PI * smooth(share)
+        if (flair.action === "strike") {
+          pose = strikePose(pose, share)
+          if (share < 0.7) drawSweep(pose, share / 0.7)
+        } else spin = 2 * Math.PI * smooth(share)
       }
 
       const hit = dodges.at(-1)

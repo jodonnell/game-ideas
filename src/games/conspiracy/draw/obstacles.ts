@@ -35,13 +35,17 @@ const WHITE = 0xffffff
 const TONGUE = 0xd8364a
 const GUMS = 0x7a1230
 /** The room under a brow, for someone who slides. */
-const CLEARANCE = 64
+const CLEARANCE = 76
 
 /** The beat at which a cue was answered, or null if it wasn't. */
 const answeredAt = ({ dodges }: State, index: number): number | null => {
   const dodge = dodges[index]
   return dodge && !dodge.isHit ? beatAt(dodge.at) : null
 }
+
+/** They look at each other for a while, before they look at the runner. */
+const isWithFriends = (beat: number, until: number) =>
+  beat < until && beat % 4 < 2.5
 
 /** The ground yawns. It snaps shut as the runner lands on the other side. */
 const createMouth = (cue: Cue, index: number): Obstacle => {
@@ -149,9 +153,10 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
       face.x = half + 14
       face.y = lip - 6 - 7 * pulse(beat)
       const isLooking = beat < cue.until
+      const isPlotting = isWithFriends(beat, cue.at - 3)
       for (const { pupil, lid } of eyes) {
         const away = RUNNER_X - (container.x + face.x)
-        pupil.x = clamp(away / 40, -7, 7)
+        pupil.x = isPlotting ? 8 : clamp(away / 40, -7, 7)
         pupil.y = isLooking ? 0 : 3
         lid.tint = skin
         // Half closed while it waits, and squeezed as it bites on nothing
@@ -172,6 +177,8 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
 
   const rock = new Graphics()
   const light = new Graphics()
+  /** Light falls on what comes down first, so that it can be seen from afar. */
+  const edge = new Graphics()
   if (isFist) {
     const arm = width * 0.3
     rock
@@ -195,9 +202,11 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
       rock.roundRect(x + 2, -78, finger - 4, 78 + (i % 2) * 5, 15)
       light.roundRect(x + 7, -20, finger - 14, 13, 6)
       light.poly([x, -70, x + 4, -70, x + 3, -22])
+      edge.roundRect(x + 6, -5 + (i % 2) * 5, finger - 12, 6, 3)
     }
     rock.fill(WHITE)
     light.fill(WHITE)
+    edge.fill(WHITE)
   } else {
     const points = Array.from({ length: 8 }, (_, i) => ({
       x: (i * width) / 7,
@@ -220,6 +229,9 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         -90,
       ])
       .fill(WHITE)
+    edge.moveTo(-28, -190).lineTo(-14, -70).lineTo(points[0].x, points[0].y)
+    for (const { x, y } of points.slice(1)) edge.lineTo(x, y)
+    edge.stroke({ width: 7, color: WHITE, cap: "round", join: "round" })
     for (let i = 0; i < 6; i += 1) {
       const x = 20 + (i * width) / 6
       light.poly([x, -205 - 22 * scatter(index, i), x + 7, -330, x + 13, -200])
@@ -232,7 +244,7 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
   const eyeX = isFist ? width / 2 : width * 0.4
   const face = new Graphics()
   const pupils = new Graphics()
-  container.addChild(rock, light, face, pupils)
+  container.addChild(rock, light, edge, face, pupils)
 
   return {
     container,
@@ -248,9 +260,10 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         14 * bounce -
         420 * leave -
         5 * pulse(beat)
-      const skin = mixColors(palette.near, palette.middle, 0.55)
+      const skin = mixColors(palette.ground, palette.near, 0.6)
       rock.tint = skin
-      light.tint = mixColors(skin, palette.rim, 0.45)
+      light.tint = mixColors(skin, palette.rim, 0.55)
+      edge.tint = palette.rim
 
       const isAngry = beat < cue.until
       const size = isFist ? 12 : 19
@@ -264,7 +277,10 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         const away = RUNNER_X - (container.x + x)
         pupils
           .ellipse(
-            x + clamp(away / 30, -size * 0.45, size * 0.45),
+            x +
+              (isWithFriends(beat, cue.at - 3)
+                ? size * 0.5
+                : clamp(away / 30, -size * 0.45, size * 0.45)),
             eyeY + size * 0.2,
             size * 0.36,
             size * 0.5,
@@ -356,8 +372,8 @@ const arc = (from: Place, to: Place, share: number, high: number): Place => ({
 })
 
 /** Where the spoon meets what is thrown. */
-const REACH = 74
-const CHEST = GROUND - 66
+const REACH = 88
+const CHEST = GROUND - 78
 
 /**
  * A troll is let down on a rope, and throws something. Struck back, it bounces off
@@ -404,15 +420,15 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
       const bonked = cue.at + 1
       const isBonked = hit !== null && beat >= bonked
       const down = overshoot(ramp(beat, cue.at - 5, cue.at - 4.1))
-      const away = smooth(ramp(beat, cue.at + 2.2, cue.at + 3.6))
+      const away = smooth(ramp(beat, cue.at + 1.4, cue.at + 2.3))
       const home = stand
-      gondola.position.set(home.x, home.y - 420 * (1 - down) - 420 * away)
+      gondola.position.set(home.x, home.y - 420 * (1 - down) - 520 * away)
       const wobble = isBonked ? 0.32 * Math.exp(-1.3 * (beat - bonked)) : 0.03
       gondola.rotation = wobble * Math.sin((beat - cue.at) * Math.PI * 2)
       troll.look({
         at: { x: camera + RUNNER_X - home.x, y: 200 },
         open: isBonked ? 0.1 : 1,
-        color: mixColors(palette.near, palette.rim, 0.3),
+        color: mixColors(palette.near, palette.rim, 0.42),
         glow: palette.glow,
       })
       const throws = ramp(beat, thrown - 0.1, thrown + 0.2)
