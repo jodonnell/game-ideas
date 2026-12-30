@@ -24,7 +24,7 @@ import {
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { begun, holdJump, jump, run, shoot } from "./helpers"
+import { begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
 
 const LONG = 5 * STEPS_PER_SECOND
 /** The boss as it begins to give the sign of an attack. */
@@ -162,6 +162,16 @@ describe("leaping", () => {
       expect(now.player.health).toBe(PLAYER.health)
     },
   )
+
+  it("sends waves that even the shortest hop goes over", () => {
+    let now = untilSlam(about("leap"), dodge)
+    const isNear = ({ player, waves }: State) =>
+      waves.some(({ x }) => Math.abs(x - player.x) < BOSS.reach)
+    while (!isNear(now)) now = step(now, NO_INPUT)
+    now = step(now, tapJump)
+    while (now.waves.length > 0) now = step(now, NO_INPUT)
+    expect(now.player.health).toBe(PLAYER.health)
+  })
 
   it("sends waves that hurt whoever doesn't jump", () => {
     const slam = untilSlam(about("leap"), dodge)

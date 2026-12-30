@@ -33,6 +33,8 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
     return ahead > 0 && ahead < 100 && player.y > each.y
   })
   const jumps = wave && "low"
+  // Who jumps while they run from a wave comes down on it.
+  if (jumps && boss.act !== "attack") return { x, jumps }
   if (boss.act !== "rest" && boss.attack === "leap") {
     const isDown = boss.act === "sign"
     const distance = 3.2 * BOSS.reach
@@ -59,7 +61,8 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
       .filter((column) => !isMarked(boss, column))
       .map(columnMiddle)
       .filter((middle) => Math.abs(middle - boss.x) > 1.4 * BOSS.reach)
-    return { x: nearest(free, x) }
+    const onThisSide = free.filter((middle) => middle < boss.x === x < boss.x)
+    return { x: nearest(onThisSide.length > 0 ? onThisSide : free, x) }
   }
   const beside = Math.abs(x - boss.x)
   return { x: beside < 280 ? awayFrom(boss.x, x, 330) : x }

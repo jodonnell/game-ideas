@@ -5,11 +5,14 @@ import { betweenWalls, FLOOR, PLATFORMS } from "./arena"
 export const PLAYER = { width: 36, height: 52, health: 4 } as const
 
 const RUN_SPEED = 400 / STEPS_PER_SECOND
-/** Added to the falling speed in each step. */
-const GRAVITY = 3000 / STEPS_PER_SECOND ** 2
+/** Added to the falling speed in each step: more on the way down. */
+const GRAVITY = {
+  up: 3000 / STEPS_PER_SECOND ** 2,
+  down: 4200 / STEPS_PER_SECOND ** 2,
+}
 const JUMP_SPEED = 1130 / STEPS_PER_SECOND
 /** A jump that is let go of rises no faster than this from then on. */
-const CUT_SPEED = 330 / STEPS_PER_SECOND
+const CUT_SPEED = 480 / STEPS_PER_SECOND
 /** A jump pressed this many steps too early is still done on landing. */
 export const EARLY_STEPS = 7
 /** One can still jump this many steps after leaving a ledge. */
@@ -110,7 +113,8 @@ const jump = (player: Player, { primary }: GameInput): Player => {
 }
 
 const fall = (player: Player): Player => {
-  const fallSpeed = player.fallSpeed + GRAVITY
+  const fallSpeed =
+    player.fallSpeed + (player.fallSpeed < 0 ? GRAVITY.up : GRAVITY.down)
   const y = player.y + fallSpeed
   const landing = landingAt(player.x, player.y, y)
   return landing === null
