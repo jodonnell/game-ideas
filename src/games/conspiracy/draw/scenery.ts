@@ -124,7 +124,22 @@ const drawCeiling = (
     y: y + (i % 9 === 0 ? 0 : rough * (scatter(salt, i + 40) - 0.3)),
   }))
   graphics
-    .poly([...cut(points, 12, salt), width + 1, -MARGIN, -1, -MARGIN])
+    .poly([
+      ...cut(points, 12, salt),
+      // Its upper side is seen when all of it falls.
+      ...cut(
+        [
+          { x: width + 1, y: -MARGIN - 40 },
+          { x: width * 0.7, y: -MARGIN - 110 },
+          { x: width * 0.55, y: -MARGIN - 30 },
+          { x: width * 0.3, y: -MARGIN - 150 },
+          { x: -1, y: -MARGIN - 40 },
+        ],
+        46,
+        salt + 60,
+        60,
+      ),
+    ])
     .fill(WHITE)
 }
 
