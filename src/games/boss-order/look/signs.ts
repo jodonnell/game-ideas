@@ -269,8 +269,7 @@ export const createSigns = () => {
       }
       const isStill = before.stopped > 0
       for (const { x, y, wait } of now.stones) {
-        const last = before.stones.find((each) => each.x === x && each.y < y)
-        const from = isStill ? y : (last?.y ?? y)
+        const from = before.stones.find((each) => each.x === x)?.y ?? y
         const at = between(from, y, alpha)
         warnings
           .rect(x - STONE.reach, FLOOR, 2 * STONE.reach, 10)

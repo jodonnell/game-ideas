@@ -190,7 +190,6 @@ const createMotes = () => {
     const mote = new Sprite(Texture.WHITE)
     mote.scale.set(2 + (i % 3))
     mote.alpha = 0.1 + (i % 4) * 0.06
-    mote.tint = COLORS.moon
     view.addChild(mote)
     return { mote, x: (i * 487) % FIELD.width, y: (i * 233) % FLOOR }
   })

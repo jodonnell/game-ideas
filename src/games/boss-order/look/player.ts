@@ -106,7 +106,7 @@ export const createPlayerLook = () => {
       }
       lean.goTo(isRunning ? 0.24 : way !== 0 ? 0.1 : 0, 0.3)
       sinceShot = now.untilShot > 0 ? 0 : sinceShot + 1
-      const isIdle = sinceShot > 40 && !hasWon
+      const isIdle = sinceShot > 40
       lowered.goTo(isIdle ? 0.6 : 0, isIdle ? 0.12 : 0.6)
 
       const top = topOf(now)

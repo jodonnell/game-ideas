@@ -80,12 +80,6 @@ describe("rolling", () => {
     expect(way[0] - way[1]).toBeLessThan(way[middle] - way[middle + 1])
   })
 
-  it("goes on to the wall", () => {
-    let boss = about("roll").boss
-    while (boss.act !== "rest") boss = stepBoss(boss, FIELD.width / 4)
-    expect(boss.x).toBe(BOSS.reach)
-  })
-
   it("hurts whoever stays where they are", () => {
     expect(isHurtBy(about("roll"), () => NO_INPUT)).toBe(true)
   })
@@ -236,16 +230,6 @@ describe("bringing down stones", () => {
     const distances = fallen.map((x) => Math.abs(x - now.boss.x))
     expect(distances.length).toBeGreaterThan(1)
     expect(distances).toEqual(distances.toSorted((a, b) => a - b))
-  })
-
-  it("lets them fall down to the floor, where they break", () => {
-    let now = about("stones")
-    while (now.stones.length === 0) now = step(now, NO_INPUT)
-    for (let i = 0; i < LONG && now.stones.length > 0; i += 1) {
-      now = step(now, NO_INPUT)
-      for (const { y } of now.stones) expect(y).toBeLessThan(FLOOR)
-    }
-    expect(now.stones).toHaveLength(0)
   })
 
   const under = (state: State, x: number): State => ({

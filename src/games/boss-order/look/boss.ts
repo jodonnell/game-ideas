@@ -224,7 +224,7 @@ const drawRays = () => {
   )
 }
 
-/** The boss: a face on a wheel, that turns with it. */
+/** The boss: a face on a wheel that turns behind it. */
 export const createBossLook = () => {
   const view = new Container()
   /** All that is squashed at once, from where it stands on the floor. */

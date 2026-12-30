@@ -1,4 +1,3 @@
-import { FLOOR } from "@/src/games/boss-order/sim/arena"
 import { BOSS, boundMarks, isBounding } from "@/src/games/boss-order/sim/boss"
 import {
   columnMiddle,
@@ -33,21 +32,9 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
     return ahead > 0 && ahead < 100 && player.y > each.y
   })
   const jumps = wave && "low"
-  // Who jumps while they run from a wave comes down on it.
-  if (jumps && boss.act !== "attack") return { x, jumps }
   if (boss.act !== "rest" && boss.attack === "leap") {
-    const isDown = boss.act === "sign"
-    const distance = 3.2 * BOSS.reach
-    if (!isDown && Math.abs(x - boss.target) > 3 * BOSS.reach) {
-      return { x, jumps }
-    }
-    // Up on a platform, they go the way it flies, and not into it.
-    const isHigh =
-      !isDown && player.y < FLOOR && Math.abs(boss.x - boss.target) > BOSS.reach
-    const ahead = boss.target + Math.sign(boss.target - boss.x) * distance
-    return isHigh && ahead > 0 && ahead < FIELD.width
-      ? { x: ahead, jumps }
-      : { x: awayFrom(isDown ? boss.x : boss.target, x, distance), jumps }
+    const from = boss.act === "sign" ? boss.x : boss.target
+    return { x: awayFrom(from, x, 3.2 * BOSS.reach), jumps }
   }
   if (jumps) return { x, jumps }
   if (isBounding(boss)) {
@@ -73,8 +60,7 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
       .filter((column) => !isMarked(boss, column))
       .map(columnMiddle)
       .filter((middle) => Math.abs(middle - boss.x) > 1.4 * BOSS.reach)
-    const onThisSide = free.filter((middle) => middle < boss.x === x < boss.x)
-    return { x: nearest(onThisSide.length > 0 ? onThisSide : free, x) }
+    return { x: nearest(free, x) }
   }
   const beside = Math.abs(x - boss.x)
   return { x: beside < 280 ? awayFrom(boss.x, x, 330) : x }

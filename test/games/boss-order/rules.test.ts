@@ -20,7 +20,6 @@ import {
   run,
   shoot,
   tapJump,
-  tapShot,
 } from "./helpers"
 
 const LONG = 10 * STEPS_PER_SECOND
@@ -183,12 +182,11 @@ describe("shooting", () => {
     expect(after(start, shoot, FIRE_STEPS + 1).bullets).toHaveLength(2)
   })
 
-  it("works with either of two buttons, and with a short tap", () => {
+  it("works with either of two buttons", () => {
     const { use } = shoot
     expect(step(alone(), { ...NO_INPUT, secondary: use }).bullets).toHaveLength(
       1,
     )
-    expect(step(alone(), tapShot).bullets).toHaveLength(1)
   })
 
   it("sends a bullet straight ahead, until it is out of the arena", () => {

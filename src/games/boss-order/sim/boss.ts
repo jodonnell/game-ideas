@@ -114,7 +114,7 @@ const hitsEye = ({ y }: Vector, boss: Boss) =>
 export const damageOf = (bullet: Vector, boss: Boss) =>
   hitsEye(bullet, boss) ? EYE_DAMAGE : 1
 
-/** Below half its health, it does each attack twice, and rests less. */
+/** At half its health or below, it does each attack twice, and rests less. */
 export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 
 const enter = (boss: Boss): Boss => {
@@ -289,9 +289,7 @@ export const hasSlammed = (before: Boss, now: Boss) =>
   before.act === "attack" && before.attack === "leap" && now.act !== "attack"
 
 export const hasEntered = (before: Boss, now: Boss) =>
-  before.act === "enter" &&
-  before.stepsLeft > LANDED_STEPS &&
-  now.stepsLeft === LANDED_STEPS
+  before.act === "enter" && now.stepsLeft === LANDED_STEPS
 
 export const hasCrashed = (before: Boss, now: Boss) =>
   before.act === "attack" && before.attack === "roll" && now.act !== "attack"

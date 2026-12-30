@@ -91,7 +91,13 @@ export const createView = (field: Container): View<State> => {
     shake = Math.min(1, Math.max(shake, amount))
   }
 
-  const dust = (x: number, y: number, count: number, angle = UP, speed = 5) =>
+  const dust = (
+    x: number,
+    y: number,
+    count: number,
+    angle: number,
+    speed: number,
+  ) =>
     sparks.burst({
       x,
       y,
@@ -451,8 +457,8 @@ export const createView = (field: Container): View<State> => {
       }
     }
     if (now.stones.length >= before.stones.length) return
-    for (const { x, y } of before.stones) {
-      if (now.stones.some((each) => each.x === x && each.y > y)) continue
+    for (const { x } of before.stones) {
+      if (now.stones.some((each) => each.x === x)) continue
       chips(x, FLOOR - STONE.reach / 2, 8, 8)
       dust(x, FLOOR, 5, UP, 5)
     }
