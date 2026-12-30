@@ -69,13 +69,9 @@ const untilHit = (start: State) => {
 }
 
 describe("a run", () => {
-  it("begins with the first reflection apart from the player, before any danger", () => {
-    const { place, shapes } = begin(1)
-    const [self, reflection] = selvesAt(place, 1)
+  it("begins with the first reflection apart from the player", () => {
+    const [self, reflection] = selvesAt(begin(1).place, 1)
     expect(distance(self, reflection)).toBeGreaterThan(2 * SECTOR)
-    for (const { arrives } of shapes) {
-      expect(arrives).toBeGreaterThan(stageStart(1))
-    }
   })
 
   it("counts the steps that the player lasts", () => {
@@ -177,11 +173,10 @@ describe("a crack", () => {
 
   it("gives a moment without danger to find the new self", () => {
     for (const shape of shapes) {
-      const stage = shape.arrives < stageStart(1) ? 0 : 1
       expect(shape.arrives).toBeGreaterThan(
-        stageStart(stage) + 1.5 * STEPS_PER_SECOND,
+        stageStart(1) + 1.5 * STEPS_PER_SECOND,
       )
-      expect(isPast(shape, stageStart(stage + 1))).toBe(true)
+      expect(isPast(shape, stageStart(2))).toBe(true)
     }
   })
 })
