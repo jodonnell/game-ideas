@@ -1,0 +1,103 @@
+import type { GameInput } from "@/src/sim/input"
+import { MOST_LIGHTS, type AttackName } from "./attacks"
+import { beginAct, type Fighter, type Side } from "./fighter"
+
+const WALK = 5
+const JUMP = 15.5
+/** A stick is pushed some way only from here on. */
+const PUSHED = 0.4
+/** For how long a press is remembered that can't be done yet. */
+const REMEMBERED = 9
+
+/** What the player asked for last, and hasn't got yet. */
+type Wish = Readonly<{ what: "light" | "heavy" | "jump"; steps: number }>
+
+export type Hands = Readonly<{
+  wish: Wish | null
+  /** Up was pushed in the last step too, so it is no new jump. */
+  wasUp: boolean
+  /** How many light ones have followed each other. */
+  lights: number
+}>
+
+export const IDLE_HANDS: Hands = { wish: null, wasUp: false, lights: 0 }
+
+const isUp = ({ move }: GameInput) => move.y < -PUSHED
+
+const pushedSide = ({ move }: GameInput): Side | 0 =>
+  Math.abs(move.x) < PUSHED ? 0 : move.x < 0 ? -1 : 1
+
+const wishFor = (hands: Hands, input: GameInput): Wish | null => {
+  if (input.primary.isPressed) return { what: "light", steps: REMEMBERED }
+  if (input.secondary.isPressed) return { what: "heavy", steps: REMEMBERED }
+  if (isUp(input) && !hands.wasUp) return { what: "jump", steps: REMEMBERED }
+  return hands.wish
+}
+
+/** Takes in what is pressed, also while all is stopped. */
+export const readHands = (hands: Hands, input: GameInput): Hands => ({
+  ...hands,
+  wish: wishFor(hands, input),
+  wasUp: isUp(input),
+})
+
+const forgetInTime = (hands: Hands): Hands => {
+  const { wish } = hands
+  const isOver = !wish || wish.steps <= 1
+  return { ...hands, wish: isOver ? null : { ...wish, steps: wish.steps - 1 } }
+}
+
+/** Which way the player turns. They never turn their back on everybody. */
+const turned = (
+  { x, facing }: Fighter,
+  way: Side | 0,
+  enemies: readonly Fighter[],
+): Side => {
+  const wanted = way || facing
+  const isSomeoneThere = enemies.some((each) => (each.x - x) * wanted > 0)
+  return isSomeoneThere || enemies.length === 0 ? wanted : (-wanted as Side)
+}
+
+/** What the wish comes to from here, or null if it can't be done yet. */
+const attackFor = (
+  { act, hit, height }: Fighter,
+  { wish, lights }: Hands,
+): AttackName | null => {
+  if (!wish || wish.what === "jump") return null
+  if (act === "free") return height > 0 ? "kick" : wish.what
+  // Light leads on as soon as it has landed.
+  if (act !== "light" || hit.length === 0) return null
+  return wish.what === "light" && lights >= MOST_LIGHTS ? null : wish.what
+}
+
+/** What the player does in this step, by what their hands asked for. */
+export const control = (
+  player: Fighter,
+  hands: Hands,
+  input: GameInput,
+  enemies: readonly Fighter[],
+): Readonly<{ player: Fighter; hands: Hands }> => {
+  const waiting = { player, hands: forgetInTime(hands) }
+  const way = pushedSide(input)
+  const facing = turned(player, way, enemies)
+
+  const attack = attackFor(player, hands)
+  if (attack) {
+    const isNext = attack === "light" && player.act === "light"
+    return {
+      player: { ...beginAct(player, attack), facing },
+      hands: { ...hands, wish: null, lights: isNext ? hands.lights + 1 : 1 },
+    }
+  }
+  if (player.act !== "free" || player.height > 0) return waiting
+  const isJumping = hands.wish?.what === "jump"
+  return {
+    player: {
+      ...player,
+      facing,
+      vx: way * WALK,
+      rise: isJumping ? JUMP : 0,
+    },
+    hands: isJumping ? { ...hands, wish: null } : waiting.hands,
+  }
+}

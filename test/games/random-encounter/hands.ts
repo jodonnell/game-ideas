@@ -1,4 +1,5 @@
-import { step, type State } from "@/src/games/random-encounter/sim/rules"
+import { newFighter } from "@/src/games/random-encounter/sim/fighter"
+import { begin, step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 
 export const push = (x: number, y = 0): GameInput => ({
@@ -25,3 +26,18 @@ export const until = (
   }
   throw new Error(`It never came to be: ${isSo}`)
 }
+
+const PRESSED = { isDown: true, isPressed: true, isReleased: false }
+export const LIGHT: GameInput = { ...NO_INPUT, primary: PRESSED }
+export const HEAVY: GameInput = { ...NO_INPUT, secondary: PRESSED }
+
+/** A slime that does nothing, so far in front of the player. */
+export const facing = (distance: number): State => {
+  const start = begin(1)
+  const slime = newFighter("slime", 1, start.player.x + distance, -1)
+  return { ...start, enemies: [slime] }
+}
+
+/** Presses once, and steps on until the player is free again. */
+export const doMove = (state: State, input: GameInput) =>
+  until(step(state, input), ({ player }) => player.act === "free")
