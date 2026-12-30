@@ -35,7 +35,7 @@ const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
       length,
       2 * BOSS.reach,
     )
-    .fill(danger(0.1))
+    .fill(danger(0.17))
   const gap = 150
   for (let along = (time * 7) % gap; along < length - 30; along += gap) {
     const at = x + facing * along
@@ -86,7 +86,7 @@ const drawMark = (signs: Graphics, x: number, shown: number) =>
       2 * BOSS.reach,
       2 * BOSS.reach,
     )
-    .fill(danger(0.13 * shown))
+    .fill(danger(0.22 * shown))
 
 /** Where it will come down. */
 const drawTarget = (
@@ -103,12 +103,12 @@ const drawTarget = (
       { x: x + reach * 0.72, y: 0 },
       { x: x - reach * 0.72, y: 0 },
     ])
-    .fill(danger(0.13 * shown))
+    .fill(danger(0.22 * shown))
     .rect(x - reach, FLOOR, 2 * reach, 10)
     .fill(danger(shown))
   const down = (time * 1.6) % 26
   for (const step of [0, 1]) {
-    const y = FLOOR - 74 + step * 26 + down
+    const y = FLOOR - 190 + step * 26 + down
     signs
       .moveTo(x - 20, y)
       .lineTo(x, y + 16)
@@ -167,7 +167,7 @@ const drawColumns = (
     const width = STONE.reach * 2
     signs
       .rect(x - STONE.reach, 0, width, FLOOR)
-      .fill(danger((0.1 + 0.08 * Math.sin(time * 0.5)) * shown))
+      .fill(danger((0.2 + 0.07 * Math.sin(time * 0.5)) * shown))
       .rect(x - STONE.reach, FLOOR, width, 10)
       .fill(danger(shown))
     markPlatforms(signs, x, 0, shown)
