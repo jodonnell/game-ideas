@@ -35,6 +35,7 @@ export const createPlayerLook = () => {
   /** How far the gun hangs down, once it wasn't used for a while. */
   const lowered = createSpring(0)
   let sinceShot = 0
+  let isRunning = false
   /** For how many steps they have cheered, once they have won. */
   let cheered = 0
   const cheer = (steps: number) => {
@@ -48,10 +49,21 @@ export const createPlayerLook = () => {
   }
 
   /** Where the tail begins, at the top of the cap. */
-  const topOf = ({ x, y, facing }: Player): Vector => ({
-    x: x + facing * (lean.at(1) * 52 - 5) * SIZE,
-    y: y - 58 * (1 + stretch.at(1)) * SIZE - cheer(cheered).lift,
-  })
+  const topOf = ({ x, y, facing }: Player): Vector => {
+    const { lift, turn } = cheer(cheered)
+    const across = facing * (lean.at(1) * 52 - 5) * SIZE
+    const up = (58 * (1 + stretch.at(1)) - MIDDLE) * SIZE
+    const angle = -facing * turn
+    return {
+      x: x + across * Math.cos(angle) + up * Math.sin(angle),
+      y:
+        y -
+        lift -
+        MIDDLE * SIZE +
+        across * Math.sin(angle) -
+        up * Math.cos(angle),
+    }
+  }
 
   return {
     view,
@@ -60,7 +72,7 @@ export const createPlayerLook = () => {
       const way = now.x - before.x
       strideBefore = stride
       stride += Math.abs(way) * 0.045
-      const isRunning = way !== 0 && now.isStanding
+      isRunning = way !== 0 && now.isStanding && !isKnocked(now)
       stretch.goTo(now.isStanding ? 0 : Math.abs(now.fallSpeed) * 0.008, 0.25)
       if (hasLanded(before, now)) {
         stretch.set(-Math.min(0.4, before.fallSpeed * 0.022))
@@ -132,7 +144,6 @@ export const createPlayerLook = () => {
         SIZE * (1 + stretched),
       )
       const phase = between(strideBefore, stride, alpha)
-      const isRunning = now.isStanding && now.x !== before.x && !isHurt
       const foot = (side: number): Vector => {
         if (isRunning) {
           const swing = phase * 2 + (side > 0 ? 0 : Math.PI)
