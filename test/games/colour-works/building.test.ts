@@ -471,6 +471,16 @@ describe("a drag over other belts", () => {
     expect(read(state, at(11, 7))).toBe("belt right")
   })
 
+  it("shrinks back to where it is pulled to on itself", () => {
+    const [bend, low] = [at(14, 5), at(14, 9)]
+    const once = drag(START, A, bend, low, at(11, 9))
+    // Straight back over open ground, onto the first stretch.
+    const state = drag(START, A, bend, low, at(11, 9), at(12, 5))
+    expect(count(state)).toBe(count(drag(START, A, at(12, 5))))
+    expect(count(state)).toBeLessThan(count(once))
+    expect(read(state, at(12, 5))).toBe("belt right")
+  })
+
   it("doesn't hook around a line to go against it", () => {
     const other = drag(START, at(12, 14), at(12, 5))
     // Diagonally into it, and on the way that it comes from.

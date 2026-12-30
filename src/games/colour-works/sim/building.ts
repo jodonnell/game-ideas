@@ -383,6 +383,12 @@ const isNextOnLine = ({ things, drag }: Laid, cell: number): boolean =>
 /** Lays a line on to a cell, or as near to it as it can get. */
 export const dragTo = (laid: Laid, cell: number): Laid => {
   let now = laid
+  // Pulled back onto itself, it is only as long as to there.
+  if (now.drag.path.some((visit) => visit.cell === cell)) {
+    while (endOf(now.drag) !== cell)
+      now = goOne(now, opposite(wayOf(now.drag)!))
+    return now
+  }
   for (;;) {
     const from = endOf(now.drag)
     if (from === cell) return now
