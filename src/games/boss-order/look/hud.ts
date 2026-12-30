@@ -1,0 +1,65 @@
+import { Container, Graphics, Text } from "pixi.js"
+import { FIELD } from "@/src/sim/field"
+import { BOSS, isAngry } from "../sim/boss"
+import { PLAYER } from "../sim/player"
+import type { State } from "../sim/rules"
+import { COLORS } from "./colors"
+
+const BAR = { x: FIELD.width / 2 - 300, y: 34, width: 600, height: 16 } as const
+
+/** The health of both. */
+export const createHud = () => {
+  const view = new Container()
+  const bars = new Graphics()
+  const name = new Text({
+    text: "THE MILLSTONE",
+    style: {
+      fontFamily: "Open Sans",
+      fontSize: 16,
+      letterSpacing: 6,
+      fill: COLORS.eye,
+      stroke: { color: COLORS.outline, width: 5 },
+    },
+  })
+  name.anchor.set(0.5, 1)
+  name.position.set(FIELD.width / 2, BAR.y - 4)
+  view.addChild(bars, name)
+  /** What was just lost is seen for a moment. */
+  let lost: number = BOSS.health
+  let shownHealth = 0
+
+  return {
+    view,
+    onStep({ boss }: State) {
+      lost = Math.max(boss.health, lost - 0.35)
+      if (boss.act !== "enter" || boss.stepsLeft < 40) {
+        shownHealth = Math.min(1, shownHealth + 0.03)
+      }
+    },
+    draw({ player, boss }: State) {
+      name.alpha = shownHealth
+      const wide = (health: number) =>
+        BAR.width * Math.min(health / BOSS.health, shownHealth)
+      bars.clear()
+      if (shownHealth > 0) {
+        bars
+          .roundRect(BAR.x - 4, BAR.y - 4, BAR.width + 8, BAR.height + 8, 6)
+          .fill(COLORS.outline)
+          .rect(BAR.x, BAR.y, wide(lost), BAR.height)
+          .fill(COLORS.white)
+          .rect(BAR.x, BAR.y, wide(boss.health), BAR.height)
+          .fill(isAngry(boss) ? COLORS.danger : COLORS.dangerLight)
+          // Half its health, where it gets angry.
+          .rect(FIELD.width / 2 - 2, BAR.y - 4, 4, BAR.height + 8)
+          .fill(COLORS.outline)
+      }
+      for (let i = 0; i < PLAYER.health; i += 1) {
+        const x = 40 + i * 34
+        bars.circle(x, 40, 14).fill(COLORS.outline)
+        bars
+          .circle(x, 40, 10)
+          .fill(i < player.health ? COLORS.player : COLORS.wallLight)
+      }
+    },
+  }
+}

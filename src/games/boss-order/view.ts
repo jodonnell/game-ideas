@@ -1,92 +1,292 @@
-import { Graphics, type Container } from "pixi.js"
+import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
-import { FLOOR, PLATFORMS } from "./sim/arena"
-import { BOSS, isAngry } from "./sim/boss"
-import { PLAYER } from "./sim/player"
-import { COLUMN_WIDTH, COLUMNS, isMarked, STONE } from "./sim/stones"
-import { WAVE } from "./sim/waves"
+import { createArena } from "./look/arena"
+import { createBossLook } from "./look/boss"
+import { COLORS } from "./look/colors"
+import { createHud } from "./look/hud"
+import { createPlayerLook } from "./look/player"
+import { createSigns } from "./look/signs"
+import { createSounds } from "./look/sounds"
+import { createSparks } from "./look/sparks"
+import { FLOOR } from "./sim/arena"
+import { BOSS, hasSlammed, isAngry, isInBoss, LANDED_STEPS } from "./sim/boss"
+import { flyOn } from "./sim/bullets"
+import { FIRE_STEPS } from "./sim/player"
 import type { State } from "./sim/rules"
+import { STONE } from "./sim/stones"
 
-const between = (from: number, to: number, alpha: number) =>
-  from + (to - from) * alpha
-
-const drawArena = () => {
-  const arena = new Graphics()
-    .rect(0, 0, FIELD.width, FIELD.height)
-    .fill("#1d2233")
-    .rect(0, FLOOR, FIELD.width, FIELD.height - FLOOR)
-    .fill("#3a4360")
-  for (const { x, y, width } of PLATFORMS) {
-    arena.rect(x, y, width, 14).fill("#6b7899")
-  }
-  return arena
-}
+const UP = -Math.PI / 2
 
 export const createView = (field: Container): View<State> => {
-  const player = new Graphics()
-    .roundRect(
-      -PLAYER.width / 2,
-      -PLAYER.height,
-      PLAYER.width,
-      PLAYER.height,
-      8,
-    )
-    .fill("#4fd8e8")
-    .rect(8, -34, 20, 8)
-    .fill("#f2efe6")
-  const boss = new Graphics()
-    .circle(0, 0, BOSS.reach)
-    .fill("#a99f8f")
-    .circle(0, -40, 14)
-    .fill("#1d2233")
-  const bullets = new Graphics()
-  const dangers = new Graphics()
-  const health = new Graphics()
-  field.addChild(drawArena(), boss, dangers, player, bullets, health)
+  const world = new Container()
+  const arena = createArena()
+  const boss = createBossLook()
+  const signs = createSigns()
+  const player = createPlayerLook()
+  const sparks = createSparks()
+  const sounds = createSounds()
+  const hud = createHud()
+  const flash = new Graphics()
+    .rect(0, 0, FIELD.width, FIELD.height)
+    .fill(COLORS.white)
+  flash.alpha = 0
+  world.addChild(arena.view, boss.view, signs.view, player.view, sparks.view)
+  field.addChild(world, flash, hud.view)
+
+  /** The steps in which things moved. */
+  let time = 0
+  /** All steps, also those in which everything stood still. */
+  let steps = 0
+  /** From 0 to 1. */
+  let shake = 0
+  const shakeBy = (amount: number) => {
+    shake = Math.min(1, Math.max(shake, amount))
+  }
+
+  const dust = (x: number, y: number, count: number, angle = UP, speed = 5) =>
+    sparks.burst({
+      x,
+      y,
+      count,
+      angle,
+      spread: 0.9,
+      speed,
+      size: 11,
+      life: 34,
+      gravity: 0.05,
+      color: COLORS.floorTop,
+    })
+  const chips = (x: number, y: number, count: number, speed: number) =>
+    sparks.burst({
+      x,
+      y,
+      count,
+      speed,
+      size: 13,
+      life: 60,
+      color: COLORS.stone,
+    })
+
+  const showShots = (before: State, now: State) => {
+    if (now.player.untilShot === FIRE_STEPS && before.stopped === 0) {
+      sounds.play("shoot")
+    }
+    for (const bullet of flyOn(before.bullets)) {
+      if (before.stopped > 0 || !isInBoss(bullet, now.boss)) continue
+      if (now.boss.health === before.boss.health) continue
+      sounds.play("hit")
+      const { x, y, direction } = bullet
+      const angle = direction > 0 ? Math.PI : 0
+      sparks.burst({
+        x,
+        y,
+        count: 5,
+        angle,
+        spread: 1,
+        speed: 9,
+        size: 8,
+        life: 20,
+        color: COLORS.player,
+      })
+      sparks.burst({
+        x,
+        y,
+        count: 2,
+        angle,
+        spread: 1,
+        speed: 6,
+        size: 9,
+        life: 34,
+        color: COLORS.stone,
+      })
+      sparks.ring({
+        x,
+        y,
+        life: 9,
+        size: 24,
+        color: COLORS.white,
+        width: 7,
+      })
+    }
+  }
+
+  const showPlayer = (before: State, now: State) => {
+    const { x, y } = now.player
+    if (now.player.health < before.player.health) {
+      sounds.play("hurt")
+      shakeBy(0.75)
+      sparks.ring({
+        x,
+        y: y - 26,
+        life: 22,
+        size: 110,
+        color: COLORS.danger,
+        width: 14,
+      })
+      sparks.burst({
+        x,
+        y: y - 26,
+        count: 22,
+        speed: 12,
+        size: 11,
+        life: 40,
+        color: COLORS.player,
+      })
+    }
+    if (before.player.isStanding && now.player.fallSpeed < -5) {
+      sounds.play("jump")
+      dust(x, y, 5, UP, 3)
+    }
+    if (!before.player.isStanding && now.player.isStanding) {
+      sounds.play("land")
+      dust(x - 8, y, 4, Math.PI, 3)
+      dust(x + 8, y, 4, 0, 3)
+    }
+  }
+
+  const slam = (x: number, amount: number) => {
+    sounds.play("slam")
+    shakeBy(amount)
+    dust(x - 40, FLOOR, 16, Math.PI + 0.4, 11)
+    dust(x + 40, FLOOR, 16, -0.4, 11)
+    chips(x, FLOOR, 12, 11)
+    sparks.ring({
+      x,
+      y: FLOOR,
+      life: 24,
+      size: 210,
+      color: COLORS.floorTop,
+      width: 16,
+    })
+  }
+
+  const showBoss = (before: State, now: State) => {
+    const { boss: last } = before
+    const { boss: next } = now
+    const { x, y, facing } = next
+    if (last.health > 0 && next.health === 0) {
+      sounds.play("slam")
+      flash.alpha = 0.9
+      shakeBy(1)
+      return
+    }
+    if (next.health === 0) return
+    if (
+      next.act === "enter" &&
+      last.stepsLeft > LANDED_STEPS &&
+      next.stepsLeft === LANDED_STEPS
+    ) {
+      slam(x, 1)
+    }
+    if (next.act === "enter" && next.stepsLeft === 38) sounds.play("roar")
+    if (hasSlammed(last, next)) slam(x, 0.8)
+    if (isAngry(next) && !isAngry(last)) {
+      sounds.play("roar")
+      shakeBy(0.9)
+      chips(x, y, 40, 15)
+      sparks.ring({
+        x,
+        y,
+        life: 40,
+        size: 420,
+        color: COLORS.danger,
+        width: 26,
+      })
+    }
+    if (
+      last.act === "attack" &&
+      last.attack === "roll" &&
+      next.act !== "attack"
+    ) {
+      sounds.play("crash")
+      shakeBy(0.7)
+      chips(x + last.facing * BOSS.reach, y, 16, 10)
+    }
+    if (next.act === "sign" && last.act !== "sign") {
+      if (next.attack === "roll") sounds.play("roll")
+      if (next.attack === "leap") sounds.play("leapSign")
+      if (next.attack === "stones") sounds.play("stones")
+    }
+    if (next.act === "attack" && last.act === "sign") {
+      if (next.attack === "leap") {
+        sounds.play("leap")
+        dust(x, FLOOR, 14, UP, 8)
+      }
+    }
+    if (next.attack === "roll" && next.act !== "rest") {
+      const isLate = next.act === "attack" || next.stepsLeft < 26
+      if (isLate && time % 2 === 0) {
+        const back = facing > 0 ? Math.PI + 0.5 : -0.5
+        dust(x - facing * 30, FLOOR, 2, back, 10)
+      }
+      if (next.act === "attack") shakeBy(0.18)
+    }
+    if (next.attack === "stones" && next.act === "sign") shakeBy(0.22)
+    if (isAngry(next) && time % 5 === 0) {
+      sparks.burst({
+        x: x + (Math.random() * 2 - 1) * 50,
+        y: y - 30,
+        count: 1,
+        speed: 2,
+        spread: 0.4,
+        size: 9,
+        life: 50,
+        gravity: -0.04,
+        color: COLORS.danger,
+      })
+    }
+  }
+
+  const showStones = (before: State, now: State) => {
+    if (now.stones.length >= before.stones.length) return
+    for (const { x, y } of before.stones) {
+      if (now.stones.some((each) => each.x === x && each.y > y)) continue
+      chips(x, FLOOR - STONE.reach / 2, 8, 8)
+      dust(x, FLOOR, 5, UP, 5)
+    }
+    sounds.play("stoneBreaks")
+    shakeBy(0.4)
+  }
 
   return {
+    onStep(before, now) {
+      const isStill = before.stopped > 0
+      steps += 1
+      shake = Math.max(0, shake - 0.035)
+      flash.alpha *= 0.8
+      sounds.step()
+      showShots(before, now)
+      showPlayer(before, now)
+      showBoss(before, now)
+      showStones(before, now)
+      hud.onStep(now)
+      if (isStill) return
+      time += 1
+      player.onStep(before.player, now.player)
+      boss.onStep(
+        before.boss,
+        now.boss,
+        now.player.health > 0 ? now.player : null,
+        time,
+      )
+      sparks.step()
+    },
     draw(before, now, alpha) {
-      player.position.set(
-        between(before.player.x, now.player.x, alpha),
-        between(before.player.y, now.player.y, alpha),
+      const at = before.stopped > 0 ? time : time - 1 + alpha
+      const part = before.stopped > 0 ? 1 : alpha
+      arena.draw(at)
+      boss.draw(before.boss, now.boss, part, at)
+      signs.draw(before, now, part, at)
+      player.draw(before.player, now.player, part, at)
+      sparks.draw(part)
+      hud.draw(now)
+      const shaken = shake ** 2 * 22
+      const shaking = steps + alpha
+      world.position.set(
+        Math.sin(shaking * 1.9) * shaken,
+        Math.sin(shaking * 2.7 + 1) * shaken,
       )
-      player.scale.x = now.player.facing
-      player.visible = now.player.health > 0
-      player.alpha = now.player.safe % 8 < 4 ? 1 : 0.35
-      boss.position.set(
-        between(before.boss.x, now.boss.x, alpha),
-        between(before.boss.y, now.boss.y, alpha),
-      )
-      boss.rotation = boss.x / BOSS.reach
-      boss.tint = isAngry(now.boss) ? "#ff8a70" : "white"
-      boss.visible = now.boss.health > 0
-      bullets.clear()
-      for (const { x, y } of now.bullets) {
-        bullets.roundRect(x - 10, y - 3, 20, 6, 3).fill("#fff3b0")
-      }
-      dangers.clear()
-      for (const { x, y } of now.waves) {
-        dangers.circle(x, y, WAVE.reach).fill("#ff7a59")
-      }
-      for (const { x, y } of now.stones) {
-        dangers.circle(x, y, STONE.reach).fill("#ff7a59")
-      }
-      if (now.boss.act === "sign" && now.boss.attack === "stones") {
-        for (let i = 0; i < COLUMNS; i += 1) {
-          if (!isMarked(now.boss, i)) continue
-          dangers
-            .rect(i * COLUMN_WIDTH, 0, COLUMN_WIDTH, FLOOR)
-            .fill({ color: "#ff7a59", alpha: 0.2 })
-        }
-      }
-      health
-        .clear()
-        .rect(340, 24, (600 * now.boss.health) / BOSS.health, 14)
-        .fill("#e8a04f")
-      for (let i = 0; i < now.player.health; i += 1) {
-        health.rect(24 + i * 30, 24, 22, 14).fill("#4fd8e8")
-      }
     },
   }
 }

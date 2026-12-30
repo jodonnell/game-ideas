@@ -8,7 +8,7 @@ export const BOSS = { reach: 70, health: 120 } as const
 const HIGH_UP = -2 * BOSS.reach
 const ENTER_STEPS = 95
 /** How long it stays where it came down before it goes on. */
-const LANDED_STEPS = 58
+export const LANDED_STEPS = 58
 const ENTER_SPEED = 2800 / STEPS_PER_SECOND
 const REST_STEPS = 55
 const ANGRY_REST_STEPS = 34

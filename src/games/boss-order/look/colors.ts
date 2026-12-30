@@ -1,0 +1,22 @@
+/** Whatever hurts is `danger`, and whatever is the player's is `player`. */
+export const COLORS = {
+  outline: "#0d1020",
+  wall: "#1b2036",
+  wallDark: "#161a2d",
+  wallLight: "#232a45",
+  floor: "#39405f",
+  floorTop: "#6f7aa3",
+  floorDark: "#2b314c",
+  wood: "#8a6a4f",
+  woodDark: "#5d4636",
+  player: "#43d9e6",
+  playerDark: "#1f8ea6",
+  playerLight: "#d8fbff",
+  stone: "#b7ab98",
+  stoneDark: "#857a6c",
+  stoneLight: "#d8cdb9",
+  eye: "#fff2c9",
+  danger: "#ff6a3d",
+  dangerLight: "#ffc36b",
+  white: "#ffffff",
+} as const
