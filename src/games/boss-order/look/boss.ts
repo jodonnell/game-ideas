@@ -146,7 +146,7 @@ const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
   if (boss.attack === "stones" && boss.act !== "rest") {
     const isGoing = boss.act === "attack"
     return {
-      lid: isGoing ? 0.4 : 0,
+      lid: isGoing ? 0.15 : 0,
       frown: 0.3,
       gape: isGoing ? laugh * 0.7 : 1,
       squash: isGoing ? laugh * 0.07 : -0.08,
@@ -308,7 +308,11 @@ export const createBossLook = () => {
       lit.goTo(0, 0.35)
       pushed.goTo(0, 0.3)
       const damage = before.health - now.health
-      if (damage > 0) lit.set(0.35)
+      if (damage > 0) {
+        // It squints a little more with each shot.
+        lit.set(0.35)
+        lid.set(Math.max(lid.at(1), Math.min(0.5, lid.at(1) + 0.14)))
+      }
       if (damage > 1) {
         // Right in the eye: it winces.
         lit.set(0.8)

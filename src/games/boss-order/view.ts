@@ -147,7 +147,7 @@ export const createView = (field: Container): View<State> => {
         })
       }
       const angle = direction > 0 ? Math.PI : 0
-      boss.push(direction, isInEye ? 16 : 5)
+      boss.push(direction, isInEye ? 16 : 8)
       const hasLost = (part: number) =>
         Math.ceil(now.boss.health / part) < Math.ceil(before.boss.health / part)
       if (hasLost(CHIP_HEALTH)) {
