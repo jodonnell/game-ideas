@@ -31,7 +31,7 @@ const canBeHit = ({ act, grace, kind }: Fighter) =>
   !(kind === "player" && act === "stunned")
 
 const blocks = ({ act, facing, hasShield }: Fighter, way: Side) =>
-  facing !== way && (act === "guard" || (hasShield && act !== "stunned"))
+  facing !== way && (act === "guard" || hasShield)
 
 /** How fast somebody flies, at least, to knock others over. */
 const FLYING = 4
@@ -158,7 +158,6 @@ export const landBlows = (fighters: readonly Fighter[]) => {
         now[i] = {
           ...from,
           health: Math.max(0, from.health - BODY.damage),
-          vx: from.vx / 2,
           hit: [...from.hit, to.id],
         }
         const way = from.vx < 0 ? -1 : 1

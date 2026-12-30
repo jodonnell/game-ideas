@@ -68,18 +68,15 @@ export const decide = (
   )
   if (BUSY.has(player.act)) return { enemies: moving, random }
 
-  const [next] = moving
-    .filter((enemy) => {
-      const { attack, range } = habitOf(enemy)
-      return (
-        enemy.act === "free" &&
-        enemy.rest < 0 &&
-        Math.abs(player.x - enemy.x) <= range &&
-        isTheirTurn(attack, enemy, moving, shots, player)
-      )
-    })
-    // Whoever has waited longest
-    .toSorted((a, b) => a.rest - b.rest)
+  const next = moving.find((enemy) => {
+    const { attack, range } = habitOf(enemy)
+    return (
+      enemy.act === "free" &&
+      enemy.rest < 0 &&
+      Math.abs(player.x - enemy.x) <= range &&
+      isTheirTurn(attack, enemy, moving, shots, player)
+    )
+  })
   if (!next) return { enemies: moving, random }
 
   const { attack, rest } = habitOf(next)

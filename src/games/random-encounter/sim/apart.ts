@@ -6,9 +6,6 @@ const SHOVE = 6
 
 const isInTheWay = ({ height, act }: Fighter) => height === 0 && act !== "down"
 
-const isAtWall = ({ x }: Fighter, way: number) =>
-  way < 0 ? x <= WALL : x >= FIELD.width - WALL
-
 const shoved = (fighter: Fighter, by: number): Fighter => ({
   ...fighter,
   x: Math.max(WALL, Math.min(FIELD.width - WALL, fighter.x + by)),
@@ -25,11 +22,9 @@ export const keepApart = (fighters: readonly Fighter[]): Fighter[] => {
       const overlap = room - Math.abs(other.x - one.x)
       if (overlap <= 0) continue
       const way = other.x < one.x ? -1 : 1
-      const by = Math.min(SHOVE, overlap) * way
-      // Whoever has the wall behind them can't make room.
-      const share = isAtWall(one, -way) ? 0 : isAtWall(other, way) ? 1 : 0.5
-      now[i] = shoved(one, -by * share)
-      now[j] = shoved(other, by * (1 - share))
+      const by = (Math.min(SHOVE, overlap) / 2) * way
+      now[i] = shoved(one, -by)
+      now[j] = shoved(other, by)
     }
   }
   return now
