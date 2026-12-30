@@ -6,7 +6,7 @@ import { CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
 const DARK = "#07060c"
 /** The facets of a stone: to the left and right, before and behind. */
 const NEAR = ["#ffb13d", "#ff8a1c", "#ff9a28", "#f4600c"]
-const FAR = ["#d96a12", "#c24a08", "#cc5a0c", "#a83404"]
+const FAR = ["#f08420", "#dc6410", "#e67418", "#c04406"]
 /** Far out they are darker, so that the next row to come is the one to look at. */
 const SHADES = 12
 const FACETS = Array.from({ length: SHADES }, (_, shade) =>

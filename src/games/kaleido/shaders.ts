@@ -243,7 +243,7 @@ void main() {
 
   // However it is lit, it is never as bright as the darkest stone.
   color = min(color, vec3(0.72));
-  color *= min(1.0, 0.4 / max(dot(color, vec3(0.299, 0.587, 0.114)), 0.001));
+  color *= min(1.0, 0.33 / max(dot(color, vec3(0.299, 0.587, 0.114)), 0.001));
 
   // In a lit pane, ripples go from the lead to its middle, slowly enough not to flicker.
   // Close to the circle there are none, as that is where one looks for a way through.
