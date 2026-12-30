@@ -58,6 +58,9 @@ const runsOut = ({ end, dodges }: State, caughtFor: number) => {
 /** How long it takes to go back to the beginning, before it is heard again. */
 const REWIND = 96
 
+/** And to get to the end, when the player has heard enough */
+const SKIPS_TO_END = 110
+
 const CROWD = 7
 const CROWD_PARALLAX = 0.5
 
@@ -364,8 +367,16 @@ export const createView = (field: Container): View<State> => {
       }
       if (now.isOver) overAt ??= now.steps
       // The first of its frames is still before its first step.
-      const heard = clamp(time - replay + HEARD_FROM, HEARD_FROM, end.at)
-      memory.draw(heard, time, overAt === null ? 0 : time - overAt)
+      const heardAt = (at: number) =>
+        clamp(at - replay + HEARD_FROM, HEARD_FROM, end.at)
+      if (overAt === null) {
+        memory.draw(heardAt(time), time, 0)
+        return
+      }
+      // Whoever has heard enough is taken to where it ended all the same.
+      const since = Math.max(0, time - overAt)
+      const share = smooth(ramp(since, 0, SKIPS_TO_END))
+      memory.draw(mix(heardAt(overAt), end.at, share), time, since)
     },
   }
 }
