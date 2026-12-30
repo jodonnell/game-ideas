@@ -472,6 +472,31 @@ describe("coming in", () => {
     expect(now.player.health).toBe(PLAYER.health)
   })
 
+  it("looks in from above first, if one never met it, and goes out again", () => {
+    let now = begin(1, true)
+    const isSeen = ({ boss }: State) => boss.y + BOSS.reach > 0
+    const seen = [isSeen(now)]
+    while (now.boss.act === "enter") {
+      now = step(now, NO_INPUT)
+      if (isSeen(now) !== seen.at(-1)) seen.push(isSeen(now))
+    }
+    expect(seen).toEqual([false, true, false, true])
+    expect(now.boss.y).toBe(FLOOR - BOSS.reach)
+  })
+
+  it("does the same in the fight, whether one met it or not", () => {
+    const awake = (now: State): State =>
+      now.boss.act === "enter" ? awake(step(now, NO_INPUT)) : now
+    expect(awake(begin(1, true)).boss).toEqual(awake(begin(1)).boss)
+  })
+
+  it("doesn't count for the time of the fight", () => {
+    let now = begin(1, true)
+    while (now.boss.act === "enter") now = step(now, NO_INPUT)
+    expect(now.steps).toBe(0)
+    expect(step(now, NO_INPUT).steps).toBe(1)
+  })
+
   it("is there for a moment before it attacks", () => {
     let boss = begin(1).boss
     while (boss.y < FLOOR - BOSS.reach) boss = stepBoss(boss, 0)

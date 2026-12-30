@@ -3,7 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { createArena } from "./look/arena"
-import { BREAK_STEPS, createBossLook } from "./look/boss"
+import { BREAK_STEPS, createBossLook, seesSomebody } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
 import { createMusic } from "./look/music"
@@ -23,6 +23,8 @@ import {
   hasSlammed,
   isAngry,
   LANDED_STEPS,
+  PEEK,
+  peeksFor,
 } from "./sim/boss"
 import { FIRE_STEPS, hasJumped, hasLanded } from "./sim/player"
 import { hitsOn, type State } from "./sim/rules"
@@ -364,9 +366,12 @@ export const createView = (field: Container): View<State> => {
     }
     if (before.stopped > 0) return
     if (hasEntered(last, next)) slam(x, 1)
-    if (next.act === "enter" && next.stepsLeft > LANDED_STEPS) {
+    if (peeksFor(next) > 0) {
+      if (peeksFor(next) === PEEK.steps - PEEK.comes) sounds.play("peek")
+      if (seesSomebody(next) && !seesSomebody(last)) sounds.play("sees")
+    } else if (next.act === "enter" && next.stepsLeft > LANDED_STEPS) {
       // Something heavy is above.
-      if (time === 4) sounds.play("coming")
+      if (next.stepsLeft === LANDED_STEPS + 33) sounds.play("coming")
       if (time % 3 === 0) {
         dust(x + (Math.random() * 2 - 1) * BOSS.reach, 0, 2, -UP, 7)
       }

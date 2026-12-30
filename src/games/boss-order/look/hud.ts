@@ -1,9 +1,10 @@
 import { Container, Graphics, Text } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
-import { BOSS } from "../sim/boss"
+import { BOSS, peeksFor } from "../sim/boss"
 import { PLAYER } from "../sim/player"
 import { outcome, type State } from "../sim/rules"
 import { COLORS } from "./colors"
+import { between, smooth } from "./motion"
 import { show } from "./show"
 
 const BAR = {
@@ -13,31 +14,44 @@ const BAR = {
   height: 13,
 } as const
 
+const NAME = { x: BAR.x + BAR.width + 20, y: BAR.y + BAR.height / 2 } as const
+
+/** Who meets it for the first time sees its name in large letters. */
+const CARD = { comes: 5, stays: 23, goes: 14, size: 5 } as const
+
+const drawName = (size: number) =>
+  new Text({
+    text: "THE MILLSTONE",
+    anchor: { x: 0, y: 0.5 },
+    style: {
+      fontFamily: "Open Sans",
+      fontSize: 16 * size,
+      letterSpacing: 6 * size,
+      fill: COLORS.eye,
+      stroke: { color: COLORS.outline, width: 5 * size },
+    },
+  })
+
 /** The health of both. */
 export const createHud = () => {
   const view = new Container()
   const bars = new Graphics()
-  const name = new Text({
-    text: "THE MILLSTONE",
-    style: {
-      fontFamily: "Open Sans",
-      fontSize: 16,
-      letterSpacing: 6,
-      fill: COLORS.eye,
-      stroke: { color: COLORS.outline, width: 5 },
-    },
-  })
+  const name = drawName(1)
+  const card = drawName(CARD.size)
+  card.visible = false
   // The page writes the outcome over this.
   const band = new Graphics().rect(0, 198, FIELD.width, 96).fill(COLORS.outline)
   show(band, 0)
   const status = new Container()
   status.addChild(bars, name)
-  name.anchor.set(0, 0.5)
-  name.position.set(BAR.x + BAR.width + 20, BAR.y + BAR.height / 2)
-  view.addChild(band, status)
+  name.position.set(NAME.x, NAME.y)
+  view.addChild(band, status, card)
   /** What was just lost is seen for a moment. */
   let lost: number = BOSS.health
   let shownHealth = 0
+  let isNew = false
+  /** For how many steps its name is to be seen. */
+  let named = 0
   let healthBefore: number = BOSS.health
   /** Lights up as it loses much at once: from 1 down to 0. */
   let struck = 0
@@ -46,6 +60,7 @@ export const createHud = () => {
     view,
     onStep(state: State) {
       const { boss, stepsOver } = state
+      isNew ||= peeksFor(boss) > 0
       if (outcome(state) !== null) show(band, Math.min(0.85, band.alpha + 0.08))
       if (boss.health === 0) show(status, Math.max(0, 1 - stepsOver / 60))
       struck = healthBefore - boss.health > 1 ? 1 : Math.max(0, struck - 0.05)
@@ -53,10 +68,23 @@ export const createHud = () => {
       lost = Math.max(boss.health, lost - 0.35)
       if (boss.act !== "enter" || boss.stepsLeft < 40) {
         shownHealth = Math.min(1, shownHealth + 0.03)
+        named += 1
       }
     },
     draw({ player, boss }: State, time: number) {
-      name.alpha = shownHealth
+      const large = isNew
+        ? 1 - smooth((named - CARD.comes - CARD.stays) / CARD.goes)
+        : 0
+      const comes = Math.min(1, named / CARD.comes)
+      name.alpha = large > 0 ? 0 : shownHealth
+      show(card, large > 0 ? comes : 0)
+      card.scale.set(
+        (1 / CARD.size + large * (1 - 1 / CARD.size)) * (2 - comes),
+      )
+      card.position.set(
+        between(NAME.x, FIELD.width / 2 - card.width / 2, large),
+        between(NAME.y, 200, large),
+      )
       const wide = (health: number) =>
         BAR.width * Math.min(health / BOSS.health, shownHealth)
       bars.clear()

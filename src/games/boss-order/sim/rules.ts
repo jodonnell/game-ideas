@@ -33,7 +33,7 @@ export const STOP_STEPS = { hurt: 8, angry: 20, end: 24 } as const
 export const END_STEPS = { won: 200, lost: 110 } as const
 
 export type State = Readonly<{
-  /** How long the fight took so far. */
+  /** How long the fight took so far, once the boss had come in. */
   steps: number
   /** For how many steps everything still stands still. */
   stopped: number
@@ -46,12 +46,13 @@ export type State = Readonly<{
   stones: readonly Stone[]
 }>
 
-export const begin = (seed: number): State => ({
+/** Who meets the boss for the first time sees more of how it comes in. */
+export const begin = (seed: number, isNew = false): State => ({
   steps: 0,
   stopped: 0,
   stepsOver: 0,
   player: newPlayer(FIELD.width / 4),
-  boss: newBoss((FIELD.width * 3) / 4, seed),
+  boss: newBoss((FIELD.width * 3) / 4, seed, isNew),
   bullets: [],
   waves: [],
   stones: [],
@@ -117,7 +118,7 @@ const moveBoss = (state: State, playerX: number | null): State => {
 }
 
 const fight = (state: State, input: GameInput): State => {
-  const steps = state.steps + 1
+  const steps = state.boss.act === "enter" ? 0 : state.steps + 1
   const listening = listen(state.player, input)
   if (state.stopped > 0) {
     const stopped = state.stopped - 1

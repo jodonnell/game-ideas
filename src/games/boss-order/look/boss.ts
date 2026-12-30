@@ -12,6 +12,7 @@ import {
   isAngry,
   isBounding,
   LANDED_STEPS,
+  peeksFor,
   LEAP_FALL_STEPS,
   ROAR_STEPS,
   signSteps,
@@ -100,6 +101,11 @@ const ROARING: Mood = {
 
 const progressOf = (boss: Boss) => 1 - boss.stepsLeft / signSteps(boss)
 
+/** It looked to both sides, and now it sees the player. */
+const SEES_AT = 54
+const LOOKS_ON_AT = 72
+export const seesSomebody = (boss: Boss) => peeksFor(boss) <= SEES_AT
+
 const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
   const laugh = Math.abs(Math.sin(time * 0.22))
   if (boss.health === 0) {
@@ -107,6 +113,12 @@ const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
   }
   if (isGlad && boss.act === "rest") {
     return { ...CALM, lid: 0.3, gape: laugh, squash: laugh * 0.16 - 0.04 }
+  }
+  if (peeksFor(boss) > 0) {
+    // It looks around, until it sees somebody.
+    return seesSomebody(boss)
+      ? { lid: 0, frown: -0.3, gape: 0.45, squash: -0.09, tremble: 1.5 }
+      : { ...CALM, lid: 0.42, frown: 0 }
   }
   if (boss.act === "enter") {
     // It opens its eye after it has come down, and roars.
@@ -341,8 +353,16 @@ export const createBossLook = () => {
       }
       turnOn(before, now)
 
-      const x = eyed.x - now.x
-      const y = eyed.y - now.y - EYE.y
+      const peeks = peeksFor(now)
+      if (peeks > 0 && !seesSomebody(now)) {
+        lookX.goTo(peeks > LOOKS_ON_AT ? 1 : -1, 0.35)
+        lookY.goTo(0, 0.3)
+        return
+      }
+      // It hangs in upside down.
+      const way = peeks > 0 ? -1 : 1
+      const x = (eyed.x - now.x) * way
+      const y = (eyed.y - now.y) * way - EYE.y
       const length = Math.hypot(x, y) || 1
       const isDizzy = dizzy > 0
       const upwards = now.act === "sign" && now.attack !== "roll"
@@ -367,6 +387,7 @@ export const createBossLook = () => {
           Math.sin(time * 2.3) * (tremble + breaking * 9),
         between(before.y, now.y, alpha) + BOSS.reach,
       )
+      shape.rotation = peeksFor(now) > 0 ? Math.PI : 0
       const squashed = squash.at(alpha)
       shape.scale.set(GROWN * (1 + squashed * 0.8), GROWN * (1 - squashed))
       // Squashed against a wall, it still shows all of itself.

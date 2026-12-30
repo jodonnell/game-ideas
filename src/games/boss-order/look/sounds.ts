@@ -51,6 +51,18 @@ const SOUNDS = {
     { from: 170, to: 34, seconds: 0.4, volume: 0.5 },
     { from: 500, to: 80, seconds: 0.1, wave: "square", volume: 0.09 },
   ],
+  peek: [
+    { from: 190, to: 240, seconds: 0.16, wave: "triangle", volume: 0.16 },
+    {
+      from: 240,
+      to: 200,
+      seconds: 0.18,
+      wave: "triangle",
+      volume: 0.14,
+      after: 18,
+    },
+  ],
+  sees: [{ from: 260, to: 980, seconds: 0.14, wave: "triangle", volume: 0.2 }],
   coming: [
     { from: 34, to: 62, seconds: 0.8, wave: "sawtooth", volume: 0.2 },
     { from: 1300, to: 180, seconds: 0.62, wave: "sine", volume: 0.08 },

@@ -13,6 +13,15 @@ const CROUCH = 0.32
 
 const HIGH_UP = -2 * BOSS.reach
 const ENTER_STEPS = 95
+/** Before that it looks in from above, if the player never met it. */
+export const PEEK = {
+  steps: 104,
+  /** How many of them it comes in for, and is gone again for at the end. */
+  comes: 16,
+  goes: 7,
+  gone: 20,
+  y: 46,
+} as const
 /** How long it stays where it came down before it goes on. */
 export const LANDED_STEPS = 58
 const ENTER_SPEED = 2800 / STEPS_PER_SECOND
@@ -68,7 +77,7 @@ export type Boss = Readonly<{
   random: number
 }>
 
-export const newBoss = (x: number, seed: number): Boss => ({
+export const newBoss = (x: number, seed: number, isNew: boolean): Boss => ({
   x,
   y: HIGH_UP,
   health: BOSS.health,
@@ -76,7 +85,7 @@ export const newBoss = (x: number, seed: number): Boss => ({
   attack: null,
   isAgain: false,
   toCome: [],
-  stepsLeft: ENTER_STEPS,
+  stepsLeft: ENTER_STEPS + (isNew ? PEEK.steps : 0),
   facing: -1,
   speed: 0,
   target: x,
@@ -118,8 +127,21 @@ export const damageOf = (bullet: Vector, boss: Boss) =>
 /** At half its health or below, it does each attack twice, and rests less. */
 export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 
+/** For how many more steps it looks in from above, or 0. */
+export const peeksFor = ({ act, stepsLeft }: Boss) =>
+  act === "enter" ? Math.max(0, stepsLeft - ENTER_STEPS) : 0
+
+const peek = (boss: Boss, left: number) => {
+  const come = Math.min(1, (PEEK.steps - left) / PEEK.comes)
+  const stay = Math.max(0, Math.min(1, (left - PEEK.gone) / PEEK.goes))
+  const y = HIGH_UP + (PEEK.y - HIGH_UP) * Math.min(1 - (1 - come) ** 2, stay)
+  return { ...boss, y }
+}
+
 const enter = (boss: Boss): Boss => {
   const stepsLeft = boss.stepsLeft - 1
+  const left = peeksFor({ ...boss, stepsLeft })
+  if (left > 0) return peek({ ...boss, stepsLeft }, left)
   const height = Math.max(0, stepsLeft - LANDED_STEPS) * ENTER_SPEED
   const y = Math.max(HIGH_UP, FLOOR - BOSS.reach - height)
   return { ...boss, y, stepsLeft, act: stepsLeft === 0 ? "rest" : "enter" }
