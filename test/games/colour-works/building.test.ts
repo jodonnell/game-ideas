@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { BLUE, YELLOW, type Colour } from "@/src/games/colour-works/sim/colour"
+import {
+  BLUE,
+  RED,
+  YELLOW,
+  type Colour,
+} from "@/src/games/colour-works/sim/colour"
 import {
   BELT_STEPS,
   flow,
+  PUMP_STEPS,
   type Belt,
   type Blob,
   type Factory,
@@ -657,6 +663,22 @@ describe("a drag over other belts", () => {
     for (const column of [10, 11, 12, 13]) {
       expect(read(state, at(column, 5))).toBe("belt left")
     }
+  })
+
+  it("leaks nothing into a belt that it only points to on its way", () => {
+    const wait = Array(4 * PUMP_STEPS).fill({})
+    const other = play(drag(START, at(6, 2), at(7, 2), at(7, 15), at(17, 15)))
+    const red = play(drag(other, at(5, 13), at(10, 13)), ...wait)
+    // One cell above the other line, and pointing down into it.
+    const held = [at(10, 13), at(10, 14)].map((cell, i) => ({
+      pointer: centreOf(cell),
+      primary: i === 0 ? PRESS : HOLD,
+    }))
+    const state = play(red, ...held, ...wait.map(() => held[1]))
+    const isRed = (cell: number) =>
+      blobsAt(state.factory, cell).some(({ colour }) => colour === RED)
+    expect(isRed(at(10, 14))).toBe(true)
+    expect(cells.filter((cell) => rowOf(cell) === 15).some(isRed)).toBe(false)
   })
 
   it("brings no paint into a belt before it is let go", () => {

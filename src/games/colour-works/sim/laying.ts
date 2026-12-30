@@ -233,11 +233,15 @@ export const dragTo = (laid: Laid, cell: number): Laid => {
   }
 }
 
-/** Where a line that is being laid leads into another, so that it can wait. */
+/**
+ * Where a line that is being laid leads into what is there, or would if it were let
+ * go now: its paint waits before that.
+ */
 export const joinOf = (drag: Drag) => {
   const way = wayOf(drag)
   const last = drag.path[drag.path.length - 1]
-  return way && last.was ? { cell: last.cell, side: opposite(way) } : null
+  const cell = way && !last.was ? neighbour(last.cell, way) : last.cell
+  return way && cell !== null ? { cell, side: opposite(way) } : null
 }
 
 /** The way to an inlet that a line stopped right before or beyond. */
