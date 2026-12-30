@@ -1,23 +1,34 @@
 import type { Vector } from "@/src/sim/input"
-import { CELL, wayTo, type Side } from "../sim/ground"
+import { CELL, opposite, wayTo, type Side } from "../sim/ground"
 
 const HALF = CELL / 2
+const angleTo = ({ x, y }: Vector) => Math.atan2(y, x)
+export const angleOf = (side: Side): number => angleTo(wayTo(side))
 
-/** The way over a cell, seen from its middle, `share` of it done. */
-export const alongWay = (from: Side, to: Side, share: number): Vector => {
+/**
+ * The way over a cell, `share` of it done: where that is, from the middle of the
+ * cell, and at what angle it goes on. A corner is a quarter of a circle.
+ */
+export const alongWay = (from: Side, to: Side, share: number) => {
   const start = wayTo(from)
   const end = wayTo(to)
-  // Just before the cell it is still in the last one, on a straight line to it.
-  if (share < 0) {
+  // Before the cell it is still in the last one, on a straight line to this.
+  if (share < 0 || to === opposite(from)) {
+    const far = HALF * (1 - 2 * share)
     return {
-      x: start.x * HALF * (1 - 2 * share),
-      y: start.y * HALF * (1 - 2 * share),
+      x: start.x * far,
+      y: start.y * far,
+      angle: angleOf(opposite(from)),
     }
   }
-  const a = (1 - share) ** 2 * HALF
-  const b = share ** 2 * HALF
-  return { x: start.x * a + end.x * b, y: start.y * a + end.y * b }
+  const turned = (share * Math.PI) / 2
+  const [cos, sin] = [Math.cos(turned), Math.sin(turned)]
+  return {
+    x: HALF * (start.x * (1 - sin) + end.x * (1 - cos)),
+    y: HALF * (start.y * (1 - sin) + end.y * (1 - cos)),
+    angle: angleTo({
+      x: end.x * sin - start.x * cos,
+      y: end.y * sin - start.y * cos,
+    }),
+  }
 }
-
-export const angleOf = (side: Side): number =>
-  Math.atan2(wayTo(side).y, wayTo(side).x)
