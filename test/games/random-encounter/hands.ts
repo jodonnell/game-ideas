@@ -53,6 +53,9 @@ export const doMove = (state: State, input: GameInput) =>
 
 export const THROW: GameInput = { ...NO_INPUT, use: PRESSED }
 
+/** How many steps somebody needs to see something and answer it. */
+export const REACTION = 14
+
 /** Another one who does nothing, so far from the player: less than 0 is behind. */
 export const withAnother = (
   state: State,

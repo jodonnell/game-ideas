@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
+import { NO_INPUT } from "@/src/sim/input"
 import {
   after,
   attacking,
@@ -8,6 +9,7 @@ import {
   facing,
   HEAVY,
   push,
+  REACTION,
   THROW,
   until,
   withAnother,
@@ -32,7 +34,9 @@ describe("a throw", () => {
   it("throws them behind, if that way is pushed while they are held", () => {
     const start = facing(CLOSE)
     const held = until(step(start, THROW), isHeld)
-    const thrown = until(held, isLying, push(-1))
+    // Whoever holds somebody has to see it first.
+    const seen = after(held, NO_INPUT, REACTION)
+    const thrown = until(seen, isLying, push(-1))
     expect(thrown.enemies[0].x).toBeLessThan(thrown.player.x)
   })
 

@@ -3,7 +3,7 @@ import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
 import { attackOf } from "@/src/games/random-encounter/sim/fighter"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
-import { after, attacking, facing, until, withAnother } from "./hands"
+import { after, attacking, facing, REACTION, until, withAnother } from "./hands"
 
 const crowd = (seed: number): State => {
   const all = withAnother(
@@ -39,7 +39,7 @@ describe("a crowd", () => {
         const who = dangers(now)
         expect(who.length).toBeLessThan(2)
         if (who.length === 0) continue
-        if (who[0] !== last.who) expect(at - last.at).toBeGreaterThan(9)
+        if (who[0] !== last.who) expect(at - last.at).toBeGreaterThan(REACTION)
         last = { who: who[0], at }
         attackers.add(who[0])
       }

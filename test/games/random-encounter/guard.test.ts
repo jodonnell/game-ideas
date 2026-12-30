@@ -133,6 +133,13 @@ describe("a slime", () => {
     expect(lost(start, over)).toBe(0)
   })
 
+  it("can be jumped over out of a block", () => {
+    const start = attacking(facing(NEAR))
+    const guarding = until(start, ({ player }) => player.act === "guard", AWAY)
+    const up = after(guarding, push(-1, -1), 2)
+    expect(up.player.height).toBeGreaterThan(0)
+  })
+
   it("is dazed by a block, for long enough to walk up and hit it hard", () => {
     const start = { ...attacking(facing(NEAR)), calm: 0 }
     const blocked = until(start, isOver, AWAY)
