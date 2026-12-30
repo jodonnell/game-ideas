@@ -12,6 +12,8 @@ import { COLORS } from "./colors"
 import { between, createSpring, smooth } from "./motion"
 
 const TURN = Math.PI * 2
+/** How long it bursts at the seams, once beaten, before it breaks. */
+export const BREAK_STEPS = 62
 const EYE = { reach: 27, y: -14 } as const
 const MOUTH = { y: 34, width: 62 } as const
 
@@ -175,10 +177,11 @@ export const createBossLook = () => {
     .arc(0, 0, BOSS.reach, 0.2, Math.PI - 0.2)
     .quadraticCurveTo(0, BOSS.reach * 0.95, Math.cos(0.2) * BOSS.reach, 14)
     .fill({ color: COLORS.outline, alpha: 0.28 })
+  const rays = new Graphics()
   const flash = new Graphics().circle(0, 0, BOSS.reach + 2).fill(COLORS.white)
   wheel.addChild(drawStone(), cracks, face)
   shape.addChild(wheel, shade, flash)
-  view.addChild(shape)
+  view.addChild(rays, shape)
 
   const lid = createSpring(1)
   const frown = createSpring(0)
@@ -226,7 +229,7 @@ export const createBossLook = () => {
           now.stepsLeft === LANDED_STEPS)
       if (hasLanded) squash.set(0.42)
       lit.goTo(0, 0.35)
-      if (now.health < before.health) lit.set(0.55)
+      if (now.health < before.health) lit.set(0.35)
       dizzy = Math.max(0, dizzy - 1)
       const hasCrashed =
         before.act === "attack" &&
@@ -249,9 +252,18 @@ export const createBossLook = () => {
         0.3,
       )
     },
-    draw(before: Boss, now: Boss, alpha: number, time: number) {
+    draw(
+      before: Boss,
+      now: Boss,
+      alpha: number,
+      time: number,
+      /** How far it is to breaking, once it is beaten, from 0 to 1. */
+      breaking: number,
+    ) {
+      view.visible = breaking < 1
       view.position.set(
-        between(before.x, now.x, alpha) + Math.sin(time * 2.3) * tremble,
+        between(before.x, now.x, alpha) +
+          Math.sin(time * 2.3) * (tremble + breaking * 9),
         between(before.y, now.y, alpha) + BOSS.reach,
       )
       const squashed = squash.at(alpha)
@@ -272,6 +284,30 @@ export const createBossLook = () => {
         cracks.alpha = 1
         drawCracks(cracks, Math.floor(hurt * 6), COLORS.stoneDark)
       }
+
+      rays.clear()
+      rays.position.y = -BOSS.reach
+      // Light breaks out of it, in more and more places.
+      const count = breaking > 0 ? Math.ceil(breaking * 9) : 0
+      for (let i = 0; i < count; i += 1) {
+        const angle = i * 2.4 + time * 0.012
+        const wide = 0.05 + 0.13 * breaking
+        const far = 260 + 900 * breaking
+        rays
+          .poly([
+            { x: 0, y: 0 },
+            {
+              x: Math.cos(angle - wide) * far,
+              y: Math.sin(angle - wide) * far,
+            },
+            {
+              x: Math.cos(angle + wide) * far,
+              y: Math.sin(angle + wide) * far,
+            },
+          ])
+          .fill({ color: COLORS.dangerLight, alpha: 0.25 + 0.4 * breaking })
+      }
+      if (breaking > 0) flash.alpha = breaking ** 3 * 0.9
 
       const open = gape.at(alpha)
       const half = MOUTH.width / 2

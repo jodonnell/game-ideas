@@ -65,12 +65,21 @@ const SOUNDS = {
       after: 13,
     },
   ],
+  breaking: [
+    { from: 60, to: 900, seconds: 1.05, wave: "sawtooth", volume: 0.12 },
+    { from: 63, to: 940, seconds: 1.05, volume: 0.2 },
+  ],
+  broken: [
+    { from: 200, to: 20, seconds: 1.4, volume: 0.8 },
+    { from: 900, to: 30, seconds: 0.5, wave: "square", volume: 0.12 },
+    { from: 90, to: 20, seconds: 1.2, wave: "sawtooth", volume: 0.25 },
+  ],
   won: [392, 523, 659, 784, 1047].map((pitch, i) => ({
     from: pitch,
     to: pitch,
     seconds: 0.5,
     volume: 0.2,
-    after: 70 + i * 6,
+    after: 45 + i * 6,
   })),
   lost: [294, 277, 262, 196].map((pitch, i) => ({
     from: pitch,

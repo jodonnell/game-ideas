@@ -2,9 +2,10 @@ import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { createArena } from "./look/arena"
-import { createBossLook } from "./look/boss"
+import { BREAK_STEPS, createBossLook } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
+import { createPieces } from "./look/pieces"
 import { createPlayerLook } from "./look/player"
 import { createSigns } from "./look/signs"
 import { createSounds } from "./look/sounds"
@@ -22,6 +23,7 @@ export const createView = (field: Container): View<State> => {
   const world = new Container()
   const arena = createArena()
   const boss = createBossLook()
+  const pieces = createPieces()
   const signs = createSigns()
   const player = createPlayerLook()
   const sparks = createSparks()
@@ -31,7 +33,14 @@ export const createView = (field: Container): View<State> => {
     .rect(0, 0, FIELD.width, FIELD.height)
     .fill(COLORS.white)
   flash.alpha = 0
-  world.addChild(arena.view, boss.view, signs.view, player.view, sparks.view)
+  world.addChild(
+    arena.view,
+    boss.view,
+    pieces.view,
+    signs.view,
+    player.view,
+    sparks.view,
+  )
   field.addChild(world, flash, hud.view)
 
   /** The steps in which things moved. */
@@ -114,6 +123,18 @@ export const createView = (field: Container): View<State> => {
   const showPlayer = (before: State, now: State) => {
     const { x, y } = now.player
     if (now.player.health < before.player.health) {
+      if (now.player.health === 0) {
+        sounds.play("lost")
+        sparks.burst({
+          x,
+          y: y - 26,
+          count: 50,
+          speed: 17,
+          size: 13,
+          life: 80,
+          color: COLORS.player,
+        })
+      }
       sounds.play("hurt")
       shakeBy(0.75)
       sparks.ring({
@@ -167,11 +188,53 @@ export const createView = (field: Container): View<State> => {
     const { x, y, facing } = next
     if (last.health > 0 && next.health === 0) {
       sounds.play("slam")
-      flash.alpha = 0.9
+      flash.alpha = 0.6
       shakeBy(1)
       return
     }
-    if (next.health === 0) return
+    if (next.health === 0) {
+      const { stepsOver } = now
+      if (stepsOver === before.stepsOver) return
+      if (stepsOver === 1) sounds.play("breaking")
+      if (stepsOver < BREAK_STEPS) {
+        shakeBy(0.15 + (0.5 * stepsOver) / BREAK_STEPS)
+        if (stepsOver % 6 === 0) chips(x, y, 5, 12)
+      }
+      if (stepsOver === BREAK_STEPS) {
+        sounds.play("broken")
+        sounds.play("won")
+        flash.alpha = 0.75
+        shakeBy(1)
+        pieces.breakUp(next)
+        chips(x, y, 90, 24)
+        sparks.burst({
+          x,
+          y,
+          count: 60,
+          speed: 20,
+          size: 12,
+          life: 70,
+          color: COLORS.dangerLight,
+        })
+        sparks.ring({
+          x,
+          y,
+          life: 45,
+          size: 900,
+          color: COLORS.dangerLight,
+          width: 60,
+        })
+        sparks.ring({
+          x,
+          y,
+          life: 30,
+          size: 420,
+          color: COLORS.white,
+          width: 40,
+        })
+      }
+      return
+    }
     if (
       next.act === "enter" &&
       last.stepsLeft > LANDED_STEPS &&
@@ -254,7 +317,7 @@ export const createView = (field: Container): View<State> => {
       const isStill = before.stopped > 0
       steps += 1
       shake = Math.max(0, shake - 0.035)
-      flash.alpha *= 0.8
+      flash.alpha *= 0.86
       sounds.step()
       showShots(before, now)
       showPlayer(before, now)
@@ -270,13 +333,19 @@ export const createView = (field: Container): View<State> => {
         now.player.health > 0 ? now.player : null,
         time,
       )
+      pieces.step()
       sparks.step()
     },
     draw(before, now, alpha) {
       const at = before.stopped > 0 ? time : time - 1 + alpha
       const part = before.stopped > 0 ? 1 : alpha
+      const breaking =
+        now.boss.health === 0
+          ? Math.min(1, (now.stepsOver + part) / BREAK_STEPS)
+          : 0
       arena.draw(at)
-      boss.draw(before.boss, now.boss, part, at)
+      boss.draw(before.boss, now.boss, part, at, breaking)
+      pieces.draw(now.player, part)
       signs.draw(before, now, part, at)
       player.draw(before.player, now.player, part, at)
       sparks.draw(part)

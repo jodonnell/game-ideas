@@ -28,7 +28,7 @@ import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 export const STOP_STEPS = { hurt: 8, angry: 20, end: 24 } as const
 
 /** How long the last blow is watched before the words come. */
-export const END_STEPS = 100
+export const END_STEPS = { won: 175, lost: 70 } as const
 
 export type State = Readonly<{
   /** How long the fight took so far. */
@@ -137,9 +137,11 @@ export const step = (state: State, input: GameInput): State =>
   isOver(state) ? rest(state, input) : fight(state, input)
 
 export const outcome = (state: State): string | null => {
-  if (state.stepsOver < END_STEPS) return null
+  const hasWon = state.boss.health === 0
+  if (!isOver(state)) return null
+  if (state.stepsOver < (hasWon ? END_STEPS.won : END_STEPS.lost)) return null
   const seconds = (state.steps / STEPS_PER_SECOND).toFixed(1)
-  return state.boss.health === 0
+  return hasWon
     ? `You broke the Millstone in ${seconds} seconds`
     : `The Millstone won after ${seconds} seconds`
 }

@@ -25,10 +25,10 @@ describe("the end", () => {
   ])("says who %s, with the time it took", (word, start) => {
     expect(outcome(start)).toBeNull()
     const over = untilOver(start, shoot)
-    const words = outcome(after(over, NO_INPUT, STOP_STEPS.end + END_STEPS))
+    const words = outcome(after(over, NO_INPUT, STOP_STEPS.end + END_STEPS.won))
     expect(words).toContain(word)
     expect(words).toContain((over.steps / STEPS_PER_SECOND).toFixed(1))
-    expect(outcome(after(over, NO_INPUT, 3 * END_STEPS))).toBe(words)
+    expect(outcome(after(over, NO_INPUT, 3 * END_STEPS.won))).toBe(words)
   })
 
   it("is seen before it is told", () => {
@@ -41,7 +41,7 @@ describe("the end", () => {
     let now = untilOver(nearlyWon(), shoot)
     const { x, y } = now.player
     now = { ...now, stones: [{ x, y: y - 100 }] }
-    now = after(now, NO_INPUT, 3 * END_STEPS)
+    now = after(now, NO_INPUT, 3 * END_STEPS.won)
     expect(now.player.health).toBeGreaterThan(0)
     expect(isOver(step(now, NO_INPUT))).toBe(true)
   })

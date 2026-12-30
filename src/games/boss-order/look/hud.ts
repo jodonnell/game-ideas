@@ -30,7 +30,8 @@ export const createHud = () => {
 
   return {
     view,
-    onStep({ boss }: State) {
+    onStep({ boss, stepsOver }: State) {
+      if (boss.health === 0) view.alpha = Math.max(0, 1 - stepsOver / 60)
       lost = Math.max(boss.health, lost - 0.35)
       if (boss.act !== "enter" || boss.stepsLeft < 40) {
         shownHealth = Math.min(1, shownHealth + 0.03)
