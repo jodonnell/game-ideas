@@ -7,6 +7,8 @@ import { beatAt, stageAt, stageStart } from "./sim/stages"
 /** How far ahead notes are handed to the audio clock, which plays them exactly. */
 const AHEAD_SECONDS = 0.12
 const SELVES = 3
+/** By then nothing of a run is heard any more. */
+const GONE_MS = 1500
 
 /** All that one run is heard through, so that its end can shut it at once. */
 const createRunSound = (
@@ -46,7 +48,13 @@ const createRunSound = (
     },
     voices: pans,
   }
-  return { desk, pans, all, muffle, echo }
+  /** Without this, the sound of every run would go on being worked out. */
+  const close = () => {
+    for (const node of [all, pumped, echo, again, heard, muffle, ...pans]) {
+      node.disconnect()
+    }
+  }
+  return { desk, pans, all, muffle, echo, close }
 }
 
 export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
@@ -144,11 +152,13 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
       muffle.frequency.setValueAtTime(6000, now)
       muffle.frequency.exponentialRampToValueAtTime(120, now + 0.35)
       all.gain.setTargetAtTime(0, now + 0.05, 0.12)
+      setTimeout(sound.close, GONE_MS)
       play.boom(out, now, 0.7)
       play.shatter(out, now, 0.28)
     },
     stop() {
       sound.all.gain.setTargetAtTime(0, audio.currentTime, 0.02)
+      setTimeout(sound.close, GONE_MS)
     },
   }
 }
