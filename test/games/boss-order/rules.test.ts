@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
 import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
-import { PLAYER } from "@/src/games/boss-order/sim/player"
+import {
+  EARLY_STEPS,
+  LEDGE_STEPS,
+  PLAYER,
+} from "@/src/games/boss-order/sim/player"
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
@@ -73,5 +77,93 @@ describe("falling", () => {
     const [{ x, y }] = PLATFORMS
     const { player } = after(at(begin(1), x + 10, y), left, LONG)
     expect(player.y).toBe(FLOOR)
+  })
+})
+
+const jump: GameInput = {
+  ...NO_INPUT,
+  primary: { isDown: true, isPressed: true, isReleased: false },
+}
+const holdJump: GameInput = {
+  ...NO_INPUT,
+  primary: { isDown: true, isPressed: false, isReleased: false },
+}
+
+/** How far up a jump goes with the button held for some steps. */
+const jumpHeight = (heldSteps: number) => {
+  let now = step(begin(1), jump)
+  let top = now.player.y
+  for (let i = 1; !now.player.isStanding; i += 1) {
+    now = step(now, i < heldSteps ? holdJump : NO_INPUT)
+    top = Math.min(top, now.player.y)
+  }
+  return FLOOR - top
+}
+
+describe("jumping", () => {
+  it("goes higher the longer the button is held", () => {
+    expect(jumpHeight(1)).toBeGreaterThan(0)
+    expect(jumpHeight(8)).toBeGreaterThan(jumpHeight(1))
+    expect(jumpHeight(LONG)).toBeGreaterThan(jumpHeight(8))
+  })
+
+  it("goes up for a tap that is shorter than a step", () => {
+    const tap = {
+      ...NO_INPUT,
+      primary: { isDown: false, isPressed: true, isReleased: true },
+    }
+    expect(step(begin(1), tap).player.y).toBeLessThan(FLOOR)
+  })
+
+  it("isn't done again by keeping the button down", () => {
+    const landed = after(step(begin(1), jump), holdJump, LONG)
+    expect(landed.player.isStanding).toBe(true)
+  })
+
+  it("can't be done in the air", () => {
+    const falling = after(at(begin(1), 640, 0), NO_INPUT, LEDGE_STEPS + 1)
+    expect(step(falling, jump).player.fallSpeed).toBeGreaterThan(0)
+  })
+
+  it("reaches each platform from the floor or from the one below", () => {
+    const heights = [FLOOR, ...PLATFORMS.map(({ y }) => y)].sort(
+      (a, b) => b - a,
+    )
+    heights.slice(1).forEach((height, i) => {
+      expect(heights[i] - height).toBeLessThan(jumpHeight(LONG))
+    })
+  })
+
+  it("goes up through a platform, and lands on it", () => {
+    const [{ x, y, width }] = PLATFORMS
+    const below = at(begin(1), x + width / 2, FLOOR)
+    expect(after(step(below, jump), holdJump, LONG).player.y).toBe(y)
+  })
+
+  it("still counts if it is pressed just before landing", () => {
+    const falling = at(begin(1), 640, FLOOR - 250)
+    const untilLanding = (state: State) => {
+      let steps = 0
+      for (let now = state; !now.player.isStanding || steps === 0; steps += 1) {
+        now = step(now, NO_INPUT)
+      }
+      return steps
+    }
+    const early = untilLanding(falling)
+    const jumpsAgain = (stepsBefore: number) => {
+      const pressed = step(after(falling, NO_INPUT, early - stepsBefore), jump)
+      return after(pressed, holdJump, stepsBefore).player.fallSpeed < 0
+    }
+    expect(jumpsAgain(EARLY_STEPS - 1)).toBe(true)
+    expect(jumpsAgain(EARLY_STEPS + 1)).toBe(false)
+  })
+
+  it("still counts just after leaving a ledge, but not later", () => {
+    const [{ x, y }] = PLATFORMS
+    let now = step(at(begin(1), x, y), NO_INPUT)
+    while (now.player.isStanding) now = step(now, left)
+    expect(step(now, jump).player.fallSpeed).toBeLessThan(0)
+    const late = after(now, NO_INPUT, LEDGE_STEPS)
+    expect(step(late, jump).player.fallSpeed).toBeGreaterThan(0)
   })
 })

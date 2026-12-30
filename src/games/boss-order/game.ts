@@ -6,7 +6,8 @@ export default defineGame({
   title: "Boss Order",
   pitch:
     "One fight against a millstone that rolls, leaps and brings down the roof.",
-  controls: "A D, arrows or left stick: run",
+  controls:
+    "A D, arrows or left stick: run · Space or A: jump, hold for higher",
   begin,
   step,
   outcome,

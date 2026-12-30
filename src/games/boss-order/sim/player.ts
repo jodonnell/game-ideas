@@ -7,6 +7,13 @@ export const PLAYER = { width: 36, height: 52 } as const
 const RUN_SPEED = 400 / STEPS_PER_SECOND
 /** Added to the falling speed in each step. */
 const GRAVITY = 3000 / STEPS_PER_SECOND ** 2
+const JUMP_SPEED = 1130 / STEPS_PER_SECOND
+/** A jump that is let go of rises no faster than this from then on. */
+const CUT_SPEED = 330 / STEPS_PER_SECOND
+/** A jump pressed this many steps too early is still done on landing. */
+export const EARLY_STEPS = 7
+/** One can still jump this many steps after leaving a ledge. */
+export const LEDGE_STEPS = 6
 /** A stick pushed less than this far to a side is only pushed up or down. */
 const PUSHED = 0.3
 
@@ -18,6 +25,10 @@ export type Player = Readonly<{
   /** How fast they go down, or up if it is below 0. */
   fallSpeed: number
   isStanding: boolean
+  /** For how many steps a press of the jump button still counts. */
+  jumpWanted: number
+  /** For how many steps they can still jump as if they stood. */
+  footing: number
 }>
 
 export const newPlayer = (x: number): Player => ({
@@ -26,6 +37,8 @@ export const newPlayer = (x: number): Player => ({
   facing: 1,
   fallSpeed: 0,
   isStanding: true,
+  jumpWanted: 0,
+  footing: LEDGE_STEPS,
 })
 
 /** What feet at `x` land on as they go down from one height to another. */
@@ -45,14 +58,37 @@ const run = (player: Player, { move }: GameInput): Player => {
   return { ...player, x, facing }
 }
 
+const jump = (player: Player, { primary }: GameInput): Player => {
+  const jumpWanted = primary.isPressed ? EARLY_STEPS : player.jumpWanted - 1
+  if (jumpWanted > 0 && player.footing > 0) {
+    return { ...player, jumpWanted: 0, footing: 0, fallSpeed: -JUMP_SPEED }
+  }
+  const fallSpeed = primary.isDown
+    ? player.fallSpeed
+    : Math.max(-CUT_SPEED, player.fallSpeed)
+  return { ...player, jumpWanted, fallSpeed }
+}
+
 const fall = (player: Player): Player => {
   const fallSpeed = player.fallSpeed + GRAVITY
   const y = player.y + fallSpeed
   const landing = landingAt(player.x, player.y, y)
   return landing === null
-    ? { ...player, y, fallSpeed, isStanding: false }
-    : { ...player, y: landing, fallSpeed: 0, isStanding: true }
+    ? {
+        ...player,
+        y,
+        fallSpeed,
+        isStanding: false,
+        footing: player.footing - 1,
+      }
+    : {
+        ...player,
+        y: landing,
+        fallSpeed: 0,
+        isStanding: true,
+        footing: LEDGE_STEPS,
+      }
 }
 
 export const stepPlayer = (player: Player, input: GameInput): Player =>
-  fall(run(player, input))
+  fall(jump(run(player, input), input))
