@@ -29,6 +29,9 @@ const FOOT = { x: 40, y: 740 }
 const TOP = { x: 850, y: 432 }
 /** How high above the stairs a leap is drawn at most */
 const HIGHEST = 165
+/** After how many corners a range of mountains is the same again. It is even. */
+const PEAKS = 28
+const PEAK_WIDTH = 60
 /** Leaps that go too high are bent, and not cut off. */
 const drawnHeight = (height: number) => {
   const bends = 0.45 * HIGHEST
@@ -220,13 +223,15 @@ const createSky = () => {
   const ranges = [0, 1, 2].map((layer) => {
     const range = new Graphics()
     const points: number[] = [-MARGIN, 1400]
-    for (let i = 0; i <= 28; i += 1) {
+    // Its beginning is seen again behind its end.
+    const count = PEAKS + Math.ceil((FIELD.width + 2 * MARGIN) / PEAK_WIDTH)
+    for (let i = 0; i <= count; i += 1) {
       points.push(
-        -MARGIN + i * 60,
-        (i % 2) * (60 + 40 * layer) + 90 * scatter(i, layer + 11),
+        -MARGIN + i * PEAK_WIDTH,
+        (i % 2) * (60 + 40 * layer) + 90 * scatter(i % PEAKS, layer + 11),
       )
     }
-    range.poly([...points, -MARGIN + 28 * 60, 1400]).fill(0xffffff)
+    range.poly([...points, -MARGIN + count * PEAK_WIDTH, 1400]).fill(0xffffff)
     return range
   })
   const clouds = Array.from({ length: 9 }, (_, i) => {
@@ -259,7 +264,7 @@ const createSky = () => {
       sun.visible = share > 0.95 && out > 0
       sun.position.set(TOP.x, mix(700, TOP.y - 10, out))
       ranges.forEach((range, layer) => {
-        range.x = -((time * (0.05 + 0.05 * layer)) % 120)
+        range.x = -((time * (0.05 + 0.05 * layer)) % (PEAKS * PEAK_WIDTH))
         const sunk = climbed * (150 + 130 * layer)
         range.y = mix(330 + 70 * layer + sunk, 480 + 50 * layer, out)
         range.tint = mixColors(sky.low, sky.high, 0.2 + 0.3 * layer)

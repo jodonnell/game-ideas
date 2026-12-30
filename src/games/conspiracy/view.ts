@@ -74,6 +74,8 @@ const IRIS = 30
 
 /** And to get to the end, when the player has heard enough */
 const SKIPS_TO_END = 110
+/** And until the window into the hall is shut, if it was still open */
+const SHUTS = 14
 
 const CROWD = 8
 const CROWD_PARALLAX = 0.5
@@ -495,7 +497,8 @@ export const createView = (field: Container): View<State> => {
         dusk.alpha =
           DUSK * ramp(rewinds, 0, 0.08) * (1 - ramp(rewinds, 0.86, 1))
         // First they are only shown to stop, and then it goes.
-        drawPast(mix(end.at, HEARD_FROM, smooth(ramp(rewinds, 0.06, 1))))
+        const from = end.isCaught ? end.at : turnsBack
+        drawPast(mix(from, HEARD_FROM, smooth(ramp(rewinds, 0.06, 1))))
         return
       }
       memory.container.visible = true
@@ -504,25 +507,24 @@ export const createView = (field: Container): View<State> => {
       // The first of its frames is still before its first step.
       const heardAt = (at: number) =>
         clamp(at - replay + HEARD_FROM, HEARD_FROM, end.at)
-      if (overAt === null) {
-        const step = heardAt(time)
-        const since = time - replay
-        memory.draw(step, time, 0)
-        const isOpen = sight!.openAt(step, since) && step < end.at
-        sight!.container.visible = isOpen
-        if (!isOpen) return
-        drawPast(step)
-        sight!.draw(step, since)
-        // Once it is in the sky, all that is there on the stairs is before it.
-        const above = sight!.isShrinking(since) ? field : memory.sky
-        if (sight!.container.parent !== above) above.addChild(sight!.container)
-        return
-      }
-      sight!.container.visible = false
       // Whoever has heard enough is taken to where it ended all the same.
-      const since = Math.max(0, time - overAt)
-      const share = smooth(ramp(since, 0, SKIPS_TO_END))
-      memory.draw(mix(heardAt(overAt), end.at, share), time, since)
+      const over = overAt === null ? 0 : Math.max(0, time - overAt)
+      const heard = overAt === null ? time : Math.min(time, overAt)
+      const step = heardAt(heard)
+      const share = smooth(ramp(over, 0, SKIPS_TO_END))
+      memory.draw(mix(step, end.at, share), time, over)
+
+      const since = heard - replay
+      const ended = heard - replay + HEARD_FROM - end.at
+      const shuts = ramp(Math.max(over, ended), 0, SHUTS)
+      const isOpen = sight!.openAt(step, since) && shuts < 1
+      sight!.container.visible = isOpen
+      if (!isOpen) return
+      drawPast(step)
+      sight!.draw(step, since, 1 - shuts)
+      // Once it is in the sky, all that is there on the stairs is before it.
+      const above = sight!.isShrinking(since) ? field : memory.sky
+      if (sight!.container.parent !== above) above.addChild(sight!.container)
     },
   }
 }

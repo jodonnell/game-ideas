@@ -54,7 +54,8 @@ export const createWindow = (
     },
     /** Whether it still covers more than its place in the sky. */
     isShrinking: (since: number) => since < SHRINKS,
-    draw(step: number, since: number) {
+    /** `most` is how far it may be open, from 0 to 1. */
+    draw(step: number, since: number, most = 1) {
       const share = smooth(ramp(since, 0, SHRINKS))
       const first = 1 - ramp(step, closes, closes + OPENS)
       const again = hits.map(
@@ -63,7 +64,7 @@ export const createWindow = (
           (1 - ramp(step, at + AFTER - OPENS, at + AFTER)),
       )
       const open = smooth(clamp(Math.max(first, ...again)))
-      const radius = mix(WIDE_OPEN, WINDOW.radius, share ** 0.4) * open
+      const radius = mix(WIDE_OPEN, WINDOW.radius, share ** 0.4) * open * most
       const size = mix(1, SMALL, share)
       const x = mix(MIDDLE.x, WINDOW.x, share)
       const y = mix(MIDDLE.y, WINDOW.y, share)

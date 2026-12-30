@@ -11,6 +11,8 @@ const DARK = 0x120d18
 const GONE_STEPS = 75
 /** How long a ring is seen around one that joins, or is back, in steps */
 const JOINS = 30
+/** More steps than this aren't drawn one after the other. */
+const FAR = 30
 
 /** The small lights that follow the runner, one for each instrument. */
 export const createBand = () => {
@@ -85,9 +87,20 @@ export const createBand = () => {
       isKnocked = true,
     ) {
       const passed = Math.min(6, Math.abs(time - lastTime))
+      // The run goes back, or is seen from somewhere else on.
+      const isBackwards = time < lastTime
+      const isElsewhere = isBackwards || time > lastTime + FAR
       lastTime = time
       lights.forEach((each, i) => {
         const isIn = band.includes(each.name)
+        if (isElsewhere) {
+          // Nobody is seen to go at that moment, or to have joined meanwhile.
+          const isBack = isIn && (!each.light.visible || each.lostAt !== null)
+          each.cameAt = isBack && isBackwards ? time : null
+          each.lostAt = null
+          each.light.visible = isIn
+          container.addChild(each.light)
+        }
         /** How far it is on its way out */
         let gone = 0
         if (isIn) {
@@ -108,7 +121,7 @@ export const createBand = () => {
               9 * Math.sin(beat * Math.PI + i * 1.7) -
               24 * each.energy,
           }
-          const share = 1 - (0.9 - i * 0.012) ** passed
+          const share = isElsewhere ? 1 : 1 - (0.9 - i * 0.012) ** passed
           each.place = {
             x: mix(each.place.x, to.x, share),
             y: mix(each.place.y, to.y, share),
