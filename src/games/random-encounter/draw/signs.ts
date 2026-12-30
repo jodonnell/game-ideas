@@ -52,7 +52,7 @@ export const drawSigns = (
         x,
         18,
       ])
-    arrow(far).fill({ color: "#ff4f5e", alpha: 0.28 })
+    arrow(far).fill({ color: "#15121f", alpha: 0.45 })
     arrow(Math.max(14, far * share)).fill({
       color: isSteady(enemy) ? "#ff4f5e" : "#ffcf5c",
       alpha: 0.85,
@@ -89,12 +89,12 @@ export const drawGuard = (g: Graphics, fighters: readonly Fighter[]) => {
   ] as const) {
     const wide = 0.95 * grown
     g.moveTo(
-      x + Math.cos(middle - wide) * 58,
+      x + Math.cos(middle - wide) * 48,
       -54 + Math.sin(middle - wide) * 66,
     )
     for (let i = -4; i <= 5; i += 1) {
       const angle = middle + (i / 5) * wide
-      g.lineTo(x + Math.cos(angle) * 58, -54 + Math.sin(angle) * 66)
+      g.lineTo(x + Math.cos(angle) * 48, -54 + Math.sin(angle) * 66)
     }
     g.stroke({ width, color, cap: "round" })
   }
@@ -111,11 +111,12 @@ const drawDaze = (g: Graphics, { x, height, kind, since }: Fighter) => {
   }
 }
 
-/** The health of each enemy, over their head. */
+/** The health of each enemy who has lost some, over their head. */
 export const drawBars = (g: Graphics, fighters: readonly Fighter[]) => {
   for (const { x, height, kind, health, act } of fighters) {
     if (kind === "player" || health <= 0 || act === "held") continue
     const { tall, health: full } = BODIES[kind]
+    if (health === full) continue
     const y = -height - tall - (kind === "mage" ? 60 : 28)
     g.roundRect(x - 31, y - 4, 62, 16, 6)
       .fill("#15121f")

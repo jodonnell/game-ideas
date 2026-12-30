@@ -48,6 +48,8 @@ export const createHud = (parent: Container) => {
       const { x, y, width, height } = BAR
       const full = BODIES.player.health
       const color = player.health > 30 ? "#ff7a3d" : "#ff3b4e"
+      // It would be lost in the picture of the last blow.
+      bars.visible = decided !== 1
       bars
         .clear()
         .roundRect(x - 5, y - 5, width + 10, height + 10, 9)

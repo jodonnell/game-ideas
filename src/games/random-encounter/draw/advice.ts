@@ -38,7 +38,7 @@ export const createAdvice = (parent: Container) => {
         (x - player.x) * player.facing > 0,
     )
     if (!knight || attacker || hasThrown) return null
-    return { words: "Throw him!", over: knight, aside: 0 }
+    return { words: "E: throw him!", over: knight, aside: 0 }
   }
 
   return {

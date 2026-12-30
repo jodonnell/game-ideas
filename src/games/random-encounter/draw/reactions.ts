@@ -1,5 +1,5 @@
 import { ATTACKS, BODY, MOST_LIGHTS } from "../sim/attacks"
-import { attackOf, BODIES, type Fighter } from "../sim/fighter"
+import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
 import { LAST_FIGHT } from "../sim/fights"
 import { AFTERWARDS, LAST_STOP, type State } from "../sim/rules"
@@ -24,17 +24,26 @@ export const createReactions = (
   /** How much health was given back for this fight */
   let given = 0
 
+  /** The first block is told of. Later ones are known. */
+  let hasBlocked = false
+
   /** What is heard of all blows in one step: each sound once, or it would be loud. */
   const heard = new Set<() => void>()
 
-  const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
+  const onLanding = (
+    { how, on, x, height, way, isBlocked }: Landing,
+    struck: Fighter | undefined,
+  ) => {
     const y = -height
     if (isBlocked) {
       effects.ring(x, y, 62, "#9fe8ff")
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
       heard.add(SOUNDS.block)
-      if (on === 0) numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
+      if (on === 0 && !hasBlocked) {
+        hasBlocked = true
+        numbers.say("Blocked!", x - way * 40, y - 96, "#9fe8ff")
+      }
       return
     }
     if (how === "body") {
@@ -51,6 +60,12 @@ export const createReactions = (
         steps: BODY.stop + 6,
       })
       heard.add(SOUNDS.crash)
+      return
+    }
+    if (struck && struck.kind !== "player" && isSteady(struck)) {
+      // It did nothing to stop them, and must not look as if it had.
+      effects.sparks(x, y, -way, 5, "#8d80ac")
+      heard.add(SOUNDS.block)
       return
     }
     const isBig = ATTACKS[how].lift > 0
@@ -160,7 +175,12 @@ export const createReactions = (
       numbers.say(`+${given}`, now.player.x, y, "#8df06a", 1)
     }
     heard.clear()
-    now.landed.forEach(onLanding)
+    now.landed.forEach((landing) =>
+      onLanding(
+        landing,
+        now.enemies.find(({ id }) => id === landing.on),
+      ),
+    )
     heard.forEach((play) => play())
     if (before.stop > 0) return
     const was = [before.player, ...before.enemies]
