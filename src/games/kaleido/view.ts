@@ -130,19 +130,19 @@ export const createView = (field: Container): View<State> => {
   /** How hard the picture is hit, from 1 down to 0. */
   let punch = 0
 
-  const paint = (before: State, now: State, stage: number) => {
-    const last = selvesAt(before.place, stage)
-    for (const [i, place] of selvesAt(now.place, stage).entries()) {
-      const to = angleOf(place)
-      const from = angleOf(between(place, last[i], 1))
-      const hasMoved = from !== to
-      const color = i === 0 ? 0 : 1
-      glass.paint({ from, to, radius: ORBIT, width: 20, color, alpha: 1 })
-      // Thrown to the rim, it is drawn in over all of the glass.
-      for (const radius of RIMS) {
-        const width = radius * (hasMoved ? 0.14 : 0.05)
-        glass.paint({ from, to, radius, width, color, alpha: 1 })
-      }
+  /**
+   * What the player does is painted on the glass. The glass is folded along their
+   * mirrors, so it does the same for each reflection.
+   */
+  const paint = (before: State, now: State, beat: number) => {
+    const to = angleOf(now.place)
+    const from = angleOf(between(now.place, before.place, 1))
+    const color = Math.floor(beat) % 2 ? 1 : 0
+    glass.paint({ from, to, radius: ORBIT, width: 20, color, alpha: 1 })
+    // Thrown to the rim, it is drawn in over all of the glass.
+    for (const radius of RIMS) {
+      const width = radius * (from === to ? 0.1 : 0.26)
+      glass.paint({ from, to, radius, width, color, alpha: 1 })
     }
   }
 
@@ -295,7 +295,7 @@ export const createView = (field: Container): View<State> => {
       splinters.step()
 
       if (now.hit === null) {
-        paint(before, now, stage)
+        paint(before, now, beat)
         trail = [...trail.slice(-WAKE_STEPS), now.place]
         sparkle(now, stage)
         if (Number.isInteger(beat) && !isCalm.matches) {

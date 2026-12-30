@@ -57,7 +57,8 @@ void main() {
   vec3 old = texture(uTrails, uvAt(angle + uSwirl, radius * uZoom)).rgb;
   vec4 fresh = texture(uFresh, uvAt(angle, radius));
   vec3 color = max(old * uKeep - 0.0015, 0.0);
-  finalColor = vec4(mix(color, max(color, fresh.rgb / max(fresh.a, 0.001)), fresh.a), 1.0);
+  // Fresh paint covers the old. Mixed, the two colours of a look would be grey.
+  finalColor = vec4(color * (1.0 - fresh.a) + fresh.rgb, 1.0);
 }
 `
 

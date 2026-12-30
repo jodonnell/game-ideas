@@ -66,8 +66,8 @@ export const LOOKS: readonly Look[] = [
     bend: { far: 0.09, often: 5 },
     ripples: 9,
     swirl: 0,
-    panes: ["#141c33", "#44587a", "#26344f", "#6a80a0"],
-    paint: ["#3560e6", "#7480d8"],
+    panes: ["#101a5c", "#241f8a", "#0c3f7a", "#46209a"],
+    paint: ["#22d8a8", "#9a5cff"],
   },
   {
     folds: 6,
@@ -77,8 +77,8 @@ export const LOOKS: readonly Look[] = [
     bend: { far: 0.16, often: 2.5 },
     ripples: 8,
     swirl: -0.012,
-    panes: ["#2c5c10", "#0b6b52", "#17402f", "#4f7a12"],
-    paint: ["#86e03a", "#20bfe6"],
+    panes: ["#0a6e78", "#0b4f8a", "#0c8a6a", "#123a78"],
+    paint: ["#f04bc0", "#30e0d8"],
   },
   {
     folds: 12,
