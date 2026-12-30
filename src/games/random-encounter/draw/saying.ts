@@ -26,7 +26,7 @@ export const STARTLED = AFTERWARDS - INTO - 16
 /** What such a game says of all this, or null while it has nothing to say. */
 export const createSaying = () => {
   const adviceFor = createAdvice()
-  let beatenBy = ""
+  let beatenBy: number | undefined
 
   return (state: State, since: number): string | null => {
     const { player, enemies, fight, decided, landed } = state
@@ -34,16 +34,14 @@ export const createSaying = () => {
     if (decided === 0) return advice ?? (since < READ ? APPEARS[fight] : null)
     // The picture stands still in this step, but the blow lands only once.
     if (decided === 1 && landed.length > 0) {
-      const last = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)
-      const standing = enemies.filter(({ health }) => health > 0)
-      // Whoever shot may be beaten before the shot gets there.
-      const by = standing.find(({ id }) => id === last?.by) ?? standing[0]
-      beatenBy = by?.kind ?? "dungeon"
+      beatenBy = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)?.by
     }
     if (player.health === 0) {
-      return decided > LATER
-        ? `The ${beatenBy} is now level 2!\nTry again? Press R`
-        : null
+      if (decided <= LATER) return null
+      // Nobody who has been beaten since then, by a friend or a last blow
+      const standing = enemies.filter(({ health }) => health > 0)
+      const winner = standing.find(({ id }) => id === beatenBy) ?? standing[0]
+      return `The ${winner?.kind ?? "dungeon"} is now level 2!\nTry again? Press R`
     }
     const isLast = fight === LAST_FIGHT
     if (isLast && decided > LATER * 2)
