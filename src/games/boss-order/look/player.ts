@@ -2,8 +2,13 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { FIRE_STEPS, type Player, isKnocked } from "../sim/player"
 import { COLORS } from "./colors"
-import { between, createSpring } from "./motion"
+import { between, createSpring, smooth } from "./motion"
 
+/** Drawn a little larger than they are to what hurts them. */
+const SIZE = 1.15
+const MIDDLE = 26
+const CHEER_STEPS = 44
+const CHEER_HEIGHT = 120
 const SCARF_LENGTH = 7
 const SCARF_LINK = 7
 
@@ -24,14 +29,27 @@ export const createPlayerLook = () => {
   const stretch = createSpring(0)
   const lean = createSpring(0)
 
+  /** For how many steps they have cheered, once they have won. */
+  let cheered = 0
+  const cheer = (steps: number) => {
+    // One high jump, heels over head, and then small ones.
+    const high = Math.max(0, Math.min(1, steps / CHEER_STEPS))
+    const small = high === 1 ? Math.abs(Math.sin(steps * 0.16)) * 16 : 0
+    return {
+      lift: 4 * CHEER_HEIGHT * high * (1 - high) + small,
+      turn: smooth(high) * Math.PI * 2,
+    }
+  }
+
   const neckOf = ({ x, y, facing }: Player): Vector => ({
-    x: x - facing * 5,
-    y: y - 33,
+    x: x - facing * 5 * SIZE,
+    y: y - 33 * SIZE - cheer(cheered).lift,
   })
 
   return {
     view,
-    onStep(before: Player, now: Player) {
+    onStep(before: Player, now: Player, hasWon: boolean) {
+      if (hasWon) cheered += 1
       const way = now.x - before.x
       strideBefore = stride
       stride += Math.abs(way) * 0.055
@@ -65,13 +83,8 @@ export const createPlayerLook = () => {
       }
       links = next
     },
-    draw(
-      before: Player,
-      now: Player,
-      alpha: number,
-      time: number,
-      hasWon: boolean,
-    ) {
+    draw(before: Player, now: Player, alpha: number, time: number) {
+      const hasWon = cheered > 0
       const x = between(before.x, now.x, alpha)
       const y = between(before.y, now.y, alpha)
       view.visible = now.health > 0
@@ -94,10 +107,14 @@ export const createPlayerLook = () => {
       }
 
       const stretched = stretch.at(alpha)
-      // They hop for joy.
-      const cheer = hasWon ? Math.abs(Math.sin(time * 0.16)) : 0
-      body.position.set(x, y - cheer * 16)
-      body.scale.set(now.facing * (1 - stretched), 1 + stretched)
+      const { lift, turn } = cheer(cheered - 1 + alpha)
+      body.position.set(x, y - lift - (turn > 0 ? MIDDLE * SIZE : 0))
+      body.pivot.y = turn > 0 ? -MIDDLE : 0
+      body.rotation = -now.facing * turn
+      body.scale.set(
+        now.facing * SIZE * (1 - stretched),
+        SIZE * (1 + stretched),
+      )
       const phase = between(strideBefore, stride, alpha)
       const isHurt = isKnocked(now)
       const isRunning = now.isStanding && now.x !== before.x && !isHurt
@@ -109,7 +126,7 @@ export const createPlayerLook = () => {
             y: -4 - Math.max(0, Math.cos(swing)) * 9,
           }
         }
-        if (now.isStanding) return { x: side * (7 - cheer * 3), y: -4 }
+        if (now.isStanding) return { x: side * (lift > 4 ? 4 : 7), y: -4 }
         return now.fallSpeed < 0
           ? { x: side > 0 ? 10 : -7, y: side > 0 ? -13 : -3 }
           : { x: side * 10, y: side > 0 ? -8 : -4 }

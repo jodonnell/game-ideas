@@ -9,6 +9,7 @@ import { between } from "./motion"
 
 const PIECES = 9
 const EYE_REACH = 27
+const BIT_REACH = 7
 const GRAVITY = 0.55
 
 type Piece = {
@@ -57,7 +58,6 @@ const drawBit = () => {
       { x: -size * 0.6, y: size * 0.8 },
     ])
     .fill(COLORS.stoneDark)
-    .stroke({ color: COLORS.outline, width: 4, join: "round" })
 }
 
 type Flight = Readonly<{ speedX: number; speedY: number; spin: number }>
@@ -85,7 +85,7 @@ export const createPieces = () => {
   return {
     view,
     breakOff(from: Vector, direction: 1 | -1) {
-      add(drawBit(), 7, from, {
+      add(drawBit(), BIT_REACH, from, {
         speedX: -direction * (3 + Math.random() * 5),
         speedY: -7 - Math.random() * 5,
         spin: (Math.random() - 0.5) * 0.6,
@@ -141,6 +141,8 @@ export const createPieces = () => {
           const isBall = piece.shape === eye
           piece.speedY *= Math.abs(piece.speedY) < 2 ? 0 : -0.45
           piece.speedX *= isBall ? 0.985 : 0.75
+          // What only lies there is dim: nothing on the floor is a danger.
+          if (piece.reach === BIT_REACH) piece.shape.tint = COLORS.floorTop
           piece.spin = isBall ? piece.speedX / reach : piece.spin * 0.6
         }
       }
@@ -156,7 +158,7 @@ export const createPieces = () => {
       if (age === null) return
       // The eye looks at who did it, until it falls shut.
       const { x, y } = eye.position
-      const shut = Math.max(0, Math.min(1, (age - 120) / 40))
+      const shut = Math.max(0, Math.min(1, (age - 95) / 30))
       eye
         .clear()
         .circle(0, 0, EYE_REACH + 4)

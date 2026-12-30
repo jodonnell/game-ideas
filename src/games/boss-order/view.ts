@@ -47,8 +47,13 @@ export const createView = (field: Container): View<State> => {
     .rect(0, 0, FIELD.width, FIELD.height)
     .fill(COLORS.white)
   flash.alpha = 0
+  /** All goes dark behind the boss as it breaks. */
+  const dark = new Graphics()
+    .rect(-60, -60, FIELD.width + 120, FIELD.height + 120)
+    .fill(COLORS.outline)
   world.addChild(
     arena.view,
+    dark,
     boss.view,
     pieces.view,
     signs.view,
@@ -149,14 +154,6 @@ export const createView = (field: Container): View<State> => {
         life: 34,
         color: COLORS.stone,
       })
-      sparks.ring({
-        x,
-        y,
-        life: 9,
-        size: 24,
-        color: COLORS.white,
-        width: 7,
-      })
     }
   }
 
@@ -177,14 +174,6 @@ export const createView = (field: Container): View<State> => {
       }
       sounds.play("hurt")
       shakeBy(0.75)
-      sparks.ring({
-        x,
-        y: y - 26,
-        life: 22,
-        size: 110,
-        color: COLORS.white,
-        width: 14,
-      })
       sparks.burst({
         x,
         y: y - 26,
@@ -308,6 +297,17 @@ export const createView = (field: Container): View<State> => {
       sounds.play("crash")
       shakeBy(0.7)
       chips(x + last.facing * BOSS.reach, y, 16, 10)
+      // The wall is full of old flour.
+      sparks.burst({
+        x: x + last.facing * BOSS.reach,
+        y: y - 20,
+        count: 22,
+        speed: 7,
+        size: 17,
+        life: 60,
+        gravity: 0.02,
+        color: COLORS.moon,
+      })
     }
     if (next.act === "sign" && last.act !== "sign") {
       if (next.attack === "roll") {
@@ -327,6 +327,18 @@ export const createView = (field: Container): View<State> => {
       if (isLate && time % 2 === 0) {
         const back = facing > 0 ? Math.PI + 0.5 : -0.5
         dust(x - facing * 30, FLOOR, 2, back, 10)
+        // Stone grinds on stone.
+        sparks.burst({
+          x: x - facing * 12,
+          y: FLOOR - 4,
+          count: 2,
+          angle: back,
+          spread: 0.5,
+          speed: 16,
+          size: 6,
+          life: 18,
+          color: COLORS.eye,
+        })
       }
       if (next.act === "attack") shakeBy(0.18)
     }
@@ -391,14 +403,15 @@ export const createView = (field: Container): View<State> => {
       hud.onStep(now)
       if (isStill) return
       time += 1
-      player.onStep(before.player, now.player)
+      const hasBroken = now.boss.health === 0 && now.stepsOver >= BREAK_STEPS
+      player.onStep(before.player, now.player, hasBroken)
       boss.onStep(
         before.boss,
         now.boss,
         now.player.health > 0 ? now.player : null,
         time,
       )
-      arena.onStep(isAngry(now.boss), now.boss.health === 0)
+      arena.onStep(isAngry(now.boss), now.boss.health === 0, hasBroken)
       pieces.step()
       sparks.step()
     },
@@ -410,10 +423,11 @@ export const createView = (field: Container): View<State> => {
           ? Math.min(1, (now.stepsOver + part) / BREAK_STEPS)
           : 0
       arena.draw(part, at)
+      dark.alpha = breaking < 1 ? 0.8 * Math.min(1, breaking * 3) : 0
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)
-      player.draw(before.player, now.player, part, at, breaking === 1)
+      player.draw(before.player, now.player, part, at)
       sparks.draw(part)
       hud.draw(now)
       const shaken = shake ** 2 * 22

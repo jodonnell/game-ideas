@@ -3,7 +3,7 @@ import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { FLOOR, PLATFORMS } from "../sim/arena"
 import { COLORS } from "./colors"
-import { createSpring } from "./motion"
+import { between, createSpring } from "./motion"
 
 /** It is drawn wider than the field, so that no edge shows as it shakes. */
 const MARGIN = 60
@@ -74,16 +74,47 @@ const drawWindow = () => {
     .stroke({ color: COLORS.wallDark, width: 9 })
 }
 
-const drawMoonlight = () => {
+/** Brighter towards its middle, so that it has no edges. */
+const drawBeam = (color: string, alpha: number) => {
   const { x, y, reach } = WINDOW
-  return new Graphics()
-    .poly([
-      { x: x - reach * 0.7, y: y - reach * 0.7 },
-      { x: x + reach * 0.7, y: y + reach * 0.7 },
-      { x: x - 330, y: FLOOR },
-      { x: x - 690, y: FLOOR },
-    ])
-    .fill({ color: COLORS.moon, alpha: 0.05 })
+  const beam = new Graphics()
+  const parts = 12
+  for (let i = 1; i <= parts; i += 1) {
+    const top = (reach * 0.8 * i) / parts
+    const bottom = (230 * i) / parts
+    beam
+      .poly([
+        { x: x - top, y: y - top },
+        { x: x + top, y: y + top },
+        { x: x - 510 + bottom, y: FLOOR },
+        { x: x - 510 - bottom, y: FLOOR },
+      ])
+      .fill({ color, alpha })
+  }
+  return beam
+}
+
+/** The same window in the morning, which comes once the boss is broken. */
+const drawMorning = () => {
+  const { x, y, reach } = WINDOW
+  const morning = new Graphics()
+    .rect(-MARGIN, -MARGIN, WIDE, FLOOR + MARGIN)
+    .fill({ color: COLORS.danger, alpha: 0.13 })
+  for (let i = 1; i <= 16; i += 1) {
+    morning
+      .circle(x, y, reach + (17 - i) * 16)
+      .fill({ color: COLORS.dangerLight, alpha: 0.016 })
+  }
+  return morning
+    .circle(x, y, reach)
+    .fill(COLORS.dangerLight)
+    .circle(x, y + 30, 46)
+    .fill(COLORS.eye)
+    .moveTo(x, y - reach)
+    .lineTo(x, y + reach)
+    .moveTo(x - reach, y)
+    .lineTo(x + reach, y)
+    .stroke({ color: COLORS.wallDark, width: 9 })
 }
 
 /** Hung on two ropes, from its own place at the top. */
@@ -172,6 +203,8 @@ export const createArena = () => {
   const glow = drawGlow()
   glow.alpha = 0
   const motes = createMotes()
+  const morning = new Container()
+  morning.addChild(drawMorning(), drawBeam(COLORS.dangerLight, 0.03))
   const platforms = PLATFORMS.map((place) => {
     const shape = drawPlatform(place.width, place.y)
     shape.x = place.x
@@ -183,7 +216,8 @@ export const createArena = () => {
     drawWindow(),
     large,
     small,
-    drawMoonlight(),
+    drawBeam(COLORS.moon, 0.01),
+    morning,
     motes.view,
     glow,
     ...platforms.map(({ shape }) => shape),
@@ -192,6 +226,7 @@ export const createArena = () => {
   let turn = 0
   let speed = 0
   let heat = 0
+  let dawn = 0
 
   return {
     view,
@@ -207,22 +242,27 @@ export const createArena = () => {
     shakeUp(amount: number) {
       for (const platform of platforms) platform.speed = 5 * amount
     },
-    /** The mill runs faster once the boss is angry, and stops with it. */
-    onStep(isAngry: boolean, isBroken: boolean) {
-      speed += ((isBroken ? 0 : isAngry ? 5 : 1) - speed) * 0.03
+    /**
+     * The mill runs faster once the boss is angry. It jams with the last blow,
+     * and the morning comes in as the boss breaks.
+     */
+    onStep(isAngry: boolean, isBeaten: boolean, isBroken: boolean) {
+      speed = isBeaten ? speed * -0.86 : between(speed, isAngry ? 5 : 1, 0.03)
+      if (isBroken) dawn = between(dawn, 1, 0.025)
       turn += speed
       for (const platform of platforms) {
         const down = platform.sunk.at(1)
         platform.speed = (platform.speed - down * 0.16) * 0.88
         platform.sunk.goTo(down + platform.speed, 1)
       }
-      heat += ((isAngry && !isBroken ? 1 : 0) - heat) * 0.04
+      heat += ((isAngry && !isBeaten ? 1 : 0) - heat) * 0.04
     },
     draw(alpha: number, time: number) {
       const turned = turn - speed * (1 - alpha)
       large.rotation = turned * 0.0015
       small.rotation = -turned * 0.0027
       motes.draw(time)
+      morning.alpha = dawn
       for (const { shape, sunk } of platforms) shape.y = sunk.at(alpha)
       glow.alpha = heat * (0.85 + 0.15 * Math.sin(time * 0.13))
     },
