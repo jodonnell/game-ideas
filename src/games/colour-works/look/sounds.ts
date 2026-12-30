@@ -38,7 +38,7 @@ export const createSounds = () => {
     PARTS.forEach(({ amount }, part) => {
       const { filled, wrong } = factory.parts[part]
       const before = old.parts[part]
-      if (wrong && (wrong !== before.wrong || filled < before.filled)) {
+      if (wrong && !before.wrong) {
         playSound({
           from: 150,
           to: 60,
