@@ -69,7 +69,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
     top: 0,
     bottom: 480,
     grey: 0xb3b5bb,
-    tones: [-0.06, 0.82],
+    tones: [-0.06, 0.6],
     outline: (g) => g.rect(0, 0, WIDTH, HEIGHT),
     details: (g) => g,
   },
