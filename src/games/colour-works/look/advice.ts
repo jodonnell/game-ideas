@@ -201,5 +201,15 @@ export const nudgeFor = ({ factory, drag }: State): Hint | null => {
     }
   }
   const click = centreOf(inletOf(part))
-  return { words: WANTS[PARTS[part].id], lines: [], click }
+  const words = WANTS[PARTS[part].id]
+  // All later parts are easier for who knows that.
+  const hasSplit = factory.things.some((thing) =>
+    thing?.kind === "belt" ? thing.lanes[0].fork : false,
+  )
+  const isNews = part > 1 && !hasSplit
+  return {
+    words: isNews ? `${words}. Belts can branch` : words,
+    lines: [],
+    click,
+  }
 }
