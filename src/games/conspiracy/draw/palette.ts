@@ -19,25 +19,36 @@ type Palette = Readonly<{
 const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
   {
     bar: 1,
-    high: 0x0a1a24,
-    low: 0x2b5a5e,
-    far: 0x1f474d,
-    middle: 0x15343c,
-    near: 0x0f2630,
-    ground: 0x0a1820,
-    rim: 0x6fb3a4,
+    high: 0x17404c,
+    low: 0xb8703a,
+    far: 0x5a5a48,
+    middle: 0x1f4c56,
+    near: 0x173038,
+    ground: 0x0c1b22,
+    rim: 0x7fd0b8,
     glow: 0xffd977,
   },
   {
     bar: 10,
-    high: 0x0b1530,
-    low: 0x35618c,
-    far: 0x274b76,
-    middle: 0x1b3459,
-    near: 0x132543,
-    ground: 0x0c172c,
-    rim: 0x86b7e0,
+    high: 0x141c4a,
+    low: 0x4a7fc8,
+    far: 0x345aa0,
+    middle: 0x233f78,
+    near: 0x182c56,
+    ground: 0x0d1833,
+    rim: 0x8fc4f4,
     glow: 0xffd977,
+  },
+  {
+    bar: 18,
+    high: 0x0e2c3e,
+    low: 0x3fae94,
+    far: 0x28806f,
+    middle: 0x1c5558,
+    near: 0x133b44,
+    ground: 0x0a2029,
+    rim: 0x98f0c8,
+    glow: 0xffe07a,
   },
   {
     bar: 26,
@@ -157,7 +168,7 @@ const fade = (color: number, fullness: number): number => {
   const blue = color & 255
   const light = 0.3 * red + 0.55 * green + 0.15 * blue
   const night = [0.82, 1, 1.22]
-  const share = mix(0.22, 1.12, fullness)
+  const share = mix(0.72, 1.12, fullness)
   return [red, green, blue].reduce((sum, part, i) => {
     const now = mix(light * night[i], part, share)
     return (sum << 8) | Math.round(clamp(now, 0, 255))
@@ -178,7 +189,7 @@ export const paletteAt = (bar: number, fullness: number): Palette => {
     near: fade(all.near, fullness),
     ground: fade(all.ground, fullness),
     // What glows is what one has to look out for.
-    rim: fade(all.rim, 0.4 + 0.6 * fullness),
+    rim: fade(all.rim, 0.5 + 0.5 * fullness),
     glow: all.glow,
   }
 }

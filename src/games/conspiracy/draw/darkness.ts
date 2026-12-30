@@ -43,7 +43,7 @@ export const createDarkness = () => {
     draw(feet: number, fullness: number, beat: number) {
       const y = feet - 75 * RUNNER_SIZE
       night.position.set(RUNNER_X + 60, y)
-      night.alpha = 0.5 * (1 - fullness) ** 1.3
+      night.alpha = 0.34 * (1 - fullness) ** 1.3
       night.visible = night.alpha > 0.01
       shine.position.set(RUNNER_X - 30, y)
       shine.alpha = mix(0.75, 0.25, fullness)

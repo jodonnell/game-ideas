@@ -258,6 +258,9 @@ export const createLights = () => {
           ? Math.PI
           : (scatter(place, 15) - 0.5) * 1.6
         slot.container.scale.set(0.7 + 0.6 * scatter(place, 16) + 0.08 * now)
+        // They grow out of the walls as the strings join in.
+        slot.container.visible = share.plucks > 0.01
+        slot.container.alpha = clamp(2 * share.plucks)
         const lit = share.plucks * (0.5 + 0.5 * now)
         slot.stone.tint = mixColors(asleep, PART_COLORS.plucks, 0.8 * lit)
         slot.shine.tint = mixColors(asleep, 0xf2ffe0, lit)

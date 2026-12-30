@@ -1,8 +1,10 @@
 import { Container, FillGradient, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
+import { PARTS } from "../sim/score"
 import { GROUND, MARGIN, RIGHT } from "./place"
 import { createLandmarks } from "./landmarks"
 import { createLights } from "./lights"
+import { createMarcher } from "./marchers"
 import { mixColors, type paletteAt } from "./palette"
 import type { Playing } from "./playing"
 import { cut, mix, scatter } from "./shapes"
@@ -228,6 +230,93 @@ const drawGround = (graphics: Graphics, width: number, salt: number) => {
     .fill(WHITE)
 }
 
+/** A way under the way, that the runner knows nothing about. */
+const TUNNEL = { top: GROUND + 32, floor: GROUND + 104 }
+const drawTunnel = (graphics: Graphics, width: number, salt: number) => {
+  const side = (y: number, rough: number, place: number) =>
+    cut(
+      Array.from({ length: 11 }, (_, i) => ({
+        x: (i * width) / 10 + (i === 10 ? 1 : 0),
+        y: y + (i % 10 === 0 ? 0 : rough * (scatter(salt, i + place) - 0.5)),
+      })),
+      5,
+      salt + place,
+    )
+  const floor = side(TUNNEL.floor, 5, 40)
+  const back: number[] = []
+  for (let i = floor.length - 2; i >= 0; i -= 2) {
+    back.push(floor[i], floor[i + 1])
+  }
+  graphics.poly([...side(TUNNEL.top, 15, 20), ...back]).fill(WHITE)
+}
+
+/** Whatever else has got lost in there: it is a kitchen, after all. */
+const drawBuried = (graphics: Graphics, width: number, salt: number) => {
+  for (let i = 0; i < 5; i += 1) {
+    const x = ((i + 0.2 + 0.6 * scatter(salt, i + 3)) * width) / 5
+    const y = TUNNEL.top - 9
+    const lean = 14 * (scatter(salt, i + 8) - 0.5)
+    const what = Math.floor(scatter(salt, i + 13) * 4)
+    // They stick out of the roof of the tunnel.
+    if (what === 0) {
+      graphics
+        .moveTo(x, y)
+        .lineTo(x + lean, y + 22)
+        .stroke({ width: 5, color: WHITE, cap: "round" })
+        .ellipse(x + lean * 1.4, y + 30, 8, 11)
+        .fill(WHITE)
+    } else if (what === 1) {
+      for (const aside of [-7, 0, 7]) {
+        graphics
+          .moveTo(x + lean * 0.6 + aside, y + 16)
+          .lineTo(x + lean + aside, y + 34)
+      }
+      graphics
+        .moveTo(x, y)
+        .lineTo(x + lean * 0.6, y + 16)
+        .moveTo(x + lean * 0.6 - 7, y + 16)
+        .lineTo(x + lean * 0.6 + 7, y + 16)
+        .stroke({ width: 4, color: WHITE, cap: "round" })
+    } else if (what === 2) {
+      // A root
+      graphics
+        .moveTo(x, y - 6)
+        .quadraticCurveTo(x + lean, y + 14, x - lean, y + 30)
+        .moveTo(x + 9, y - 4)
+        .quadraticCurveTo(x + 14 + lean, y + 8, x + 11, y + 19)
+        .stroke({ width: 4, color: WHITE, cap: "round" })
+    } else {
+      // Half a cup
+      graphics
+        .poly([x - 16, y - 2, x + 16, y - 2, x + 10, y + 19, x - 10, y + 19])
+        .fill(WHITE)
+        .circle(x + 17, y + 6, 7)
+        .stroke({ width: 4, color: WHITE })
+    }
+  }
+  // Pebbles, and bones, in the layers above and below
+  for (let i = 0; i < 12; i += 1) {
+    const x = scatter(salt, i + 30) * width
+    const isBelow = i % 3 !== 0
+    const y = isBelow
+      ? TUNNEL.floor + 12 + 60 * scatter(salt, i + 60)
+      : GROUND + 15 + 7 * scatter(salt, i + 60)
+    const long = 8 + 22 * scatter(salt, i + 90)
+    if (isBelow && i % 4 === 1) {
+      graphics
+        .moveTo(x, y)
+        .lineTo(x + 30, y + 5)
+        .stroke({ width: 5, color: WHITE })
+        .circle(x - 1, y - 3, 4)
+        .circle(x - 1, y + 3, 4)
+        .circle(x + 31, y + 2, 4)
+        .circle(x + 31, y + 8, 4)
+    } else
+      graphics.poly([x, y, x + long, y + 2, x + long - 5, y + 7, x + 3, y + 5])
+    graphics.fill(WHITE)
+  }
+}
+
 /** What lies on the ground, in the colour that light has on it. */
 const drawEdge = (graphics: Graphics, width: number, salt: number) => {
   graphics
@@ -246,13 +335,6 @@ const drawEdge = (graphics: Graphics, width: number, salt: number) => {
       GROUND + 10,
     ])
     .fill(WHITE)
-  for (let i = 0; i < 16; i += 1) {
-    const x = scatter(salt, i + 30) * width
-    const y = GROUND + 24 + 90 * scatter(salt, i + 60)
-    const long = 12 + 36 * scatter(salt, i + 90)
-    graphics.poly([x, y, x + long, y + 2, x + 3, y + 5])
-  }
-  graphics.fill({ color: WHITE, alpha: 0.35 })
 }
 
 /** Dark shapes right in front, at the edges only. */
@@ -270,6 +352,9 @@ const drawFront = (graphics: Graphics, width: number, salt: number) => {
     )
   }
 }
+
+/** Where the first of those below is, and how far they are apart. */
+const MARCH = { from: 128, apart: 184, size: 0.62 }
 
 /** How fast the pillars go by, of how fast the ground does. */
 const HALL = 0.35
@@ -304,7 +389,17 @@ export const createScenery = () => {
   const middle = createLayer(HALL, 640, drawMiddle)
   const near = createLayer(0.62, 620, drawNear)
   const ground = createLayer(1, 760, drawGround)
+  const tunnel = createLayer(1, 760, drawTunnel)
+  const buried = createLayer(1, 760, drawBuried)
   const edge = createLayer(1, 760, drawEdge)
+  /** Those who go the same way, below */
+  const marchers = PARTS.map(({ name }) => {
+    const marcher = createMarcher(name)
+    marcher.graphics.scale.set(MARCH.size)
+    return { ...marcher, name }
+  })
+  const march = new Container()
+  march.addChild(...marchers.map(({ graphics }) => graphics))
   const dark = createLayer(1.35, 720, drawFront)
   /** Where the one who lives in the mountain is, and those who help him. */
   const king = new Container()
@@ -327,6 +422,9 @@ export const createScenery = () => {
     crowd,
     near.container,
     ground.container,
+    tunnel.container,
+    buried.container,
+    march,
     edge.container,
     lights.air,
   )
@@ -343,6 +441,8 @@ export const createScenery = () => {
       beat: number,
       wildness: number,
       playing: Playing,
+      /** How many steps they have taken, two feet for each */
+      stride: number,
       /** How far the pillars have come down, and how far they got out. */
       { ruin, escape }: Readonly<{ ruin: number; escape: number }>,
     ) {
@@ -352,10 +452,38 @@ export const createScenery = () => {
       roof.tint(palette.far)
       middle.tint(palette.middle)
       near.tint(palette.near)
-      ground.tint(palette.ground)
+      const soil = mixColors(palette.ground, palette.middle, 0.5)
+      ground.tint(soil)
+      tunnel.tint(mixColors(palette.ground, 0x000000, 0.25))
+      buried.tint(mixColors(soil, palette.rim, 0.2))
+      marchers.forEach(({ graphics, draw, name }, i) => {
+        // They keep up with the runner, more or less.
+        const x =
+          MARCH.from + i * MARCH.apart + 16 * Math.sin(beat * 0.21 + i * 2)
+        graphics.position.set(x, TUNNEL.floor + 3)
+        draw({
+          stride: stride + i * 0.37,
+          energy: playing.share[name] * playing.energy[name],
+          count: playing.count[name],
+          shows: 0,
+          shade: mixColors(palette.ground, palette.middle, 0.72),
+          light: 0.05 + 0.4 * playing.share[name],
+        })
+      })
+      march.alpha = 1 - escape
       edge.tint(palette.rim)
       dark.tint(palette.ground)
-      for (const layer of [far, roof, middle, near, ground, edge, dark]) {
+      for (const layer of [
+        far,
+        roof,
+        middle,
+        near,
+        ground,
+        tunnel,
+        buried,
+        edge,
+        dark,
+      ]) {
         layer.scroll(camera)
       }
       landmarks.draw(
@@ -364,10 +492,11 @@ export const createScenery = () => {
         mixColors(
           palette.middle,
           palette.rim,
-          mix(0.34, 0.17, playing.fullness),
+          mix(0.27, 0.17, playing.fullness),
         ),
+        mix(0.5, 0.2, playing.fullness),
         palette.glow,
-        0.15 + 0.75 * playing.fullness,
+        0.55 + 0.4 * playing.fullness,
       )
       lights.draw(camera, beat, palette, playing, ruin)
       // Out there, the sun is enough.

@@ -657,13 +657,69 @@ export const createBank = () => {
       GROUND + 9,
     ])
     .fill(WHITE)
+  // Out there it is spring, and nobody down in the mountain knew.
+  const meadow = new Graphics()
+  const until = from + 7000
+  const turf = Array.from({ length: 110 }, (_, i) => ({
+    x: from + 6 + i * 64,
+    y: GROUND + (i % 2 === 0 ? 34 : 20) + 14 * scatter(i, 50),
+  }))
+  meadow
+    .poly([
+      from,
+      GROUND - 2,
+      until,
+      GROUND - 2,
+      until,
+      GROUND + 30,
+      ...turf.toReversed().flatMap(({ x, y }) => [x, y]),
+    ])
+    .fill(0x5fae5a)
+  for (let i = 0; i < 260; i += 1) {
+    const x = from + 20 + i * 26 + 18 * scatter(i, 51)
+    const tall = 9 + 13 * scatter(i, 52)
+    const lean = 9 * (scatter(i, 53) - 0.4)
+    meadow.poly([x - 4, GROUND, x + lean, GROUND - tall, x + 4, GROUND])
+  }
+  meadow.fill(0x79c868)
+  for (let i = 0; i < 90; i += 1) {
+    const x = from + 60 + i * 76 + 40 * scatter(i, 54)
+    const y = GROUND - 14 - 16 * scatter(i, 55)
+    const color = [0xffffff, 0xffd84d, 0xff8fb0][i % 3]
+    meadow
+      .moveTo(x, GROUND)
+      .lineTo(x + 2, y)
+      .stroke({ width: 3, color: 0x4a9a50 })
+    for (let petal = 0; petal < 5; petal += 1) {
+      const angle = (petal / 5) * 2 * Math.PI
+      meadow.circle(x + 2 + 5 * Math.cos(angle), y + 5 * Math.sin(angle), 4)
+    }
+    meadow
+      .fill(color)
+      .circle(x + 2, y, 3)
+      .fill(0xf09a3c)
+  }
+  // Stones, and the rest of the cutlery
+  for (let i = 0; i < 80; i += 1) {
+    const x = from + 90 + i * 86
+    const y = GROUND + 62 + 60 * scatter(i, 56)
+    const long = 14 + 26 * scatter(i, 57)
+    meadow.poly([x, y, x + long, y - 5, x + long + 9, y + 6, x + 6, y + 9])
+  }
+  meadow.fill({ color: 0xffffff, alpha: 0.13 })
   const container = new Container()
-  container.addChild(rock, rim)
+  container.addChild(rock, rim, meadow)
   return {
     container,
-    draw(camera: number, palette: ReturnType<typeof paletteAt>) {
+    /** `escape` is how far they got out into the light. */
+    draw(
+      camera: number,
+      palette: ReturnType<typeof paletteAt>,
+      escape: number,
+    ) {
       container.x = -camera
       container.visible = from - camera < FIELD.width + MARGIN
+      meadow.alpha = escape
       rock.tint = palette.ground
       rim.tint = palette.rim
     },

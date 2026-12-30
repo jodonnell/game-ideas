@@ -1,4 +1,5 @@
-import { Container, Graphics } from "pixi.js"
+import { Container, FillGradient, Graphics, GraphicsContext } from "pixi.js"
+import { mixColors } from "./palette"
 import { GROUND, MARGIN, RIGHT } from "./place"
 import { cut, scatter } from "./shapes"
 
@@ -11,6 +12,8 @@ const FOOT = GROUND - 20
 
 type Landmark = Readonly<{
   shape: Graphics
+  /** What it is made of */
+  hue: number
   /** What shines in it, if anything: its windows. */
   windows?: Graphics
   /** What turns, and where about. */
@@ -77,7 +80,7 @@ const rack = (isRobbed: boolean): Landmark => {
         .fill(WHITE)
     }
   })
-  return { shape }
+  return { shape, hue: 0xe08a4a }
 }
 
 const cauldron = (): Landmark => {
@@ -100,7 +103,7 @@ const cauldron = (): Landmark => {
     .circle(-46, 212, 6)
     .circle(-26, 212, 6)
     .fill(WHITE)
-  return { shape, windows }
+  return { shape, windows, hue: 0x9a7cc0 }
 }
 
 const dishes = (salt: number): Landmark => {
@@ -143,7 +146,7 @@ const dishes = (salt: number): Landmark => {
       .ellipse(x + 58, y - 46 - up, 20, 24)
       .stroke({ width: 11, color: up === 0 ? WHITE : SHADE })
   }
-  return { shape }
+  return { shape, hue: 0x8fc4cc }
 }
 
 /** What was for dinner. */
@@ -184,7 +187,7 @@ const fish = (): Landmark => {
     .fill(WHITE)
     .circle(212, FOOT - 146, 14)
     .fill(DEEP)
-  return { shape }
+  return { shape, hue: 0xe8d09a }
 }
 
 /** They live in there, one above the other. */
@@ -228,7 +231,7 @@ const houses = (salt: number): Landmark => {
     .rect(110, 322, 6, 30)
     .rect(-128, 318, 40, 7)
     .fill(SHADE)
-  return { shape, windows }
+  return { shape, windows, hue: 0xc8705a }
 }
 
 /** It turns, and nobody knows what for. */
@@ -249,7 +252,7 @@ const mill = (): Landmark => {
   }
   wheel.stroke({ width: 13, color: SHADE })
   wheel.position.set(0, 256)
-  return { shape, wheel }
+  return { shape, wheel, hue: 0xc89a4a }
 }
 
 /** The one who wanted a spoon before. They still have the fork. */
@@ -291,7 +294,7 @@ const cage = (): Landmark => {
     .moveTo(38, 292)
     .lineTo(38, 392)
     .stroke({ width: 5, color: WHITE, cap: "round" })
-  return { shape }
+  return { shape, hue: 0xb0a878 }
 }
 
 const bridge = (): Landmark => {
@@ -342,7 +345,7 @@ const bridge = (): Landmark => {
     }
     shape.stroke({ width: 5, color: WHITE })
   }
-  return { shape, windows }
+  return { shape, windows, hue: 0xb87a50 }
 }
 
 /** In this order, and then again but for the first. */
@@ -364,36 +367,63 @@ const COUNT = 24
 /** As far as one reaches to either side. */
 const REACH = 380
 
+const createEmbers = () =>
+  new GraphicsContext().circle(0, 0, 330).fill(
+    new FillGradient({
+      type: "radial",
+      center: { x: 0.5, y: 0.5 },
+      innerRadius: 0,
+      outerCenter: { x: 0.5, y: 0.5 },
+      outerRadius: 0.5,
+      colorStops: [
+        { offset: 0, color: "rgba(255,140,60,0.8)" },
+        { offset: 0.45, color: "rgba(255,110,50,0.34)" },
+        { offset: 1, color: "rgba(255,110,60,0)" },
+      ],
+    }),
+  )
+
 /** What there is to be seen on the way through the mountain. */
 export const createLandmarks = () => {
   const container = new Container()
+  const fires = createEmbers()
   const all = Array.from({ length: COUNT }, (_, i) => {
-    const { shape, windows, wheel } = ALL[i % ALL.length](i + 3)
+    const { shape, windows, wheel, hue } = ALL[i % ALL.length](i + 3)
     const landmark = new Container()
-    landmark.addChild(shape)
+    // The last of the fires, somewhere behind it
+    const embers = new Graphics(fires)
+    embers.blendMode = "add"
+    embers.position.set(30 * (scatter(i, 72) - 0.5), 330)
+    landmark.addChild(embers, shape)
     if (wheel) landmark.addChild(wheel)
     if (windows) landmark.addChild(windows)
     container.addChild(landmark)
     const x = FIRST + i * APART + 120 * (scatter(i, 71) - 0.5)
-    return { landmark, shape, windows, wheel, x }
+    return { landmark, embers, shape, windows, wheel, hue, x }
   })
   return {
     container,
-    /** `lit` is how much light there is in the windows, from 0 to 1. */
+    /**
+     * `own` is how much one sees of what each is made of, and `lit` how much light
+     * there is in the windows, from 0 to 1.
+     */
     draw(
       camera: number,
       beat: number,
       color: number,
+      own: number,
       light: number,
       lit: number,
     ) {
-      for (const { landmark, shape, windows, wheel, x } of all) {
+      for (const { landmark, embers, shape, windows, wheel, hue, x } of all) {
         landmark.x = x - camera
         landmark.visible = landmark.x > -REACH && landmark.x < RIGHT + REACH
         if (!landmark.visible) continue
-        shape.tint = color
+        const tint = mixColors(color, hue, own)
+        shape.tint = tint
+        embers.alpha = 0.62 + 0.06 * Math.sin(beat * 1.3 + x)
         if (wheel) {
-          wheel.tint = color
+          wheel.tint = tint
           wheel.rotation = beat * 0.26
         }
         if (windows) {

@@ -206,7 +206,9 @@ export const createView = (field: Container): View<State> => {
     const wildness = ramp(bar, 18, 74)
     const hurry = ramp(bar, 14, 60)
 
-    scenery.draw(camera, palette, beat, wildness, playing, {
+    // Two feet for two beats while sneaking, and twice that in the chase
+    const stride = beat < CHASE ? beat / 2 : place
+    scenery.draw(camera, palette, beat, wildness, playing, stride, {
       ruin: ramp(bar, 49.4, 50.6),
       escape,
     })
@@ -214,7 +216,7 @@ export const createView = (field: Container): View<State> => {
     const struck = blow && !blow.isHit ? beatAt(blow.at) : null
     if (beat >= CUES[LEAP].at) giant.addChild(king.container)
     king.draw(beat, palette, RUNNER_X, struck)
-    bank.draw(camera, palette)
+    bank.draw(camera, palette, escape)
     drawCrowd(beat, camera, palette, wildness)
     placeObstacles(beat)
     for (const [i, obstacle] of obstacles) {
@@ -224,8 +226,6 @@ export const createView = (field: Container): View<State> => {
         obstacle.container.alpha = 1 - ramp(caughtFor, 10, 40)
       }
     }
-    // Two feet for two beats while sneaking, and twice that in the chase
-    const stride = beat < CHASE ? beat / 2 : place
     const height =
       RUNNER_SIZE *
       runner.draw(now, ran, stride, hurry, { beat: beat / 2, share: cheer })
