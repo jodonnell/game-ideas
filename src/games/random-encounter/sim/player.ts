@@ -52,7 +52,7 @@ const wishFor = (hands: Hands, input: GameInput): Wish | null => {
   if (input.secondary.isPressed) return { what: "heavy", steps: REMEMBERED }
   if (input.use.isPressed) return { what: "throw", steps: REMEMBERED }
   if (isUp(input) && !hands.wasUp) {
-    const rest = Math.min(hands.tired + 1, JUMP_REMEMBERED)
+    const rest = hands.tired < JUMP_REMEMBERED ? hands.tired + 1 : 0
     return { what: "jump", steps: Math.max(REMEMBERED, rest) }
   }
   return hands.wish

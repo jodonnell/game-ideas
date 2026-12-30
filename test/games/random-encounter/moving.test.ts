@@ -52,6 +52,7 @@ describe("moving", () => {
       ({ player }: State) => player.height === 0,
     )
     const later = after(landed, NO_INPUT, STEPS_PER_SECOND / 2)
+    expect(landed.hands.wish).toBe(null)
     expect(later.player.height).toBe(0)
   })
 
