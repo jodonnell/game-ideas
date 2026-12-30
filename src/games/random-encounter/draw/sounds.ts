@@ -50,14 +50,14 @@ const thunder = sound(
 
 /** Which step, which pitch, and how long */
 const TUNE = [
-  [4, 440, 0.12],
-  [11, 554, 0.12],
-  [18, 659, 0.12],
-  [25, 880, 0.4],
-  [44, 740, 0.16],
-  [54, 831, 0.16],
-  [64, 880, 0.12],
-  [71, 1109, 1.1],
+  [4, 554, 0.2],
+  [17, 659, 0.09],
+  [23, 494, 0.09],
+  [29, 880, 0.35],
+  [50, 659, 0.2],
+  [63, 988, 0.1],
+  [70, 831, 0.1],
+  [77, 880, 1.1],
 ] as const
 /** So much of it is heard before the next battle breaks in. */
 const SHORT = 30
