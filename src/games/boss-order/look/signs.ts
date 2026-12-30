@@ -19,7 +19,7 @@ const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
     const along = ((i * 56 + time * 5) % length) + 20
     if (along < BOSS.reach * 0.6) continue
     const x = boss.x + boss.facing * along
-    const y = FLOOR + 26
+    const y = FLOOR + 22
     signs
       .moveTo(x - boss.facing * 9, y - 11)
       .lineTo(x + boss.facing * 5, y)

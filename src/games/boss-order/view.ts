@@ -5,6 +5,7 @@ import { createArena } from "./look/arena"
 import { BREAK_STEPS, createBossLook } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
+import { createMusic } from "./look/music"
 import { createPieces } from "./look/pieces"
 import { createPlayerLook } from "./look/player"
 import { createSigns } from "./look/signs"
@@ -28,6 +29,7 @@ export const createView = (field: Container): View<State> => {
   const player = createPlayerLook()
   const sparks = createSparks()
   const sounds = createSounds()
+  const music = createMusic()
   const hud = createHud()
   const flash = new Graphics()
     .rect(0, 0, FIELD.width, FIELD.height)
@@ -319,6 +321,7 @@ export const createView = (field: Container): View<State> => {
       shake = Math.max(0, shake - 0.035)
       flash.alpha *= 0.86
       sounds.step()
+      music.step(now)
       showShots(before, now)
       showPlayer(before, now)
       showBoss(before, now)
@@ -333,6 +336,7 @@ export const createView = (field: Container): View<State> => {
         now.player.health > 0 ? now.player : null,
         time,
       )
+      arena.onStep(isAngry(now.boss), now.boss.health === 0)
       pieces.step()
       sparks.step()
     },
@@ -343,7 +347,7 @@ export const createView = (field: Container): View<State> => {
         now.boss.health === 0
           ? Math.min(1, (now.stepsOver + part) / BREAK_STEPS)
           : 0
-      arena.draw(at)
+      arena.draw(part, at)
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)

@@ -4,6 +4,8 @@ export const COLORS = {
   wall: "#1b2036",
   wallDark: "#161a2d",
   wallLight: "#232a45",
+  sky: "#33427a",
+  moon: "#dfe6ff",
   floor: "#39405f",
   floorTop: "#6f7aa3",
   floorDark: "#2b314c",

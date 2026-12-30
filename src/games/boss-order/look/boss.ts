@@ -229,7 +229,7 @@ export const createBossLook = () => {
           now.stepsLeft === LANDED_STEPS)
       if (hasLanded) squash.set(0.42)
       lit.goTo(0, 0.35)
-      if (now.health < before.health) lit.set(0.35)
+      if (now.health < before.health) lit.set(0.25)
       dizzy = Math.max(0, dizzy - 1)
       const hasCrashed =
         before.act === "attack" &&
