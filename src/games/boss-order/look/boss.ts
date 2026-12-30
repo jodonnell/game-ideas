@@ -206,7 +206,7 @@ export const createBossLook = () => {
   cracks.scale.set(0.9)
   wheel.addChild(stone.view, cracks)
   stone.flash.alpha = 0
-  shape.addChild(wheel, shade, face, stone.flash)
+  shape.addChild(wheel, shade, stone.flash, face)
   view.addChild(rays, shape)
 
   const lid = createSpring(1)
@@ -281,7 +281,7 @@ export const createBossLook = () => {
       squash.goTo(mood.squash, 0.3)
       tremble = mood.tremble
       const hasLanded = hasEntered(before, now) || hasSlammed(before, now)
-      if (hasLanded || hasBounced(before)) squash.set(0.42)
+      if (hasLanded || hasBounced(before)) squash.set(0.5)
       lit.goTo(0, 0.35)
       pushed.goTo(0, 0.3)
       const damage = before.health - now.health

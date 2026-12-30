@@ -9,6 +9,8 @@ import { between } from "./motion"
 
 const PIECES = 9
 const BIT_REACH = 7
+/** Bits are gone after a while: a floor full of them looks dangerous. */
+const BIT_STEPS = 260
 const SLAB_REACH = 17
 const GRAVITY = 0.55
 
@@ -22,6 +24,8 @@ type Piece = {
   speedX: number
   speedY: number
   spin: number
+  /** How many steps until it is gone, or null if it stays. */
+  left: number | null
   before: Readonly<{ x: number; y: number; turn: number }>
 }
 
@@ -79,7 +83,8 @@ export const createPieces = () => {
   ) => {
     view.addChild(shape)
     const at = { x: from.x, y: from.y, turn: 0 }
-    pieces.push({ shape, reach, ...at, ...flight, before: at })
+    const left = reach === BIT_REACH ? BIT_STEPS : null
+    pieces.push({ shape, reach, ...at, ...flight, left, before: at })
   }
 
   return {
@@ -128,6 +133,13 @@ export const createPieces = () => {
     },
     step() {
       if (age !== null) age += 1
+      for (const piece of pieces) {
+        if (piece.left === null) continue
+        piece.left -= 1
+        piece.shape.alpha = Math.min(1, piece.left / 40)
+        if (piece.left === 0) piece.shape.destroy()
+      }
+      pieces = pieces.filter(({ left }) => left !== 0)
       for (const piece of pieces) {
         piece.before = { x: piece.x, y: piece.y, turn: piece.turn }
         piece.x += piece.speedX

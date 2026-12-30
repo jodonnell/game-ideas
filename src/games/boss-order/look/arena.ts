@@ -22,7 +22,7 @@ const WINDOW = { x: FIELD.width * 0.76, y: 215, reach: 92 } as const
 const NIGHT = { wall: "#1b2440", brick: "#161d35", gear: "#273358" } as const
 const RAGE = { wall: "#37132a", brick: "#2b0e21", gear: "#64203a" } as const
 const DAWN = { wall: "#4a3947", brick: "#40303f", gear: "#6e5157" } as const
-const FLAMES = ["#4f1730", "#7a2139"] as const
+const FLAMES = ["#481630", "#5f1b36"] as const
 const FLOOR_TINT = {
   night: "#ffffff",
   rage: "#e58d9f",
@@ -88,9 +88,9 @@ const drawWindow = () => {
     .fill(COLORS.wallDark)
     .circle(x, y, reach)
     .fill(COLORS.sky)
-    .circle(x + 22, y - 16, 34)
+    .circle(x - 6, y + 4, 56)
     .fill(COLORS.moon)
-    .circle(x + 36, y - 26, 30)
+    .circle(x + 16, y - 10, 48)
     .fill(COLORS.sky)
     .moveTo(x, y - reach)
     .lineTo(x, y + reach)
@@ -182,7 +182,7 @@ const drawFlames = (flames: Graphics, heat: number, time: number) => {
       const x = -MARGIN + i * width
       const flicker =
         Math.sin(time * 0.07 + i * 2.3) + Math.sin(time * 0.11 + i * 4.1)
-      const height = (170 - row * 80 + flicker * 32) * heat
+      const height = (112 - row * 50 + flicker * 20) * heat
       const tip = x + width / 2 + Math.sin(time * 0.05 + i * 1.7) * 26
       flames
         .quadraticCurveTo(x + width * 0.35, FLOOR - 20, tip, FLOOR - height)
@@ -239,6 +239,8 @@ export const createArena = () => {
   )
   const motes = createMotes()
   const floor = drawFloor()
+  const cracks = new Graphics()
+  show(cracks, 0)
   const platforms = PLATFORMS.map((place) => {
     const shape = drawPlatform(place.width, place.y)
     shape.x = place.x
@@ -257,6 +259,7 @@ export const createArena = () => {
     motes.view,
     ...platforms.map(({ shape }) => shape),
     floor,
+    cracks,
   )
   let turn = 0
   let speed = 0
@@ -288,9 +291,30 @@ export const createArena = () => {
         if (isOn && x < place.x + place.width + 20) platform.speed = 2.4
       }
     },
+    /** The floor breaks where something heavy comes down. */
+    crack(x: number, amount: number) {
+      cracks.clear()
+      cracks.position.set(x, FLOOR)
+      for (const side of [-1, 1]) {
+        for (const [from, steep] of [
+          [10, 0.9],
+          [40, 0.45],
+          [70, 0.2],
+        ] as const) {
+          const far = side * amount
+          cracks
+            .moveTo(far * from, 0)
+            .lineTo(far * (from + 26), 12 * steep + 4)
+            .lineTo(far * (from + 34), 24 * steep + 6)
+            .lineTo(far * (from + 74), 34 * steep + 6)
+        }
+      }
+      cracks.stroke({ color: COLORS.outline, width: 5, cap: "round" })
+      show(cracks, 1)
+    },
     /** All of them swing as something heavy comes down. */
     shakeUp(amount: number) {
-      for (const platform of platforms) platform.speed = 5 * amount
+      for (const platform of platforms) platform.speed = 8 * amount
     },
     /**
      * The mill runs faster once the boss is angry. It jams with the last blow,
@@ -299,6 +323,7 @@ export const createArena = () => {
     onStep(isAngry: boolean, isBeaten: boolean, isBroken: boolean) {
       speed = isBeaten ? speed * -0.86 : between(speed, isAngry ? 6 : 1, 0.03)
       turn += speed
+      show(cracks, cracks.alpha - 0.008)
       sunk += isAngry && !isBeaten ? -9 : 1
       if (isAngry) heat = between(heat, 1, 0.05)
       if (isBroken) light = between(light, 1, 0.025)

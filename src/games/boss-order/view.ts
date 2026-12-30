@@ -214,8 +214,10 @@ export const createView = (field: Container): View<State> => {
     shakeBy(amount)
     pieces.shakeUp()
     arena.shakeUp(amount)
-    dust(x - 40, FLOOR, 16, Math.PI + 0.4, 11)
-    dust(x + 40, FLOOR, 16, -0.4, 11)
+    arena.crack(x, amount)
+    // Along the floor, to both sides.
+    dust(x - 40, FLOOR, 22, Math.PI + 0.1, 19)
+    dust(x + 40, FLOOR, 22, -0.1, 19)
     chips(x, FLOOR, 12, 11)
     sparks.ring({
       x,
@@ -233,7 +235,7 @@ export const createView = (field: Container): View<State> => {
     const { x, y, facing } = next
     if (last.health > 0 && next.health === 0) {
       sounds.play("slam")
-      show(flash, 0.6)
+      show(flash, 0.25)
       shakeBy(1)
       return
     }
@@ -301,7 +303,7 @@ export const createView = (field: Container): View<State> => {
         y,
         life: 24,
         size: 420,
-        color: COLORS.danger,
+        color: COLORS.white,
         width: 10,
       })
     }
