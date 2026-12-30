@@ -12,6 +12,7 @@ import {
   signSteps,
   type Boss,
 } from "../sim/boss"
+import type { Player } from "../sim/player"
 import type { State } from "../sim/rules"
 import { columnMiddle, COLUMNS, HANGING, isMarked, STONE } from "../sim/stones"
 import { WAVE, WAVE_SPEED } from "../sim/waves"
@@ -233,6 +234,10 @@ const drawWave = (
 ) => {
   const low = y + WAVE.reach
   const high = WAVE.reach * 2.4 + Math.sin(time * 0.9) * 4
+  // It lights up the floor round it.
+  for (const reach of [84, 70, 56, 42]) {
+    signs.circle(x, low - 14, reach).fill(danger(0.09))
+  }
   // What it leaves behind shows which way it runs.
   for (const [i, back] of [58, 92, 122].entries()) {
     const size = 24 - i * 6
@@ -267,6 +272,21 @@ const drawWave = (
     .fill(COLORS.dangerLight)
 }
 
+/** What comes later is fainter while a flame is close to the player. */
+const besideFlames = ({ waves, player }: State) => {
+  const nearest = Math.min(...waves.map(({ x }) => Math.abs(x - player.x)))
+  return 0.4 + 0.6 * smooth((nearest - 90) / 260)
+}
+
+/** Points up at a player who has jumped out of the picture. */
+const drawAbove = (signs: Graphics, { x, y, health }: Player) => {
+  if (y > 30 || health === 0) return
+  signs
+    .poly([x - 20, 44, x, 16, x + 20, 44])
+    .fill(COLORS.player)
+    .stroke({ color: COLORS.outline, width: 6, join: "round" })
+}
+
 /** All that hurts or is about to, but for the boss itself. */
 export const createSigns = () => {
   /** What is about to come. It is seen behind the boss. */
@@ -279,14 +299,15 @@ export const createSigns = () => {
       const { boss } = now
       view.clear()
       warnings.clear()
+      warnings.alpha = besideFlames(now)
       if (boss.health > 0 && now.player.health > 0) {
         const isSign = boss.act === "sign"
         const progress = 1 - boss.stepsLeft / signSteps(boss)
         const shown = smooth(progress * 5)
         if (isBounding(boss)) {
           drawBounds(warnings, boss, isSign ? shown : 1)
-        } else if (isSign && boss.attack === "roll") {
-          drawLane(warnings, boss, time, shown)
+        } else if (boss.act !== "rest" && boss.attack === "roll") {
+          drawLane(warnings, boss, time, isSign ? shown : 1)
         }
         if (isSign && boss.attack === "stones") {
           drawColumns(warnings, boss, time, progress)
@@ -326,6 +347,7 @@ export const createSigns = () => {
         const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }
+      drawAbove(view, now.player)
       for (const { x, y, direction } of now.waves) {
         const at = x - direction * WAVE_SPEED * (1 - alpha)
         drawWave(view, at, y, direction, time)
