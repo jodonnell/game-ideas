@@ -18,6 +18,7 @@ const comesIn = (enemy: Fighter): number =>
 const isComing = (enemy: Fighter, player: Fighter) =>
   (enemy.act === "lunge" || enemy.act === "swing") &&
   comesIn(enemy) + ATTACKS[enemy.act].active > 0 &&
+  !enemy.hit.includes(player.id) &&
   (player.x - enemy.x) * enemy.facing > 0
 
 /**
@@ -62,13 +63,17 @@ export const createAdvice = () => {
       return attacker.hasShield ? blue : `Yellow: hit! ${blue}`
     }
     const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
-    if (shot && !hasStoppedShot) {
-      return `Hold ${shot.way < 0 ? "A" : "D"} until it hits!`
+    // A shot is there too soon to read it only then.
+    const mage = enemies.find((each) => each.act === "cast" && isSteady(each))
+    const way = shot?.way ?? mage?.facing
+    if (way && !hasStoppedShot) {
+      return `Hold ${way < 0 ? "A" : "D"} until it hits!`
     }
     if (attacker || hasThrown || player.act === "hold") return null
-    // A throw takes the nearest one.
+    // A throw takes the nearest one of those who can be thrown just now.
     const [nearest] = enemies
-      .filter((each) => each.health > 0 && far(each) > 0 && far(each) < NEAR)
+      .filter(({ health, grace }) => health > 0 && grace === 0)
+      .filter((each) => !isSteady(each) && far(each) > 0 && far(each) < NEAR)
       .toSorted((one, other) => far(one) - far(other))
     return nearest?.hasShield ? "E: throw the knight!" : null
   }

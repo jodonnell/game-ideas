@@ -130,13 +130,14 @@ export const createView = (field: Container): View<State> => {
           ? gloating(at, now.player, decided)
           : fallingAside(at, now.player, decided)
       })
+      const hero = fighters[fighters.length - 1]
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
       // Nothing but the blow is to be seen then, nor signs once it is decided.
       const isSigned = !ink && now.decided === 0
       if (isSigned) {
         drawSigns(under, over, fighters, still, clock)
-        drawAim(under, now.player)
+        drawAim(under, hero)
       }
       for (const each of fighters) {
         figureOf(each).draw(each, alpha, clock, ink, now.decided === 0)
@@ -145,7 +146,6 @@ export const createView = (field: Container): View<State> => {
       drawGuard(over, fighters)
       if (isSigned) drawBars(over, fighters)
       effects.draw(under, over, still)
-      const hero = fighters[fighters.length - 1]
       if (!ink) drawSpoils(over, hero, now.fight, now.decided, clock)
       numbers.draw()
       camera.draw(now, alpha, since)
