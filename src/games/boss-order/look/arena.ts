@@ -10,18 +10,46 @@ import { FIELD } from "@/src/sim/field"
 import type { Vector } from "@/src/sim/input"
 import { FLOOR, PLATFORMS } from "../sim/arena"
 import { COLORS } from "./colors"
+import {
+  createLantern,
+  drawBeam,
+  drawHalo,
+  drawPlatform,
+  drawSacks,
+  drawShade,
+  drawSpout,
+  drawTimber,
+  MARGIN,
+  SPOUT,
+  WIDE,
+} from "./mill"
 import { between, createSpring } from "./motion"
 import { show } from "./show"
 
-/** It is drawn wider than the field, so that no edge shows as it shakes. */
-const MARGIN = 60
-const WIDE = FIELD.width + 2 * MARGIN
 const WINDOW = { x: FIELD.width * 0.76, y: 215, reach: 92 } as const
 
 /** The colors of the room: by night, once the boss is angry, and at dawn. */
-const NIGHT = { wall: "#1b2440", brick: "#161d35", gear: "#273358" } as const
-const RAGE = { wall: "#37132a", brick: "#2b0e21", gear: "#64203a" } as const
-const DAWN = { wall: "#4a3947", brick: "#40303f", gear: "#6e5157" } as const
+const NIGHT = {
+  wall: "#20396a",
+  brick: "#1a2f5a",
+  gear: "#345089",
+  timber: "#152244",
+  sack: "#41609a",
+} as const
+const RAGE = {
+  wall: "#37132a",
+  brick: "#2b0e21",
+  gear: "#64203a",
+  timber: "#210a1a",
+  sack: "#58203a",
+} as const
+const DAWN = {
+  wall: "#5c4350",
+  brick: "#4f3946",
+  gear: "#82605f",
+  timber: "#392a38",
+  sack: "#94706a",
+} as const
 const GLOW = "#b02a45"
 const FLOOR_TINT = {
   night: "#ffffff",
@@ -99,26 +127,59 @@ const drawWindow = () => {
     .stroke({ color: COLORS.wallDark, width: 9 })
 }
 
-/** Light from the window to the floor, brighter towards its middle. */
-const drawBeam = (color: string, alpha: number) => {
-  const to = { x: -510, y: FLOOR - WINDOW.y }
-  const half = 130
+/** How far something is from the middle of the light that falls in. */
+const LIGHT = { x: -510, y: FLOOR - WINDOW.y, half: 130 } as const
+const besideLight = ({ x, y }: Vector) =>
+  Math.abs((x - WINDOW.x) * LIGHT.y - (y - WINDOW.y) * LIGHT.x) /
+  Math.hypot(LIGHT.x, LIGHT.y)
+
+/** Light from the window to the floor, with the shadow of its bars. */
+const drawLight = (color: string, alpha: number) => {
+  const { half } = LIGHT
   const clear = new Color(color).setAlpha(0)
   const beam = new Graphics()
-    .rect(0, -half, Math.hypot(to.x, to.y) + 100, 2 * half)
+    .rect(0, -half, Math.hypot(LIGHT.x, LIGHT.y) + 100, 2 * half)
     .fill(
       new FillGradient({
         end: { x: 0, y: 1 },
         colorStops: [
           { offset: 0.05, color: clear },
-          { offset: 0.5, color: new Color(color).setAlpha(alpha) },
+          { offset: 0.3, color: new Color(color).setAlpha(alpha) },
+          { offset: 0.46, color: new Color(color).setAlpha(alpha) },
+          { offset: 0.5, color: new Color(color).setAlpha(alpha * 0.4) },
+          { offset: 0.54, color: new Color(color).setAlpha(alpha) },
+          { offset: 0.7, color: new Color(color).setAlpha(alpha) },
           { offset: 0.95, color: clear },
         ],
       }),
     )
   beam.position.set(WINDOW.x, WINDOW.y)
-  beam.rotation = Math.atan2(to.y, to.x)
+  beam.rotation = Math.atan2(LIGHT.y, LIGHT.x)
   return beam
+}
+
+/** Where that light falls on the floor. */
+const drawPatch = (color: string, alpha: number) => {
+  const middle = WINDOW.x + LIGHT.x
+  const patch = new Graphics()
+  for (const [from, to] of [
+    [-150, -9],
+    [9, 150],
+  ] as const) {
+    patch
+      .poly([
+        middle + from,
+        FLOOR,
+        middle + to,
+        FLOOR,
+        middle + to - 60,
+        FLOOR + 80,
+        middle + from - 60,
+        FLOOR + 80,
+      ])
+      .fill({ color, alpha })
+  }
+  return patch
 }
 
 /** The same window with another light behind it. */
@@ -134,26 +195,6 @@ const drawSun = (sky: string, sun: string, at: Vector, size: number) => {
     .moveTo(x - reach, y)
     .lineTo(x + reach, y)
     .stroke({ color: COLORS.wallDark, width: 9 })
-}
-
-/** Hung on two ropes, from its own place at the top. */
-const drawPlatform = (width: number, y: number) => {
-  const platform = new Graphics()
-  for (const rope of [16, width - 16]) {
-    platform
-      .moveTo(rope, -MARGIN)
-      .lineTo(rope, y + 4)
-      .stroke({ color: COLORS.woodDark, width: 4 })
-      .circle(rope, y + 5, 7)
-      .fill(COLORS.woodDark)
-  }
-  return platform
-    .roundRect(-3, y - 1, width + 6, 24, 5)
-    .fill(COLORS.outline)
-    .roundRect(0, y, width, 18, 4)
-    .fill(COLORS.woodDark)
-    .roundRect(0, y, width, 9, 4)
-    .fill(COLORS.wood)
 }
 
 const drawFloor = () => {
@@ -186,10 +227,9 @@ const drawGlow = () =>
 /** Flour that sinks through the air, and embers that rise in it. */
 const createMotes = () => {
   const view = new Container()
-  const motes = Array.from({ length: 46 }, (_, i) => {
+  const motes = Array.from({ length: 80 }, (_, i) => {
     const mote = new Sprite(Texture.WHITE)
     mote.scale.set(2 + (i % 3))
-    mote.alpha = 0.1 + (i % 4) * 0.06
     view.addChild(mote)
     return { mote, x: (i * 487) % FIELD.width, y: (i * 233) % FLOOR }
   })
@@ -202,7 +242,42 @@ const createMotes = () => {
           across % FIELD.width,
           (((y + sunk * (0.1 + (i % 5) * 0.03)) % FLOOR) + FLOOR) % FLOOR,
         )
+        // One sees it where light falls on it.
+        const lit = Math.max(0, 1 - besideLight(mote.position) / LIGHT.half)
+        mote.alpha = 0.1 + (i % 4) * 0.05 + lit * 0.55
         mote.tint = heat > 0.5 ? COLORS.dangerLight : COLORS.moon
+      })
+    },
+  }
+}
+
+/** Flour that runs from the spout, for as long as the mill works. */
+const createFlow = () => {
+  const view = new Container()
+  const { x, y } = SPOUT
+  view.addChild(
+    new Graphics()
+      .poly([x - 12, y, x + 12, y, x + 7, FLOOR - 40, x - 7, FLOOR - 40])
+      .fill({ color: COLORS.white, alpha: 0.4 }),
+  )
+  const grains = Array.from({ length: 22 }, (_, i) => {
+    const grain = new Sprite(Texture.WHITE)
+    grain.anchor.set(0.5)
+    grain.scale.set(3 + (i % 3), 16 + (i % 4) * 9)
+    grain.alpha = 0.35
+    view.addChild(grain)
+    return grain
+  })
+  const height = FLOOR - 44 - SPOUT.y
+  return {
+    view,
+    draw(run: number) {
+      grains.forEach((grain, i) => {
+        const fallen = (((run / 45 + i / grains.length) % 1) + 1) % 1
+        grain.position.set(
+          SPOUT.x + Math.sin(i * 2.4) * (8 - 3 * fallen),
+          SPOUT.y + height * fallen ** 2,
+        )
       })
     },
   }
@@ -215,40 +290,69 @@ export const createArena = () => {
     .rect(-MARGIN, -MARGIN, WIDE, FLOOR + 2 * MARGIN)
     .fill(COLORS.white)
   const bricks = drawBricks()
+  const timber = drawTimber()
+  const sacks = drawSacks()
+  const spout = drawSpout()
+  const flow = createFlow()
+  const lantern = createLantern()
+  const moon = drawHalo("#7fa6ea", 0.62, 560)
+  moon.position.set(WINDOW.x, WINDOW.y)
   const large = drawGear(210, 18)
   large.position.set(FIELD.width * 0.27, 330)
   const small = drawGear(112, 10)
   small.position.set(large.x + 330, 230)
+  // The gears stand off the wall.
+  const shadows = [large, small].map(({ x, y }, i) => {
+    const shadow = i === 0 ? drawGear(210, 18) : drawGear(112, 10)
+    shadow.position.set(x - 16, y + 20)
+    shadow.tint = COLORS.outline
+    shadow.alpha = 0.3
+    return shadow
+  })
   const glow = drawGlow()
-  const night = drawBeam(COLORS.moon, 0.17)
+  const night = drawLight(COLORS.moon, 0.3)
   const rage = drawSun("#7c1a35", "#f3b9ab", { x: 0, y: 0 }, 58)
   const dawn = new Container()
   dawn.addChild(
     drawSun(COLORS.dangerLight, COLORS.eye, { x: 0, y: 30 }, 46),
-    drawBeam(COLORS.dangerLight, 0.55),
+    drawLight(COLORS.dangerLight, 0.55),
   )
   const motes = createMotes()
   const floor = drawFloor()
+  const patch = drawPatch(COLORS.moon, 0.16)
   const cracks = new Graphics()
   show(cracks, 0)
   const platforms = PLATFORMS.map((place) => {
     const shape = drawPlatform(place.width, place.y)
-    shape.x = place.x
-    return { place, shape, sunk: createSpring(0), speed: 0 }
+    // It tilts around its middle.
+    shape.pivot.set(place.width / 2, place.y)
+    shape.position.set(place.x + place.width / 2, place.y)
+    const tilt = createSpring(0)
+    return { place, shape, sunk: createSpring(0), speed: 0, tilt, turning: 0 }
   })
   view.addChild(
     wall,
     bricks,
+    moon,
     drawWindow(),
     rage,
+    timber,
+    ...shadows,
     large,
     small,
+    drawShade(),
+    spout,
+    flow.view,
+    sacks,
+    lantern.view,
     glow,
     night,
     dawn,
     motes.view,
     ...platforms.map(({ shape }) => shape),
+    drawBeam(),
     floor,
+    patch,
     cracks,
   )
   let turn = 0
@@ -266,20 +370,29 @@ export const createArena = () => {
     bricks.tint = colorOf(NIGHT.brick, RAGE.brick, DAWN.brick)
     large.tint = colorOf(NIGHT.gear, RAGE.gear, DAWN.gear)
     small.tint = large.tint
+    timber.tint = colorOf(NIGHT.timber, RAGE.timber, DAWN.timber)
+    sacks.tint = colorOf(NIGHT.sack, RAGE.sack, DAWN.sack)
+    spout.tint = sacks.tint
+    flow.view.tint = colorOf(COLORS.moon, "#c9788a", COLORS.eye)
     floor.tint = colorOf(FLOOR_TINT.night, FLOOR_TINT.rage, FLOOR_TINT.dawn)
     show(night, 1 - heat)
+    show(moon, 1 - heat)
+    show(patch, 1 - heat)
     show(rage, heat)
     show(dawn, light)
   }
 
   return {
     view,
-    /** A platform gives a little as one lands on it. */
+    /** A platform gives as one lands on it, most where that is. */
     land({ x, y }: Vector) {
       for (const platform of platforms) {
         const { place } = platform
         const isOn = y === place.y && x > place.x - 20
-        if (isOn && x < place.x + place.width + 20) platform.speed = 2.4
+        if (!isOn || x > place.x + place.width + 20) continue
+        platform.speed = 4
+        const middle = place.x + place.width / 2
+        platform.turning = (0.016 * (x - middle)) / (place.width / 2)
       }
     },
     /** The floor breaks where something heavy comes down. */
@@ -306,6 +419,7 @@ export const createArena = () => {
     /** All of them swing as something heavy comes down. */
     shakeUp(amount: number) {
       for (const platform of platforms) platform.speed = 8 * amount
+      lantern.push(amount)
     },
     /**
      * The mill runs faster once the boss is angry. It jams with the last blow,
@@ -319,10 +433,14 @@ export const createArena = () => {
       sunk += sinking
       if (isAngry) heat = between(heat, 1, 0.05)
       if (isBroken) light = between(light, 1, 0.025)
+      lantern.step()
       for (const platform of platforms) {
         const down = platform.sunk.at(1)
         platform.speed = (platform.speed - down * 0.16) * 0.88
         platform.sunk.goTo(down + platform.speed, 1)
+        const tilted = platform.tilt.at(1)
+        platform.turning = (platform.turning - tilted * 0.05) * 0.93
+        platform.tilt.goTo(tilted + platform.turning, 1)
       }
     },
     draw(alpha: number, time: number) {
@@ -333,7 +451,18 @@ export const createArena = () => {
       const burning = heat * Math.max(0, 1 - 2 * light)
       show(glow, burning * (0.85 + 0.15 * Math.sin(time * 0.13)))
       motes.draw(time, burning, sunk - sinking * (1 - alpha))
-      for (const { shape, sunk } of platforms) shape.y = sunk.at(alpha)
+      flow.draw(turned)
+      lantern.draw(alpha, time)
+      for (const { shadow, gear } of [
+        { shadow: shadows[0], gear: large },
+        { shadow: shadows[1], gear: small },
+      ]) {
+        shadow.rotation = gear.rotation
+      }
+      for (const { place, shape, sunk, tilt } of platforms) {
+        shape.y = place.y + sunk.at(alpha)
+        shape.rotation = tilt.at(alpha)
+      }
     },
   }
 }
