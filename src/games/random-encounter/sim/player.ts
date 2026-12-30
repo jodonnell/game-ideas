@@ -29,7 +29,9 @@ export type Hands = Readonly<{
 
 export const IDLE_HANDS: Hands = { wish: null, wasUp: false, lights: 0 }
 
-const isUp = ({ move }: GameInput) => move.y < -PUSHED
+/** W and A at once is a jump, but a stick that isn't held quite level is none. */
+const isUp = ({ move }: GameInput) =>
+  move.y < -PUSHED && -move.y > Math.abs(move.x) * 0.8
 
 const pushedSide = ({ move }: GameInput): Side | 0 =>
   Math.abs(move.x) < PUSHED ? 0 : move.x < 0 ? -1 : 1

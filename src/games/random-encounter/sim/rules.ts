@@ -109,7 +109,7 @@ export const step = (state: State, input: GameInput): State => {
 
   // Once it is decided, there is nothing left to do but to pose.
   const fought = wasDecided
-    ? fightOn(state, NO_INPUT, IDLE_HANDS)
+    ? fightOn(state, NO_INPUT, { ...hands, wish: null })
     : fightOn(state, input, hands)
   const next = { ...fought, time }
   if (!isDecided(next)) return next

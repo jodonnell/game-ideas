@@ -30,6 +30,15 @@ describe("holding away", () => {
     expect(lost(start, after(start, AWAY, RUSH))).toBe(0)
   })
 
+  it("works with a stick that points up a little", () => {
+    const start = attacking(facing(NEAR))
+    const slanted = push(-Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6))
+    expect(lost(start, after(start, slanted, RUSH))).toBe(0)
+    const walking = after(facing(NEAR), slanted, 5)
+    expect(walking.player.height).toBe(0)
+    expect(after(facing(NEAR), push(-0.7, -0.7), 5).player.height).not.toBe(0)
+  })
+
   it("walks away as long as nothing is about to hit", () => {
     const start = attacking(facing(NEAR))
     const walked = after(start, AWAY, 10)

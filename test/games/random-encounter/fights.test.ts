@@ -109,6 +109,12 @@ describe("the three fights", () => {
     expect(new Set(posing.map(({ player }) => player.x)).size).toBe(1)
   })
 
+  it("don't begin with a jump for whoever still holds up", () => {
+    const up = push(0, -1)
+    const next = until(won(begin(1)), ({ fight }) => fight === 1, up)
+    expect(after(next, up, 5).player.height).toBe(0)
+  })
+
   it("give no more health back than there was", () => {
     const start = begin(1)
     const next = until(won(start), ({ fight }) => fight === 1)
