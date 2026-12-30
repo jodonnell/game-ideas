@@ -29,6 +29,12 @@ export const createPerformer = () => {
     window.addEventListener(event, wake, { signal: listening.signal })
   }
   wake()
+  // The steps stop while the page can't be seen, and so does the sound.
+  document.addEventListener(
+    "visibilitychange",
+    () => void (document.hidden ? audio.suspend() : audio.resume()),
+    { signal: listening.signal },
+  )
 
   /** The time of the audio clock at step 0, or null before the first frame. */
   let begun: number | null = null
