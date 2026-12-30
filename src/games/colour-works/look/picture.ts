@@ -5,7 +5,7 @@ import { BLUE, blend, RED, YELLOW } from "../sim/colour"
 import { PARTS } from "../sim/picture"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
-import { HEIGHT, SHAPES, WIDTH, type PartId } from "./shapes"
+import { fillOf, HEIGHT, SHAPES, WIDTH, type PartId } from "./shapes"
 
 /** Where the picture hangs. */
 const PLACE = { x: 892, y: 20 } as const
@@ -26,7 +26,8 @@ const drawPart = (id: PartId, colour: number): Container => {
       }),
     )
   }
-  part.addChild(outline(new Graphics()).fill(colour), details(new Graphics()))
+  part.addChild(outline(new Graphics()).fill(fillOf(id, colour)))
+  part.addChild(details(new Graphics()))
   return part
 }
 
@@ -50,11 +51,18 @@ const drawWave = () =>
 
 const createCloud = (x: number, y: number, size: number, speed: number) => {
   const cloud = new Graphics()
-    .ellipse(0, 0, 50, 15)
-    .ellipse(-20, -13, 22, 19)
-    .ellipse(10, -20, 28, 25)
-    .ellipse(30, -8, 18, 14)
-    .fill({ color: 0xffffff, alpha: 0.9 })
+  // The same puffs twice: the upper ones are lit.
+  for (const { lift, color } of [
+    { lift: 0, color: 0xd5dbe8 },
+    { lift: 5, color: 0xffffff },
+  ]) {
+    cloud
+      .ellipse(0, -lift, 50 - lift, 15 - lift / 2)
+      .ellipse(-20, -13 - lift / 2, 22 - lift / 2, 19 - lift / 2)
+      .ellipse(10, -20 - lift / 2, 28 - lift / 2, 25 - lift / 2)
+      .ellipse(30, -8 - lift / 2, 18 - lift / 2, 14 - lift / 2)
+      .fill(color)
+  }
   cloud.scale.set(size)
   cloud.y = y
   const round = WIDTH + 160
@@ -92,35 +100,122 @@ const createRainbow = () => {
       RAINBOW.forEach((color, i) => {
         rainbow
           .arc(200, 460, 330 - i * 11, Math.PI, Math.PI + reach)
-          .stroke({ width: 11.5, color, alpha: 0.75 })
+          .stroke({ width: 11.5, color, alpha: 0.85 })
       })
     },
   }
 }
 
-const SMOKE = [0, 1, 2, 3]
+const SMOKE = [0, 1, 2, 3, 4, 5, 6]
 const createSmoke = () => {
   const smoke = new Container()
-  const puffs = SMOKE.map(() =>
-    new Graphics().circle(0, 0, 12).fill({ color: 0xffffff, alpha: 0.75 }),
-  )
+  const puffs = SMOKE.map(() => new Graphics().circle(0, 0, 12).fill(0xffffff))
   smoke.addChild(...puffs)
   return {
     smoke,
     draw(isLit: boolean, seconds: number) {
       smoke.visible = isLit
       puffs.forEach((puff, i) => {
-        const age = (seconds / 5 + i / SMOKE.length) % 1
+        const age = (seconds / 6 + i / SMOKE.length) % 1
         puff.position.set(
-          311 + Math.sin(age * 5 + i) * 7 + age * 22,
-          312 - age * 90,
+          311 + Math.sin(age * 6) * 6 * age + age * 30,
+          314 - age * 96,
         )
-        puff.scale.set(0.35 + age)
-        puff.alpha = Math.min(1, age * 6) * (1 - age)
+        puff.scale.set(0.4 + age * 0.9)
+        puff.alpha = Math.min(1, age * 8) * (1 - age) * 0.75
       })
     },
   }
 }
+
+/** Two birds that cross the sky now and then, once it is painted. */
+const createBirds = () => {
+  const birds = [0, 1].map(() => new Graphics())
+  return {
+    birds,
+    draw(age: number | null) {
+      birds.forEach((bird, i) => {
+        bird.visible = age !== null
+        if (age === null) return
+        const flown = (age * 0.6 + 60 - i * 26) % (WIDTH + 700)
+        const flap = Math.sin(age / 7 + i * 2) * 5
+        bird.position.set(WIDTH + 20 - flown, 128 + i * 16 + flown * 0.06)
+        bird
+          .clear()
+          .moveTo(-9, -flap)
+          .quadraticCurveTo(-4, -5, 0, 0)
+          .quadraticCurveTo(4, -5, 9, -flap)
+          .stroke({ width: 2.4, color: 0x2a3350, cap: "round" })
+      })
+    },
+  }
+}
+
+/** It comes up behind everything when all is painted. */
+const createSun = () => {
+  const sun = new Container()
+  const rays = new Graphics()
+  for (let i = 0; i < 12; i += 1) {
+    const angle = (i / 12) * 2 * Math.PI
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+    rays.moveTo(cos * 41, sin * 41).lineTo(cos * 54, sin * 54)
+  }
+  rays.stroke({ width: 6, color: 0xffe066, cap: "round" })
+  const disc = new Graphics()
+  // A glow that fades outwards.
+  for (let i = 0; i < 12; i += 1) {
+    disc.circle(0, 0, 90 - i * 5).fill({ color: 0xfff0b0, alpha: 0.05 })
+  }
+  disc
+    .circle(0, 0, 32)
+    .fill(paintOf(YELLOW))
+    .circle(-5, -6, 22)
+    .fill({ color: 0xffffff, alpha: 0.25 })
+  sun.addChild(disc, rays)
+  sun.position.set(74, 78)
+  return {
+    sun,
+    draw(age: number | null, seconds: number) {
+      sun.visible = age !== null
+      const share = Math.min(1, (age ?? 0) / 50)
+      sun.scale.set(share + Math.sin(share * Math.PI) * 0.35)
+      rays.rotation = seconds * 0.15
+    },
+  }
+}
+
+const APPLES = [
+  [64, 262],
+  [112, 226],
+  [168, 250],
+  [92, 318],
+  [150, 326],
+  [196, 292],
+  [48, 322],
+] as const
+/** They ripen one after another when all is painted. */
+const createApples = () =>
+  APPLES.map(([x, y], i) => {
+    const apple = new Graphics()
+      .circle(0, 0, 7.5)
+      .fill(fade(paintOf(RED), 0x000000, 0.25))
+      .circle(-0.5, -0.7, 6.3)
+      .fill(paintOf(RED))
+      .circle(-2.4, -2.8, 1.8)
+      .fill({ color: 0xffffff, alpha: 0.7 })
+      .moveTo(0, -6)
+      .lineTo(1.5, -10)
+      .stroke({ width: 2, color: 0x4a2a12, cap: "round" })
+    apple.position.set(x, y)
+    return {
+      apple,
+      draw(age: number | null) {
+        const share = Math.max(0, Math.min(1, ((age ?? 0) - 60 - i * 9) / 16))
+        apple.visible = share > 0
+        apple.scale.set(share + Math.sin(share * Math.PI) * 0.6)
+      },
+    }
+  })
 
 const createPart = (id: PartId) => {
   const index = PARTS.findIndex((part) => part.id === id)
@@ -248,7 +343,8 @@ export const createPicture = () => {
   canvas.mask = clip
 
   const parts = ORDER.map(createPart)
-  const [sky, ...rest] = parts
+  const [sky, hill, ...rest] = parts
+  const [, leaves] = rest
   const clouds = [
     createCloud(270, 100, 1, 9),
     createCloud(60, 58, 0.7, 5),
@@ -256,13 +352,20 @@ export const createPicture = () => {
   ]
   const rainbow = createRainbow()
   const smoke = createSmoke()
+  const sun = createSun()
+  const birds = createBirds()
+  const apples = createApples()
+  leaves.part.addChild(...apples.map(({ apple }) => apple))
   canvas.addChild(
     sky.part,
+    sun.sun,
     rainbow.rainbow,
     ...clouds.map(({ cloud }) => cloud),
+    ...birds.birds,
+    hill.part,
+    drawStrokes(),
     smoke.smoke,
     ...rest.map(({ part }) => part),
-    drawStrokes(),
   )
   const plate = createPlate()
   picture.addChild(frame, clip, canvas, plate.plate)
@@ -276,6 +379,9 @@ export const createPicture = () => {
       for (const part of parts) part.draw(factory, moment)
       for (const { draw } of clouds) draw((ageOf("sky", ages) ?? 0) / 60)
       smoke.draw(ageOf("roof", ages) !== null, seconds)
+      birds.draw(ageOf("sky", ages))
+      sun.draw(sinceEnd, seconds)
+      for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)
       plate.draw(words, sinceEnd ?? 0)
     },

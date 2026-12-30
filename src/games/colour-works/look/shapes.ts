@@ -1,5 +1,6 @@
 import { FillGradient, type Graphics } from "pixi.js"
 import type { PARTS } from "../sim/picture"
+import { fade } from "./paint"
 
 /** How big the picture is. */
 export const WIDTH = 368
@@ -12,6 +13,8 @@ type Shape = Readonly<{
   bottom: number
   /** Its grey, before it is painted. */
   grey: number
+  /** How much lighter it is at its top, and at its bottom: below 0 is darker. */
+  tones: readonly [number, number]
   outline: (g: Graphics) => Graphics
   /** Light and shade, which is on the grey and on the paint. */
   details: (g: Graphics) => Graphics
@@ -20,18 +23,23 @@ type Shape = Readonly<{
 const light = (alpha: number) => ({ color: 0xffffff, alpha })
 const shade = (alpha: number) => ({ color: 0x000000, alpha })
 
-/** Light or shade that comes on from one height to another. */
-const down = (from: number, to: number, start: string, end: string) =>
-  new FillGradient({
+const lit = (colour: number, by: number) =>
+  fade(colour, by > 0 ? 0xffffff : 0x000000, Math.abs(by))
+
+/** What fills a part: its colour, from its light top to its dark bottom. */
+export const fillOf = (id: PartId, colour: number) => {
+  const { top, bottom, tones } = SHAPES[id]
+  return new FillGradient({
     type: "linear",
-    start: { x: 0, y: from },
-    end: { x: 0, y: to },
+    start: { x: 0, y: top },
+    end: { x: 0, y: bottom },
     textureSpace: "global",
-    colorStops: [
-      { offset: 0, color: start },
-      { offset: 1, color: end },
-    ],
+    colorStops: tones.map((tone, offset) => ({
+      offset,
+      color: lit(colour, tone),
+    })),
   })
+}
 
 /** Where the crown has its lobes, and how big they are. */
 const LEAVES = [
@@ -46,13 +54,13 @@ const LEAVES = [
   [120, 186, 34],
 ] as const
 
-/** Clumps of leaves that catch the light, seeming to be at random. */
-const CLUMPS = Array.from({ length: 46 }, (_, i) => {
+/** Leaves that catch the light or lie in shade, seeming to be at random. */
+const CLUMPS = Array.from({ length: 60 }, (_, i) => {
   const angle = i * 2.4
-  const far = Math.sqrt(i / 46)
+  const far = Math.sqrt(i / 60)
   return {
-    x: 116 + Math.cos(angle) * far * 88,
-    y: 270 + Math.sin(angle) * far * 104,
+    x: 116 + Math.cos(angle) * far * 90,
+    y: 272 + Math.sin(angle) * far * 106,
   }
 })
 
@@ -60,37 +68,42 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
   sky: {
     top: 0,
     bottom: 480,
-    grey: 0xbfc1c7,
+    grey: 0xb3b5bb,
+    tones: [-0.06, 0.82],
     outline: (g) => g.rect(0, 0, WIDTH, HEIGHT),
-    details: (g) =>
-      g
-        .rect(0, 0, WIDTH, 480)
-        .fill(down(0, 480, "rgba(0,0,40,0.12)", "rgba(255,255,255,0.78)")),
+    details: (g) => g,
   },
   hill: {
     top: 420,
     bottom: HEIGHT,
     grey: 0x9d9fa5,
+    tones: [0.32, -0.16],
     outline: (g) =>
       g
+        // One further away, and then the near one.
+        .moveTo(225, 440)
+        .bezierCurveTo(260, 392, 320, 384, WIDTH, 398)
+        .lineTo(WIDTH, 500)
+        .lineTo(225, 500)
+        .closePath()
         .moveTo(0, 482)
         .bezierCurveTo(110, 412, 240, 422, WIDTH, 452)
         .lineTo(WIDTH, HEIGHT)
         .lineTo(0, HEIGHT)
         .closePath(),
     details: (g) => {
-      g.moveTo(0, 482)
-        .bezierCurveTo(110, 412, 240, 422, WIDTH, 452)
-        .lineTo(WIDTH, 540)
-        .bezierCurveTo(240, 590, 120, 520, 0, 580)
+      g.moveTo(230, 438)
+        .bezierCurveTo(262, 394, 320, 386, WIDTH, 400)
+        .lineTo(WIDTH, 451)
+        .quadraticCurveTo(300, 436, 230, 432)
         .closePath()
-        .fill(down(420, 580, "rgba(255,255,255,0.3)", "rgba(255,255,255,0)"))
+        .fill(light(0.3))
         .moveTo(0, 580)
         .bezierCurveTo(120, 520, 240, 590, WIDTH, 540)
         .lineTo(WIDTH, HEIGHT)
         .lineTo(0, HEIGHT)
         .closePath()
-        .fill(down(540, HEIGHT, "rgba(0,0,0,0.04)", "rgba(0,0,0,0.2)"))
+        .fill(shade(0.07))
         // The path from the door.
         .moveTo(263, 519)
         .bezierCurveTo(252, 560, 292, 585, 236, HEIGHT)
@@ -111,13 +124,20 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
           .moveTo(x + 4, y)
           .lineTo(x + 6, y - 7)
       }
-      return g.stroke({ width: 1.8, ...shade(0.18), cap: "round" })
+      g.stroke({ width: 1.8, ...shade(0.2), cap: "round" })
+      for (let i = 0; i < 26; i += 1) {
+        const x = (i * 71 + 12) % WIDTH
+        const y = 508 + ((i * 41) % 126)
+        if (x < 205 || x > 335) g.circle(x, y, 1.6 + (i % 3) * 0.5)
+      }
+      return g.fill(light(0.75))
     },
   },
   trunk: {
     top: 370,
     bottom: 562,
     grey: 0x7b7d83,
+    tones: [-0.2, 0.1],
     outline: (g) =>
       g
         .moveTo(102, 340)
@@ -146,34 +166,45 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
     top: 152,
     bottom: 402,
     grey: 0x8b8d93,
+    tones: [0.2, -0.26],
     outline: (g) =>
       LEAVES.reduce((all, [x, y, radius]) => all.circle(x, y, radius), g),
     details: (g) => {
-      for (const { x, y } of CLUMPS) {
-        const isLit = x + y * 0.8 < 325
-        g.moveTo(x - 9, y + 3)
-          .quadraticCurveTo(x, y - 9, x + 9, y + 3)
-          .stroke({
-            width: 4,
-            cap: "round",
-            ...(isLit ? light(0.28) : shade(0.13)),
-          })
+      // Each lobe is round: lit from the upper left, with its shade behind it.
+      for (const [x, y, radius] of LEAVES) {
+        g.circle(x - radius * 0.16, y - radius * 0.18, radius * 0.76)
+          .fill(light(0.07))
+          .circle(x - radius * 0.28, y - radius * 0.32, radius * 0.46)
+          .fill(light(0.08))
+          .moveTo(
+            x + Math.cos(-0.5) * radius * 0.86,
+            y + Math.sin(-0.5) * radius * 0.86,
+          )
+          .arc(x, y, radius * 0.86, -0.5, 1.9)
+          .stroke({ width: 5, ...shade(0.12), cap: "round" })
       }
+      CLUMPS.forEach(({ x, y }, i) => {
+        const isLit = x + y * 0.8 < 335
+        const size = 5 + (i % 3) * 1.5
+        g.moveTo(x - size, y + 2)
+          .quadraticCurveTo(x, y - size, x + size, y + 2)
+          .stroke({
+            width: 3,
+            cap: "round",
+            ...(isLit ? light(0.34) : shade(0.17)),
+          })
+      })
       return g
-        .ellipse(118, 388, 38, 12)
-        .ellipse(176, 356, 26, 12)
-        .fill(shade(0.14))
     },
   },
   walls: {
     top: 412,
     bottom: 520,
     grey: 0xb3b5ba,
+    tones: [0.14, -0.08],
     outline: (g) => g.rect(218, 408, 116, 112),
     details: (g) =>
       g
-        .rect(218, 408, 116, 112)
-        .fill(down(408, 520, "rgba(255,255,255,0.25)", "rgba(0,0,0,0.1)"))
         .rect(218, 408, 116, 13)
         .fill(shade(0.2))
         .roundRect(259, 463, 30, 57, 12)
@@ -195,6 +226,7 @@ export const SHAPES: Readonly<Record<PartId, Shape>> = {
     top: 318,
     bottom: 414,
     grey: 0x7f8187,
+    tones: [0.14, -0.1],
     outline: (g) =>
       g.poly([
         202, 414, 248, 336, 300, 336, 300, 318, 322, 318, 322, 369, 350, 414,
