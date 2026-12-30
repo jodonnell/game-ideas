@@ -101,7 +101,10 @@ const drawFlight = (signs: Graphics, boss: Boss, to: number, shown: number) => {
   const isRight = to > boss.x
   const from = isRight ? boss.x - BOSS.reach : to + BOSS.reach
   const until = isRight ? to - BOSS.reach : boss.x + BOSS.reach
-  signs.poly(sweep(path, from, until)).fill(danger(0.2 * shown))
+  signs
+    .poly(sweep(path, from, until))
+    .fill(danger(0.18 * shown))
+    .stroke({ ...danger(0.55 * shown), width: 4, join: "round" })
 }
 
 /** Where it will come down. It is faint while that still follows the player. */

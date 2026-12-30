@@ -28,7 +28,7 @@ const drawName = (size: number) =>
       fontSize: 16 * size,
       letterSpacing: 6 * size,
       fill: COLORS.eye,
-      stroke: { color: COLORS.outline, width: 5 * size },
+      stroke: { color: COLORS.outline, width: size > 1 ? 2 * size : 5 },
     },
   })
 
