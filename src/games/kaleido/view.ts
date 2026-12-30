@@ -20,7 +20,7 @@ import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
 import { isPast } from "./sim/shapes"
-import { BAR_BEATS, beatAt, stageAt } from "./sim/stages"
+import { BAR_BEATS, beatAt, stageAt, stageStart } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
 
@@ -37,6 +37,12 @@ const ANNOUNCED_BEATS = 4
 const LEAVING_BEATS = 1.5
 /** They are there a little before the crack makes them real. */
 const THERE_BEATS = 0.4
+
+/**
+ * From when on a run counts as the best: a beat before the first stones arrive. Before
+ * that, there was nothing to dodge.
+ */
+const COUNTS = stageStart(1) + (BAR_BEATS - 1) * stageAt(1).beatSteps
 
 /** In how many steps the glass of a new run is whole. */
 const JOINED = 24
@@ -341,7 +347,7 @@ export const createView = (field: Container): View<State> => {
         music.begin()
       }
       swell *= 0.94
-      best = Math.max(best, now.lasted)
+      if (now.lasted >= COUNTS) best = Math.max(best, now.lasted)
       if (toBeat > 0 && now.lasted > toBeat && !isRecord) {
         isRecord = true
         swell = 1
