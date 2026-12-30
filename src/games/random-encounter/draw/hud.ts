@@ -45,7 +45,7 @@ export const createHud = (parent: Container) => {
   words.addChild(title, hint)
   parent.addChild(bars, words)
 
-  /** The bar goes down at once, and what was lost follows after. */
+  /** The bar goes down at once, and what was lost follows after. It fills up slowly. */
   let trailing: number = BODIES.player.health
   let since = 0
 
@@ -53,10 +53,11 @@ export const createHud = (parent: Container) => {
     step({ player, stop }: State, isNew: boolean) {
       since = isNew ? 0 : since + 1
       if (stop > 0) return
+      const { health } = player
       trailing =
-        trailing > player.health
-          ? Math.max(player.health, trailing - 0.7)
-          : player.health
+        trailing > health
+          ? Math.max(health, trailing - 0.7)
+          : Math.min(health, trailing + 0.7)
     },
     draw({ player, fight }: State) {
       if (words.visible) {
@@ -74,7 +75,7 @@ export const createHud = (parent: Container) => {
         .fill("#3b3350")
         .rect(x, y, (width * trailing) / full, height)
         .fill("#fff3d6")
-        .rect(x, y, (width * player.health) / full, height)
+        .rect(x, y, (width * Math.min(player.health, trailing)) / full, height)
         .fill(color)
       for (let i = 0; i <= LAST_FIGHT; i += 1) {
         const at = FIELD.width - 40 - (LAST_FIGHT - i) * 34

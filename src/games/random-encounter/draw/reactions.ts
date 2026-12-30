@@ -1,3 +1,4 @@
+import { FIELD } from "@/src/sim/field"
 import { ATTACKS, BODY, MOST_LIGHTS } from "../sim/attacks"
 import { attackOf, BODIES, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
@@ -8,6 +9,9 @@ import { INTO, type Camera } from "./camera"
 import type { Effects } from "./effects"
 import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
+
+/** Nothing is said farther out than this, where it would be cut off. */
+const EDGE = 250
 
 /** What is seen and heard of what happened in a step. */
 export const createReactions = (
@@ -111,7 +115,8 @@ export const createReactions = (
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
       // Aside, on the way the blow went, so that no mark is hidden by it
       const way = Math.sign(now.vx) || -now.facing
-      numbers.lost(now.id, lost, now.x + way * 62, y, color)
+      const x = Math.max(EDGE, Math.min(FIELD.width - EDGE, now.x + way * 62))
+      numbers.lost(now.id, lost, x, y, color)
     }
     if (was.height > 0 && now.height === 0) {
       const isFall = now.act === "down"
