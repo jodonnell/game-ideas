@@ -47,35 +47,31 @@ const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
   }
 }
 
-/** The bounds that it will make, and where each comes down. */
-const drawBounds = (
-  signs: Graphics,
-  boss: Boss,
-  time: number,
-  shown: number,
-) => {
+/** The bounds that it will make, until it has made them. */
+const drawBounds = (signs: Graphics, boss: Boss, shown: number) => {
+  const { x, facing } = boss
   const marks = boundMarks(boss)
   const length = marks[1] - marks[0]
-  const heightAt = (progress: number) =>
-    FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress)
-  if (boss.act === "sign") {
-    // The side platforms are in its way, too.
-    for (const { x, y, width } of PLATFORMS) {
-      if (y < heightAt(0.5) - BOSS.reach) continue
-      signs.rect(x, y, width, 6).fill(danger(shown))
-    }
-  }
+  const top = FLOOR - BOSS.reach - BOUND_HEIGHT
+  const isPast = (place: number) => (x - place) * facing > -1
   for (const mark of marks) {
-    const isPast = boss.act === "attack" && (boss.x - mark) * boss.facing > -1
-    if (isPast) continue
+    if (boss.act === "attack" && isPast(mark)) continue
+    signs
+      .moveTo(mark - length, FLOOR - BOSS.reach)
+      .quadraticCurveTo(
+        mark - length / 2,
+        top - BOUND_HEIGHT,
+        mark,
+        FLOOR - BOSS.reach,
+      )
+      .stroke({ ...danger(0.55 * shown), width: 5, cap: "round" })
     drawMark(signs, mark, shown)
-    if (boss.act === "attack") continue
-    for (let i = 0; i < 9; i += 1) {
-      const progress = (i + ((time * 0.08) % 1)) / 9
-      signs
-        .circle(mark - length * (1 - progress), heightAt(progress), 8)
-        .fill(danger(shown))
-    }
+  }
+  // The side platforms are in its way, too.
+  for (const platform of PLATFORMS) {
+    const end = platform.x + (facing > 0 ? platform.width : 0)
+    if (platform.y < top - BOSS.reach || isPast(end)) continue
+    signs.rect(platform.x, platform.y, platform.width, 6).fill(danger(shown))
   }
 }
 
@@ -140,6 +136,22 @@ const drawRock = (signs: Graphics, x: number, y: number, turn: number) => {
     .fill(COLORS.stone)
 }
 
+/** A platform is no shelter: it is marked until the stone has gone through. */
+const markPlatforms = (
+  signs: Graphics,
+  x: number,
+  /** How far down the stone is. */
+  down: number,
+  shown: number,
+) => {
+  for (const platform of PLATFORMS) {
+    const from = Math.max(platform.x, x - STONE.reach)
+    const to = Math.min(platform.x + platform.width, x + STONE.reach)
+    if (to <= from || down > platform.y) continue
+    signs.rect(from, platform.y, to - from, 6).fill(danger(shown))
+  }
+}
+
 /** The columns that stones will fall in, and the stones as they come loose. */
 const drawColumns = (
   signs: Graphics,
@@ -157,13 +169,7 @@ const drawColumns = (
       .fill(danger((0.1 + 0.08 * Math.sin(time * 0.5)) * shown))
       .rect(x - STONE.reach, FLOOR, width, 10)
       .fill(danger(shown))
-    // A platform is no shelter: it is marked on that, too.
-    for (const platform of PLATFORMS) {
-      const from = Math.max(platform.x, x - STONE.reach)
-      const to = Math.min(platform.x + platform.width, x + STONE.reach)
-      if (to <= from) continue
-      signs.rect(from, platform.y, to - from, 6).fill(danger(shown))
-    }
+    markPlatforms(signs, x, 0, shown)
     const shaken = Math.sin(time * 1.9 + column) * 3 * progress
     drawRock(
       signs,
@@ -230,7 +236,7 @@ export const createSigns = () => {
         const progress = 1 - boss.stepsLeft / signSteps(boss)
         const shown = smooth(progress * 5)
         if (isBounding(boss)) {
-          drawBounds(view, boss, time, isSign ? shown : 1)
+          drawBounds(view, boss, isSign ? shown : 1)
         } else if (isSign && boss.attack === "roll") {
           drawLane(view, boss, time, shown)
         }
@@ -263,6 +269,7 @@ export const createSigns = () => {
         view
           .rect(x - STONE.reach, FLOOR, 2 * STONE.reach, 10)
           .fill(COLORS.danger)
+        markPlatforms(view, x, y, 1)
         const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }

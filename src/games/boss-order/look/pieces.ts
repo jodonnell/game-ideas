@@ -177,7 +177,8 @@ export const createPieces = () => {
       if (shut > 0) {
         pupil
           .poly(lidShape({ x: 0, y: 0 }, EYE.reach + 1, shut, 0))
-          .fill(COLORS.stoneDark)
+          .fill(COLORS.stoneLight)
+          .stroke({ color: COLORS.outline, width: 4, join: "round" })
       }
     },
   }
