@@ -10,6 +10,8 @@ import { createLabel } from "./words"
 
 /** Nothing is built and nothing painted for so long before it is said. */
 const QUIET_SECONDS = 12
+/** How long a beginner may think before being told what to do. */
+const STUCK_SECONDS = 7
 
 /** Rows for the words, the nearest to what they are about first. */
 const ROWS_FOR_WORDS = [3, 5.5, 9, 11, 14.5]
@@ -81,8 +83,8 @@ export const createHints = () => {
   let pointer: State["pointer"] = null
   /** Whether they play without a mouse. */
   let hasKeys = false
-  /** Whether nothing has been built or painted for a while. */
-  const isQuiet = (factory: Factory, { seconds }: Moment) => {
+  /** For how long nothing has been built or painted. */
+  const quietFor = (factory: Factory, { seconds }: Moment) => {
     const isSame =
       last?.things.every(
         (thing, cell) => thing?.kind === factory.things[cell]?.kind,
@@ -90,7 +92,7 @@ export const createHints = () => {
       last.parts.every((part, i) => part.filled === factory.parts[i].filled)
     if (!isSame) quietSince = seconds
     last = factory
-    return seconds - quietSince > QUIET_SECONDS
+    return seconds - quietSince
   }
 
   return {
@@ -100,8 +102,10 @@ export const createHints = () => {
       if (push.x !== 0 || push.y !== 0) hasKeys = true
       if (state.pointer !== pointer) hasKeys = false
       pointer = state.pointer
-      const isLong = isQuiet(state.factory, moment)
-      const hint = hintFor(state, hasKeys) ?? (isLong ? nudgeFor(state) : null)
+      const quiet = quietFor(state.factory, moment)
+      const hint =
+        hintFor(state, hasKeys, quiet > STUCK_SECONDS) ??
+        (quiet > QUIET_SECONDS ? nudgeFor(state) : null)
       const isSame = hint?.words === shown?.words
       hints.alpha = ease(hints.alpha, hint && isSame ? 1 : 0, 0.12, moment)
       // The last one goes before the next one comes.

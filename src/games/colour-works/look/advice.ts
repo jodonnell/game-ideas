@@ -110,10 +110,14 @@ const paintInto = (
   return thing && thing.kind !== "belt" ? thing.colour : null
 }
 
-/** What to do next, for a player who has never mixed anything. */
+/**
+ * What to do next, for a player who has never mixed anything. That blue and yellow
+ * make green they may find out, but not if they are stuck.
+ */
 export const hintFor = (
   { factory, drag }: State,
   hasKeys: boolean,
+  isStuck: boolean,
 ): Hint | null => {
   const { things, parts } = factory
   const isFed = (part: number) => feedsOf(things, inletOf(part)).length > 0
@@ -140,6 +144,11 @@ export const hintFor = (
     thing?.kind === "mixer" ? thing.colour : null,
   )
   const isMixing = mixes.some((mix) => mix !== null)
+  if (!isStuck) {
+    if (feedsOf(things, mixer).length > 0) return null
+    const click = centreOf(mixer)
+    return { words: "Lead two paints into it", lines: [], click }
+  }
   if (!isMixing && feedsOf(things, mixer).length < 2) {
     const paints = feedsOf(things, mixer).map((side) =>
       paintInto(things, mixer, side),
