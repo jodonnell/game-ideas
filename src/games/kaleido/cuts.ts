@@ -5,7 +5,7 @@ export type Way =
   | "straight"
   /** Round and in, all the same way */
   | "swirls"
-  /** Round and in, each row the other way than the last */
+  /** Round and in, one way on one beat and the other way on the next */
   | "sways"
   /** A leap on each beat */
   | "leaps"

@@ -211,7 +211,7 @@ export const createView = (field: Container): View<State> => {
     splinters.burst({ at, count: 18, speed: 7, size: 10, color: "#ffb13d" })
     bloom(40, 14)
     punch = 1
-    const part = lasted / Math.max(best, lasted)
+    const part = lasted / best
     share
       .clear()
       .circle(0, 0, SHARE)

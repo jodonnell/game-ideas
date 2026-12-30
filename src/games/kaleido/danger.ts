@@ -28,8 +28,6 @@ const facetsOf = (arrives: number, before: number, time: number) => {
 /** Shapes fade in here, a little further out than the screen is high. */
 const BEGINS = 480
 const GROWN = 410
-/** What can't hit any more shrinks away over this distance. */
-const SHRINKS = 16
 
 type Drawing = Readonly<{
   /** In steps. It may be between two of them. */
@@ -48,8 +46,7 @@ type Row = Readonly<{
   /** Its points, from left to right: from 0 at `from`, to 1 at `to`. */
   front: readonly number[]
   back: readonly number[]
-  /** How much of its size it still has, and how much of it is to be seen: 0 to 1. */
-  grown: number
+  /** How much of it is to be seen, from 0 to 1. */
   alpha: number
   facets: readonly Color[]
 }>
@@ -57,13 +54,13 @@ type Row = Readonly<{
 const drawStone = (
   graphics: Graphics,
   angle: number,
-  { from, to, front, back, grown, alpha, facets }: Row,
+  { from, to, front, back, alpha, facets }: Row,
   { hasHit }: Drawing,
 ) => {
   const half = angleOf(SECTOR) / 2
   const last = front.length - 1
   const at = (i: number, along: number) => {
-    const radius = from + (to - from) * (0.5 + (along - 0.5) * grown)
+    const radius = from + (to - from) * along
     return pointAt(angle + ((2 * i) / last - 1) * half, radius)
   }
   const fronts = front.map((along, i) => at(i, along))
@@ -141,13 +138,10 @@ export const drawShape = (
   const larger = Math.max(1, 1 + 0.5 * (points / ORBIT - 1))
   const long = DEPTH + (larger - 1) * 2 * CUT
   const to = from + long * (cut.long + (1 - cut.long) * isPlain)
-  const grown = Math.min(1, 1 - (ORBIT - 8 - to) / SHRINKS)
-  if (grown <= 0.02) return
   const row = {
     from,
     to,
     ...cutOnTheWay(cut, isPlain),
-    grown,
     alpha: Math.min(1, (BEGINS - points) / (BEGINS - GROWN)),
     facets: facetsOf(shape.arrives, drawing.before, drawing.time),
   }
