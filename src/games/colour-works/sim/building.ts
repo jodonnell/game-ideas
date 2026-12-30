@@ -300,6 +300,13 @@ export const dragTo = (laid: Laid, cell: number): Laid => {
   }
 }
 
+/** Where a line that is being laid leads into another, so that it can wait. */
+export const joinOf = (drag: Drag) => {
+  const way = wayOf(drag)
+  const last = drag.path[drag.path.length - 1]
+  return way && last.was ? { cell: last.cell, side: opposite(way) } : null
+}
+
 /** Turns the end of a line to a mixer or an inlet beside it, if it leads nowhere. */
 export const endDrag = ({ things, drag }: Laid): Things => {
   const cell = endOf(drag)

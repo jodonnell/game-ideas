@@ -7,6 +7,7 @@ import {
   click,
   dragTo,
   endDrag,
+  joinOf,
   restore,
   type Drag,
 } from "./building"
@@ -195,7 +196,7 @@ export const step = (state: State, input: GameInput): State => {
   const isOver = isAllPainted(built.factory)
   return {
     ...built,
-    factory: flow(built.factory),
+    factory: flow(built.factory, built.drag && joinOf(built.drag)),
     steps: isOver ? built.steps : built.steps + 1,
   }
 }

@@ -232,14 +232,19 @@ const sidesAfter = (side: Side) => {
   return [...SIDES.slice(first), ...SIDES.slice(0, first)]
 }
 
+/** Where nothing goes in, for as long as a line that leads there is being laid. */
+type Gate = Readonly<{ cell: number; side: Side }>
+
 /** The factory after one more step. */
-export const flow = (factory: Factory): Factory => {
+export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
   const things = factory.things.map((thing, cell) =>
     work(factory.things, thing, cell),
   )
 
   const ready = (cell: number, side: Side) =>
-    readyAt(next(things, cell, side), opposite(side))
+    gate?.cell === cell && gate.side === side
+      ? null
+      : readyAt(next(things, cell, side), opposite(side))
   /** Takes what is ready to come into a cell by a side, if anything is. */
   const take = (cell: number, side: Side): Colour | null => {
     const source = neighbour(cell, side)

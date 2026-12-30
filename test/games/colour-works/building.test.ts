@@ -379,6 +379,36 @@ describe("a drag over other belts", () => {
     }
   })
 
+  it("brings no paint into a belt before it is let go", () => {
+    const running = play(
+      drag(START, SHORE, at(12, 2)),
+      ...Array(2 * BELT_STEPS).fill({}),
+    )
+    const other = drag(START, at(9, 6), at(14, 6))
+    const things = running.factory.things.map(
+      (thing, cell) => thing ?? other.factory.things[cell],
+    )
+    const both = { ...running, factory: { ...running.factory, things } }
+    const target = at(11, 6)
+    const held = play(
+      both,
+      { pointer: centreOf(at(12, 2)), primary: PRESS },
+      { pointer: centreOf(at(11, 4)), primary: HOLD },
+      ...Array(20 * BELT_STEPS).fill({
+        pointer: centreOf(target),
+        primary: HOLD,
+      }),
+    )
+    const blobs = ({ factory }: State) => {
+      const thing = factory.things[target]
+      return thing?.kind === "belt" ? thing.lanes[0].blobs.length : 0
+    }
+    expect(blobs(held)).toBe(0)
+    const pointer = centreOf(target)
+    const letGo = play(held, { pointer, primary: LET_GO }, {}, {})
+    expect(blobs(letGo)).toBeGreaterThan(0)
+  })
+
   it("puts back what it crossed when it goes back", () => {
     const state = drag(row, at(11, 3), at(11, 7), at(11, 4))
     expect(read(state, middle)).toBe("belt right")
