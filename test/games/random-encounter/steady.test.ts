@@ -43,7 +43,8 @@ describe("a slime that took a row of light blows", () => {
     const enemies = slow.enemies.map((each) => ({ ...each, rest: 1000 }))
     const start = { ...slow, calm: 0, enemies }
     const hurt = until(start, ({ player }) => player.act === "stunned", LIGHT)
-    expect(hurt.enemies[0].health).toBeGreaterThan(0)
+    // Before it is beaten, and the next ones come
+    expect(hurt.fight).toBe(start.fight)
   })
 
   it("but not whoever ends the row with a heavy one", () => {
