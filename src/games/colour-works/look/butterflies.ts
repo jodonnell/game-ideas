@@ -42,7 +42,7 @@ const createButterfly = (part: number) => {
       const flap = 0.35 + 0.65 * Math.abs(Math.sin(seconds * 11 + part))
       wings[0].scale.x = flap
       wings[1].scale.x = -flap
-      for (const each of wings) each.tint = fade(paints[part], 0xffffff, 0.5)
+      for (const each of wings) each.tint = fade(paints[part], 0xffffff, 0.72)
     },
   }
 }
