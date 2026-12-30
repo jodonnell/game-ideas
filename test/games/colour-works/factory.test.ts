@@ -10,7 +10,6 @@ import {
 import {
   belt,
   BELT_STEPS,
-  crossing,
   EMPTY,
   flow,
   forked,
@@ -70,6 +69,15 @@ const run = (factory: Factory, steps: number) => {
 
 const coloursAt = (factory: Factory, cell: number) =>
   blobsAt(factory, cell).map(({ colour }) => colour)
+
+/** A belt that goes straight over another. */
+const crossing = (under: Side, over: Side): Belt => ({
+  kind: "belt",
+  lanes: [
+    { to: under, fork: null, blobs: [] },
+    { to: over, fork: null, blobs: [] },
+  ],
+})
 
 /** Long enough for all to be full that will ever be. */
 const LONG = 20 * PUMP_STEPS

@@ -100,13 +100,6 @@ export const belt = (to: Side): Belt => ({
   kind: "belt",
   lanes: [{ to, fork: null, blobs: [] }],
 })
-export const crossing = (under: Side, over: Side): Belt => ({
-  kind: "belt",
-  lanes: [
-    { to: under, fork: null, blobs: [] },
-    { to: over, fork: null, blobs: [] },
-  ],
-})
 export const mixer = (to: Side): Mixer => ({
   kind: "mixer",
   to,

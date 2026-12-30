@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { BLUE } from "@/src/games/colour-works/sim/colour"
+import { BLUE, YELLOW, type Colour } from "@/src/games/colour-works/sim/colour"
 import {
   BELT_STEPS,
   flow,
@@ -748,6 +748,21 @@ describe("undoing", () => {
     )
     expect(count(swept)).toBe(0)
     expect(count(undo(swept))).toBe(count(line))
+  })
+
+  it("takes back the paint that a line brought into others", () => {
+    const y = rowOf(inletOf(1))
+    const wait = Array(20 * BELT_STEPS).fill({})
+    const line = play(drag(START, at(6, 1), at(9, y), inletOf(1)), ...wait)
+    const from = cells.find((cell) => lakeBeside(cell) === YELLOW)!
+    const mixed = play(drag(line, from, at(12, y + 2), at(12, y)), ...wait)
+    const has = ({ factory }: State, paint: Colour) =>
+      cells.some((cell) =>
+        blobsAt(factory, cell).some(({ colour }) => colour === paint),
+      )
+    expect(has(mixed, YELLOW)).toBe(true)
+    expect(has(undo(mixed), YELLOW)).toBe(false)
+    expect(has(undo(mixed), BLUE)).toBe(true)
   })
 
   it("remembers nothing of a hand that changed nothing", () => {

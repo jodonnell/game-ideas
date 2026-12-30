@@ -470,8 +470,37 @@ const exitsOf = (thing: Thing | null): string => {
   return `${thing?.kind} ${ways.join()}`
 }
 
-/** Puts back what stood there before, but leaves the paint on what stayed. */
-export const restore = (things: Things, before: Things): Things =>
-  before.map((thing, cell) =>
-    exitsOf(thing) === exitsOf(things[cell]) ? things[cell] : thing,
+/** The cells that paint goes through from some others on, without those. */
+const downFrom = (things: Things, starts: readonly number[]) => {
+  const found = new Set<number>()
+  const way = [...starts]
+  for (const cell of way) {
+    const thing = things[cell]
+    const exits = thing?.kind === "belt" ? thing.lanes : thing ? [thing] : []
+    for (const side of SIDES) {
+      const ahead = neighbour(cell, side)
+      const isOut = exits.some((exit) =>
+        "fork" in exit ? hasWay(exit, side) : exit.to === side,
+      )
+      if (!isOut || ahead === null || found.has(ahead)) continue
+      if (!isTaken(things, cell, side)) continue
+      found.add(ahead)
+      way.push(ahead)
+    }
+  }
+  return found
+}
+
+/**
+ * Puts back what stood there before. The paint goes on, but for what is on the
+ * way from the things that go now: they may have brought it.
+ */
+export const restore = (things: Things, before: Things): Things => {
+  const isOther = (cell: number) =>
+    exitsOf(before[cell]) !== exitsOf(things[cell])
+  const gone = things.flatMap((_, cell) => (isOther(cell) ? [cell] : []))
+  const touched = downFrom(things, gone)
+  return before.map((thing, cell) =>
+    isOther(cell) || touched.has(cell) ? thing : things[cell],
   )
+}
