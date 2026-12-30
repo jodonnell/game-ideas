@@ -17,36 +17,17 @@ const sound =
     }
   }
 
-/** Many short tones of any pitch are nearly a noise: something breaks. */
-const crunch = (count: number, seconds: number) => {
-  for (let i = 0; i < count; i += 1) {
-    const from = 180 * 14 ** Math.random()
-    const length = seconds * (0.3 + Math.random())
-    playSound({
-      from,
-      to: from * 0.4,
-      seconds: length,
-      volume: 0.03,
-      wave: "sawtooth",
-    })
+/** The same, and many short tones of any pitch, nearly a noise: something breaks. */
+const crunch =
+  (count: number, seconds: number, ...tones: readonly Tone[]) =>
+  () => {
+    for (let i = 0; i < count; i += 1) {
+      const from = 180 * 14 ** Math.random()
+      const length = seconds * (0.3 + Math.random())
+      sound([from, from * 0.4, length, 0.03, "sawtooth"])()
+    }
+    sound(...tones)()
   }
-}
-
-const thud = sound(
-  [145, 48, 0.36, 0.42, "sine"],
-  [320, 60, 0.14, 0.11, "square"],
-  [2200, 300, 0.05, 0.06, "sawtooth"],
-)
-const boom = sound(
-  [145, 36, 0.5, 0.5, "sine"],
-  [420, 50, 0.26, 0.12, "sawtooth"],
-  [1800, 120, 0.12, 0.06, "square"],
-)
-const thunder = sound(
-  [190, 30, 1, 0.5, "sine"],
-  [95, 40, 1.2, 0.22],
-  [520, 40, 0.4, 0.1, "sawtooth"],
-)
 
 /** Which step, which pitch, and how long */
 const TUNE = [
@@ -70,27 +51,35 @@ export const SOUNDS = {
     [1400, 500, 0.03, 0.07, "sawtooth"],
     [190, 65, 0.09, 0.17, "sine"],
   ),
-  kick() {
-    crunch(3, 0.05)
-    sound(
-      [170, 55, 0.16, 0.34, "sine"],
-      [300, 90, 0.09, 0.12, "square"],
-      [1700, 420, 0.04, 0.06, "sawtooth"],
-    )()
-  },
-  heavy() {
-    crunch(5, 0.09)
-    thud()
-  },
+  kick: crunch(
+    3,
+    0.05,
+    [170, 55, 0.16, 0.34, "sine"],
+    [300, 90, 0.09, 0.12, "square"],
+    [1700, 420, 0.04, 0.06, "sawtooth"],
+  ),
+  heavy: crunch(
+    5,
+    0.09,
+    [145, 48, 0.36, 0.42, "sine"],
+    [320, 60, 0.14, 0.11, "square"],
+    [2200, 300, 0.05, 0.06, "sawtooth"],
+  ),
   /** Somebody flies into another. */
-  crash() {
-    crunch(9, 0.22)
-    boom()
-  },
-  lastBlow() {
-    crunch(12, 0.4)
-    thunder()
-  },
+  crash: crunch(
+    9,
+    0.22,
+    [145, 36, 0.5, 0.5, "sine"],
+    [420, 50, 0.26, 0.12, "sawtooth"],
+    [1800, 120, 0.12, 0.06, "square"],
+  ),
+  lastBlow: crunch(
+    12,
+    0.4,
+    [190, 30, 1, 0.5, "sine"],
+    [95, 40, 1.2, 0.22],
+    [520, 40, 0.4, 0.1, "sawtooth"],
+  ),
   block: sound(
     [900, 760, 0.14, 0.07, "square"],
     [1350, 1180, 0.2, 0.12],
@@ -127,19 +116,15 @@ export const SOUNDS = {
   ),
   /** The hand in the menu goes on. */
   choose: sound([1050, 1050, 0.04, 0.05, "square"]),
-  breakMenu() {
-    crunch(6, 0.14)
-    sound([260, 70, 0.2, 0.2, "sine"])()
-  },
+  breakMenu: crunch(6, 0.14, [260, 70, 0.2, 0.2, "sine"]),
   startled: sound([880, 1760, 0.12, 0.12, "square"]),
   /** The winner's tune, note by note. After the last fight, it is played to its end. */
   fanfare(step: number, isWhole: boolean) {
     const note = TUNE.find(([at]) => at === step)
     if (!note || (!isWhole && step > SHORT)) return
     const [, pitch, seconds] = note
-    playSound({ from: pitch, to: pitch, seconds, volume: 0.09, wave: "square" })
     const low = pitch / 2
-    playSound({ from: low, to: low, seconds, volume: 0.12 })
+    sound([pitch, pitch, seconds, 0.09, "square"], [low, low, seconds, 0.12])()
   },
   beaten: sound(
     [220, 110, 1.2, 0.12],
