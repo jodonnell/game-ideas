@@ -14,7 +14,16 @@ const DARK = 0x33343a
 const SPACE = 7
 
 /** How long a player is left to see for themselves what is missing. */
-const THINK_SECONDS = 7
+const THINK_SECONDS = 5
+/** How long a bubble stays when no more of the wrong colour comes. */
+const STAY_SECONDS = 4
+/** Colours that are off by less are hard to tell apart by eye. */
+const NEAR = 0.2
+
+const isNear = (a: Colour, b: Colour) =>
+  Math.abs(a.red - b.red) < NEAR &&
+  Math.abs(a.yellow - b.yellow) < NEAR &&
+  Math.abs(a.blue - b.blue) < NEAR
 
 /**
  * Comes out over an inlet that got a wrong colour. It holds that against the one
@@ -33,7 +42,11 @@ const createAdvice = (wants: Colour) => {
   /** Sets what is in the row one after another, and the bubble around it. */
   const arrange = (wrong: Colour, isTold: boolean) => {
     const lacks = isTold ? lackOf(wrong, wants) : []
-    words.text = isTold ? "needs more" : "is not"
+    words.text = !isTold
+      ? "is not"
+      : isNear(wrong, wants)
+        ? "needs a bit more"
+        : "needs more"
     goal.visible = !isTold
     got.tint = paintOf(wrong)
     drops.forEach((drop, i) => {
@@ -58,17 +71,22 @@ const createAdvice = (wants: Colour) => {
   bubble.position.set(8, -36)
   let shown: Colour | null = null
   let since = 0
+  let cameAt = 0
   let isTold = false
   return {
     bubble,
-    draw(wrong: Colour | null, moment: Moment) {
-      out = ease(out, wrong ? 1 : 0, 0.15, moment)
+    draw(wrong: Colour | null, isComing: boolean, moment: Moment) {
+      if (isComing || wrong !== shown) cameAt = moment.seconds
+      const isFresh = moment.seconds - cameAt < STAY_SECONDS
+      out = ease(out, wrong && isFresh ? 1 : 0, 0.15, moment)
       bubble.visible = out > 0.02
       bubble.scale.set(out)
       // Each blob is a new object, but the same paint is no new try.
       const isNew = wrong && (!shown || paintOf(wrong) !== paintOf(shown))
       if (isNew) since = moment.seconds
-      const isLate = moment.seconds - since > THINK_SECONDS
+      const isLate =
+        wrong !== null &&
+        (isNear(wrong, wants) || moment.seconds - since > THINK_SECONDS)
       if (wrong && (isNew || isLate !== isTold)) arrange(wrong, isLate)
       shown = wrong
       isTold = isLate
@@ -77,18 +95,18 @@ const createAdvice = (wants: Colour) => {
 }
 
 const createInlet = (part: number) => {
-  const { id, wants } = PARTS[part]
+  const { id, wants, amount } = PARTS[part]
   const colour = paintOf(wants)
   const inlet = new Container()
   inlet.position.copyFrom(centreOf(inletOf(part)))
   const plate = new Graphics()
-    .roundRect(-CELL / 2, -22, 92, 48, 11)
+    .roundRect(-CELL / 2, -19, 92, 42, 11)
     .fill({ color: 0x000000, alpha: 0.2 })
-    .roundRect(-CELL / 2, -25, 92, 48, 11)
+    .roundRect(-CELL / 2, -22, 92, 42, 11)
     .fill(0xb9b4a8)
-    .roundRect(-CELL / 2 + 2, -23, 88, 44, 9)
+    .roundRect(-CELL / 2 + 2, -20, 88, 38, 9)
     .fill(0xf0ede6)
-    .roundRect(-CELL / 2 - 2, -17, 24, 34, 6)
+    .roundRect(-CELL / 2 - 2, -18, 24, 34, 6)
     .fill(DARK)
   const icon = drawIcon(id, colour, 32)
   icon.position.set(50, -1)
@@ -96,20 +114,24 @@ const createInlet = (part: number) => {
   blob.tint = colour
   blob.position.set(17, -1)
   const advice = createAdvice(wants)
+  /** It fills up with the part. */
+  const gauge = new Graphics().rect(0, -30, 20, 30).fill(0xffffff)
+  gauge.position.set(-20, 14)
+  let level = 0
   const cross = new Graphics()
     .moveTo(-5, -5)
     .lineTo(5, 5)
     .moveTo(5, -5)
     .lineTo(-5, 5)
     .stroke({ width: 4, color: 0xffffff, cap: "round" })
-  cross.x = -9
+  cross.position.set(-10, -1)
   const tick = new Graphics()
     .moveTo(-6, 0)
     .lineTo(-2, 5)
     .lineTo(7, -6)
     .stroke({ width: 4, color: 0xffffff, cap: "round", join: "round" })
-  tick.x = -8
-  inlet.addChild(plate, blob, icon, tick, cross)
+  tick.position.set(-10, -1)
+  inlet.addChild(plate, gauge, blob, icon, tick, cross)
   advice.bubble.position.x += inlet.x
   advice.bubble.position.y += inlet.y
   let filled = 0
@@ -118,9 +140,16 @@ const createInlet = (part: number) => {
     inlet,
     bubble: advice.bubble,
     draw(factory: Factory, moment: Moment) {
-      const { wrong } = factory.parts[part]
+      const { wrong, paint } = factory.parts[part]
+      level = ease(level, factory.parts[part].filled / amount, 0.12, moment)
+      gauge.scale.y = level
+      gauge.tint = paintOf(paint)
       const isDone = isPainted(factory, part)
-      advice.draw(wrong, moment)
+      const before = factory.things[inletOf(part) - 1]
+      const isComing =
+        before?.kind === "belt" &&
+        before.lanes.some(({ blobs }) => blobs.length > 0)
+      advice.draw(wrong, isComing, moment)
       cross.visible = wrong !== null && !isDone
       tick.visible = isDone
       // It swallows each blob of the right colour.
