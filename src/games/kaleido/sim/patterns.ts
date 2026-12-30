@@ -32,23 +32,22 @@ const GENTLE: readonly Pattern[] = [
   {
     name: "one side, then the other",
     rows: [
-      { beat: 0, blocked: arc(-2, 2) },
-      { beat: 2, blocked: arc(4, 8) },
+      { beat: 0, blocked: arc(-1, 1) },
+      { beat: 2, blocked: arc(5, 7) },
     ],
   },
   {
     name: "from two sides",
     rows: [
-      { beat: 0, blocked: [...arc(0, 1), ...arc(6, 7)] },
-      { beat: 2, blocked: [...arc(3, 4), ...arc(9, 10)] },
+      { beat: 0, blocked: [0, 6] },
+      { beat: 2, blocked: [3, 9] },
     ],
   },
   {
-    name: "a closing side",
+    name: "one side, then beside it",
     rows: [
       { beat: 0, blocked: arc(-1, 1) },
-      { beat: 1, blocked: arc(1, 3) },
-      { beat: 2, blocked: arc(3, 5) },
+      { beat: 2, blocked: arc(2, 4) },
     ],
   },
 ]
