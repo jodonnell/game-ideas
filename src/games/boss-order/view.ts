@@ -2,7 +2,7 @@ import { Graphics, type Container } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { FLOOR, PLATFORMS } from "./sim/arena"
-import { BOSS } from "./sim/boss"
+import { BOSS, isAngry } from "./sim/boss"
 import { PLAYER } from "./sim/player"
 import { COLUMN_WIDTH, COLUMNS, isMarked, STONE } from "./sim/stones"
 import { WAVE } from "./sim/waves"
@@ -59,6 +59,7 @@ export const createView = (field: Container): View<State> => {
         between(before.boss.y, now.boss.y, alpha),
       )
       boss.rotation = boss.x / BOSS.reach
+      boss.tint = isAngry(now.boss) ? "#ff8a70" : "white"
       boss.visible = now.boss.health > 0
       bullets.clear()
       for (const { x, y } of now.bullets) {

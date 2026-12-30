@@ -5,6 +5,7 @@ import {
   BOSS,
   hasLoosened,
   hasSlammed,
+  isAngry,
   isInBoss,
   newBoss,
   stepBoss,
@@ -24,7 +25,7 @@ import { fallOn, STONE, stonesFrom } from "./stones"
 import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 
 /** How long everything stands still, so that a heavy blow is felt. */
-export const STOP_STEPS = { hurt: 8, end: 24 } as const
+export const STOP_STEPS = { hurt: 8, angry: 20, end: 24 } as const
 
 export type State = Readonly<{
   /** How long the fight took so far. */
@@ -55,12 +56,17 @@ const shootOn = (state: State): State => {
   const { player, boss } = state
   const flying = flyOn(state.bullets)
   const missed = flying.filter((bullet) => !isInBoss(bullet, boss))
-  const health = Math.max(0, boss.health - (flying.length - missed.length))
-  const hasFired = player.untilShot === FIRE_STEPS
+  const hits = flying.length - missed.length
+  const struck = { ...boss, health: Math.max(0, boss.health - hits) }
+  const turnsAngry = isAngry(struck) && !isAngry(boss)
   return {
     ...state,
-    boss: { ...boss, health },
-    bullets: hasFired ? [...missed, bulletFrom(player)] : missed,
+    stopped: turnsAngry ? STOP_STEPS.angry : state.stopped,
+    boss: struck,
+    bullets:
+      player.untilShot === FIRE_STEPS
+        ? [...missed, bulletFrom(player)]
+        : missed,
   }
 }
 

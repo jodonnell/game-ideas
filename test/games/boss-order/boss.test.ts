@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   BOSS,
+  isAngry,
   newBoss,
   signSteps,
   stepBoss,
@@ -15,7 +16,12 @@ import {
   isMarked,
 } from "@/src/games/boss-order/sim/stones"
 import { PLAYER } from "@/src/games/boss-order/sim/player"
-import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
+import {
+  begin,
+  step,
+  STOP_STEPS,
+  type State,
+} from "@/src/games/boss-order/sim/rules"
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
@@ -37,7 +43,7 @@ const about = (attack: Attack, health: number = BOSS.health): State => {
     health,
     act: "sign",
     attack,
-    stepsLeft: signSteps({ ...start.boss, health }),
+    stepsLeft: signSteps(start.boss),
     facing: -1,
   }
   return { ...start, boss }
@@ -254,6 +260,63 @@ describe("the order of its attacks", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       expect(new Set(firstAttacks(seed, 4)).size).toBe(3)
     }
+  })
+})
+
+describe("the boss below half its health", () => {
+  const low = BOSS.health / 2 - 1
+
+  /** What it does from the beginning of a sign until it rests. */
+  const doings = (start: State) => {
+    const boss: Boss[] = []
+    let now = start.boss
+    while (now.act !== "rest") {
+      boss.push(now)
+      now = stepBoss(now, FIELD.width / 4)
+    }
+    return boss
+  }
+  const signs = (start: State) =>
+    doings(start).filter(
+      ({ act }, i, all) => act === "sign" && all[i - 1]?.act !== "sign",
+    )
+
+  it.each(["roll", "leap", "stones"] as const)(
+    "does its %s twice, each after a sign",
+    (attack) => {
+      expect(signs(about(attack))).toHaveLength(1)
+      const both = signs(about(attack, low))
+      expect(both.map((each) => each.attack)).toEqual([attack, attack])
+      expect(both[1].stepsLeft).toBeGreaterThan(0)
+    },
+  )
+
+  it("rolls back the way it came", () => {
+    const [there, back] = signs(about("roll", low))
+    expect(back.facing).toBe(-there.facing)
+  })
+
+  it("brings down the second stones where the first didn't fall", () => {
+    const [first, second] = signs(about("stones", low))
+    expect(second.marksOdd).toBe(!first.marksOdd)
+  })
+
+  it("is shorter between its attacks", () => {
+    const restOf = (health: number) => {
+      let { boss } = about("roll", health)
+      while (boss.act !== "rest") boss = stepBoss(boss, 0)
+      return boss.stepsLeft
+    }
+    expect(restOf(low)).toBeLessThan(restOf(BOSS.health))
+  })
+
+  it("stops everything for a moment as it begins", () => {
+    const start = begin(1)
+    const boss = { ...start.boss, health: BOSS.health / 2 + 1 }
+    let now = step({ ...start, boss }, { ...NO_INPUT, use: jump.primary })
+    while (now.boss.health > BOSS.health / 2) now = step(now, NO_INPUT)
+    expect(isAngry(now.boss)).toBe(true)
+    expect(now.stopped).toBe(STOP_STEPS.angry)
   })
 })
 

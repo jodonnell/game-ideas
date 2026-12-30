@@ -6,7 +6,10 @@ import { betweenWalls, FLOOR } from "./arena"
 export const BOSS = { reach: 70, health: 120 } as const
 
 const REST_STEPS = 55
+const ANGRY_REST_STEPS = 34
 const SIGN_STEPS = 46
+/** The second sign of the same attack is shorter: one knows what comes. */
+const SIGN_AGAIN_STEPS = 32
 const ROLL_SPEED = 640 / STEPS_PER_SECOND
 
 const LEAP_STEPS = 52
@@ -27,6 +30,8 @@ export type Boss = Readonly<{
   act: "rest" | "sign" | "attack"
   /** The attack that it does, or did last. */
   attack: Attack | null
+  /** It does the same attack for the second time. */
+  isAgain: boolean
   /** What it does before it does anything again. */
   toCome: readonly Attack[]
   /** How long it still rests, gives its sign, or goes on with its attack. */
@@ -45,6 +50,7 @@ export const newBoss = (x: number, seed: number): Boss => ({
   health: BOSS.health,
   act: "rest",
   attack: null,
+  isAgain: false,
   toCome: [],
   stepsLeft: REST_STEPS,
   facing: -1,
@@ -56,19 +62,37 @@ export const newBoss = (x: number, seed: number): Boss => ({
 export const isInBoss = ({ x, y }: Vector, boss: Boss) =>
   Math.hypot(x - boss.x, y - boss.y) < BOSS.reach
 
-/** How long its signs are to be seen. */
-export const signSteps = (_boss: Boss) => SIGN_STEPS
+/** Below half its health, it does each attack twice, and rests less. */
+export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
+
+/** How long its sign is to be seen. */
+export const signSteps = ({ isAgain }: Pick<Boss, "isAgain">) =>
+  isAgain ? SIGN_AGAIN_STEPS : SIGN_STEPS
 
 const goTo = (boss: Boss, x: number): Boss => ({
   ...boss,
   x: betweenWalls(x, BOSS.reach),
 })
 
-const beginRest = (boss: Boss): Boss => ({
+/** The other way than the first time, or into the columns that were free. */
+const beginAgain = (boss: Boss): Boss => ({
   ...boss,
-  act: "rest",
-  stepsLeft: REST_STEPS,
+  act: "sign",
+  isAgain: true,
+  stepsLeft: signSteps({ isAgain: true }),
+  facing: boss.facing === 1 ? -1 : 1,
+  marksOdd: !boss.marksOdd,
 })
+
+const endAttack = (boss: Boss): Boss =>
+  isAngry(boss) && !boss.isAgain
+    ? beginAgain(boss)
+    : {
+        ...boss,
+        act: "rest",
+        isAgain: false,
+        stepsLeft: isAngry(boss) ? ANGRY_REST_STEPS : REST_STEPS,
+      }
 
 /** Towards the player, or away from a wall that it stands against. */
 const wayToRoll = ({ x }: Boss, playerX: number): 1 | -1 => {
@@ -108,7 +132,7 @@ const beginSign = (boss: Boss, playerX: number): Boss => {
 
 const roll = (boss: Boss): Boss => {
   const rolled = goTo(boss, boss.x + boss.facing * ROLL_SPEED)
-  return rolled.x === boss.x ? beginRest(boss) : rolled
+  return rolled.x === boss.x ? endAttack(boss) : rolled
 }
 
 const leap = (boss: Boss): Boss => {
@@ -120,13 +144,13 @@ const leap = (boss: Boss): Boss => {
     x: boss.x + (boss.target - boss.x) / boss.stepsLeft,
     y: FLOOR - BOSS.reach - LEAP_HEIGHT * 4 * progress * (1 - progress),
   }
-  return stepsLeft === 0 ? beginRest(leapt) : leapt
+  return stepsLeft === 0 ? endAttack(leapt) : leapt
 }
 
 const waitForStones = (boss: Boss): Boss =>
   boss.stepsLeft > 0
     ? { ...boss, stepsLeft: boss.stepsLeft - 1 }
-    : beginRest(boss)
+    : endAttack(boss)
 
 const attack = (boss: Boss): Boss => {
   if (boss.attack === "roll") return roll(boss)
