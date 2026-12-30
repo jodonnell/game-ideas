@@ -10,7 +10,7 @@ import { between } from "./motion"
 const PIECES = 9
 const BIT_REACH = 7
 /** Bits are gone after a while: a floor full of them looks dangerous. */
-const BIT_STEPS = 260
+const BIT_STEPS = 100
 const SLAB_REACH = 17
 const GRAVITY = 0.55
 
