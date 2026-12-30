@@ -44,6 +44,17 @@ describe("moving", () => {
     expect(later.player.height).toBeGreaterThan(0)
   })
 
+  it("forgets a jump that was asked for high in the air", () => {
+    const up = push(0, -1)
+    const risen = until(step(begin(1), up), ({ player }) => player.rise <= 0)
+    const landed = until(
+      step(risen, up),
+      ({ player }: State) => player.height === 0,
+    )
+    const later = after(landed, NO_INPUT, STEPS_PER_SECOND / 2)
+    expect(later.player.height).toBe(0)
+  })
+
   it("jumps once for each push", () => {
     const up = push(0, -1)
     const landed = until(
