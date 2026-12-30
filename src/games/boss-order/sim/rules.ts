@@ -3,6 +3,7 @@ import type { GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   BOSS,
+  damageOf,
   hasLoosened,
   hasSlammed,
   isAngry,
@@ -63,8 +64,10 @@ const shootOn = (state: State): State => {
   const { player, boss } = state
   const flying = flyOn(state.bullets)
   const missed = flying.filter((bullet) => !isInBoss(bullet, boss))
-  const hits = flying.length - missed.length
-  const struck = { ...boss, health: Math.max(0, boss.health - hits) }
+  const damage = flying
+    .filter((bullet) => isInBoss(bullet, boss))
+    .reduce((sum, bullet) => sum + damageOf(bullet, boss), 0)
+  const struck = { ...boss, health: Math.max(0, boss.health - damage) }
   const turnsAngry = isAngry(struck) && !isAngry(boss)
   return {
     ...state,

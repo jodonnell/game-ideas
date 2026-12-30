@@ -5,6 +5,10 @@ type Note = Parameters<typeof playSound>[0] & Readonly<{ after?: number }>
 const SOUNDS = {
   shoot: [{ from: 880, to: 260, seconds: 0.07, volume: 0.07 }],
   hit: [{ from: 210, to: 90, seconds: 0.06, wave: "square", volume: 0.05 }],
+  eyeHit: [
+    { from: 1250, to: 300, seconds: 0.14, volume: 0.2 },
+    { from: 200, to: 60, seconds: 0.16, wave: "square", volume: 0.12 },
+  ],
   jump: [{ from: 240, to: 560, seconds: 0.11, wave: "sine", volume: 0.12 }],
   land: [{ from: 130, to: 60, seconds: 0.07, volume: 0.14 }],
   hurt: [

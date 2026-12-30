@@ -26,6 +26,12 @@ export const after = (state: State, input: GameInput, steps: number) => {
   return now
 }
 
+/** A fight in which the boss never comes. */
+export const alone = (): State => {
+  const start = begin(1)
+  return { ...start, boss: { ...start.boss, stepsLeft: Infinity } }
+}
+
 /** A fight in which the boss has come in, and rests. */
 export const begun = (seed = 1): State => {
   let now = begin(seed)

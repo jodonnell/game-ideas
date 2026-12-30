@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { begin, step, type State } from "@/src/games/boss-order/sim/rules"
+import { step, type State } from "@/src/games/boss-order/sim/rules"
 import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   EARLY_STEPS,
@@ -13,6 +13,7 @@ import { NO_INPUT } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   after,
+  alone,
   begun,
   holdJump,
   jump,
@@ -26,12 +27,6 @@ const LONG = 10 * STEPS_PER_SECOND
 
 const right = run(1)
 const left = run(-1)
-
-/** A fight in which the boss never comes. */
-const alone = (): State => {
-  const start = begin(1)
-  return { ...start, boss: { ...start.boss, stepsLeft: Infinity } }
-}
 
 const at = (state: State, x: number, y: number): State => ({
   ...state,

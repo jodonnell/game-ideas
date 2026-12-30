@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import {
   BOSS,
+  EYE,
   hasBounced,
   hasSlammed,
   isAngry,
@@ -18,7 +19,6 @@ import { between, createSpring, smooth } from "./motion"
 const TURN = Math.PI * 2
 /** How long it bursts at the seams, once beaten, before it breaks. */
 export const BREAK_STEPS = 62
-const EYE = { reach: 27, y: -14 } as const
 const TEETH = 4
 const MOUTH = { y: 34, width: 62 } as const
 
@@ -139,7 +139,7 @@ const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
   if (boss.attack === "roll" && boss.act !== "rest") {
     const isGoing = boss.act === "attack"
     return {
-      lid: 0.4,
+      lid: isGoing ? 0.4 : 0.05,
       frown: 0.5,
       gape: 0.35,
       squash: isGoing ? 0 : 0.05,
@@ -270,7 +270,14 @@ export const createBossLook = () => {
           now.stepsLeft === LANDED_STEPS)
       if (hasLanded || hasBounced(before)) squash.set(0.42)
       lit.goTo(0, 0.35)
-      if (now.health < before.health) lit.set(0.25)
+      const damage = before.health - now.health
+      if (damage > 0) lit.set(0.25)
+      if (damage > 1) {
+        // Right in the eye: it winces.
+        lit.set(0.6)
+        lid.set(0.75)
+        squash.set(-0.12)
+      }
       dizzy = Math.max(0, dizzy - 1)
       const hasCrashed =
         before.act === "attack" &&

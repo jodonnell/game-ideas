@@ -3,6 +3,7 @@ import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   BOSS,
   boundMarks,
+  EYE,
   isAngry,
   signSteps,
   stepBoss,
@@ -15,6 +16,7 @@ import {
   COLUMNS,
   isMarked,
 } from "@/src/games/boss-order/sim/stones"
+import { bulletFrom } from "@/src/games/boss-order/sim/bullets"
 import { PLAYER } from "@/src/games/boss-order/sim/player"
 import {
   begin,
@@ -25,7 +27,7 @@ import {
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
+import { alone, begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
 
 const LONG = 5 * STEPS_PER_SECOND
 /** The boss as it begins to give the sign of an attack. */
@@ -408,6 +410,37 @@ describe("the boss below half its health", () => {
     while (now.boss.health > BOSS.health / 2) now = step(now, NO_INPUT)
     expect(isAngry(now.boss)).toBe(true)
     expect(now.stopped).toBe(STOP_STEPS.angry)
+  })
+})
+
+describe("its eye", () => {
+  /** How much one shot takes from it that flies at some height. */
+  const damageAt = (act: Boss["act"], height: number) => {
+    const { boss } = begun()
+    const x = boss.x - EYE.reach
+    const shot = { x, y: boss.y + height, direction: 1 as const }
+    const start: State = {
+      ...begun(),
+      boss: { ...boss, act, attack: "leap", stepsLeft: LONG },
+      bullets: [shot],
+    }
+    return start.boss.health - step(start, NO_INPUT).boss.health
+  }
+
+  it("is a weak spot while it gives a sign, but not otherwise", () => {
+    const elsewhere = damageAt("sign", EYE.y + EYE.reach + 10)
+    expect(damageAt("sign", EYE.y)).toBeGreaterThan(elsewhere)
+    expect(damageAt("rest", EYE.y)).toBe(elsewhere)
+  })
+
+  it("is hit by a jump from the floor, and not by standing there", () => {
+    const { boss, player } = begun()
+    const eye = boss.y + EYE.y
+    const gun = bulletFrom(player).y
+    expect(gun).toBeGreaterThan(eye + EYE.reach)
+    let now = step(alone(), jump)
+    while (now.player.fallSpeed < 0) now = step(now, holdJump)
+    expect(bulletFrom(now.player).y).toBeLessThan(eye - EYE.reach)
   })
 })
 

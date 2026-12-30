@@ -5,6 +5,9 @@ import { FIELD } from "@/src/sim/field"
 import { betweenWalls, FLOOR } from "./arena"
 
 export const BOSS = { reach: 70, health: 120 } as const
+/** `y` is from the middle of the boss. */
+export const EYE = { y: -14, reach: 27 } as const
+const EYE_DAMAGE = 3
 
 const HIGH_UP = -2 * BOSS.reach
 const ENTER_STEPS = 95
@@ -79,6 +82,13 @@ export const newBoss = (x: number, seed: number): Boss => ({
 
 export const isInBoss = ({ x, y }: Vector, boss: Boss) =>
   Math.hypot(x - boss.x, y - boss.y) < BOSS.reach
+
+/** It opens its eye wide as it gives a sign, and can be hit there then. */
+export const hitsEye = ({ y }: Vector, boss: Boss) =>
+  boss.act === "sign" && Math.abs(y - boss.y - EYE.y) < EYE.reach
+
+export const damageOf = (bullet: Vector, boss: Boss) =>
+  hitsEye(bullet, boss) ? EYE_DAMAGE : 1
 
 /** Below half its health, it does each attack twice, and rests less. */
 export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2

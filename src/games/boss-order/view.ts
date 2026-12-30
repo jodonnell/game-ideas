@@ -14,9 +14,11 @@ import { createSparks } from "./look/sparks"
 import { FLOOR, PLATFORMS } from "./sim/arena"
 import {
   BOSS,
+  EYE,
   hasBounced,
   hasSlammed,
   isAngry,
+  hitsEye,
   isInBoss,
   LANDED_STEPS,
 } from "./sim/boss"
@@ -93,8 +95,28 @@ export const createView = (field: Container): View<State> => {
     for (const bullet of flyOn(before.bullets)) {
       if (before.stopped > 0 || !isInBoss(bullet, now.boss)) continue
       if (now.boss.health === before.boss.health) continue
-      sounds.play("hit")
       const { x, y, direction } = bullet
+      const isInEye = hitsEye(bullet, now.boss)
+      sounds.play(isInEye ? "eyeHit" : "hit")
+      if (isInEye) {
+        const eye = { x: now.boss.x, y: now.boss.y + EYE.y }
+        shakeBy(0.4)
+        sparks.burst({
+          ...eye,
+          count: 12,
+          speed: 15,
+          size: 12,
+          life: 26,
+          color: COLORS.eye,
+        })
+        sparks.ring({
+          ...eye,
+          life: 14,
+          size: 80,
+          color: COLORS.eye,
+          width: 14,
+        })
+      }
       const angle = direction > 0 ? Math.PI : 0
       sparks.burst({
         x,
