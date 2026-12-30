@@ -153,25 +153,26 @@ describe("a belt", () => {
     expect(coloursAt(longer, along(next, "right", "right"))).toEqual([RED])
   })
 
-  it("takes from both sides in turn when they join", () => {
+  it("takes from three sides in turn when they join", () => {
     const joined = build(
       [along(MIDDLE, "up", "up"), pump(RED, "down")],
       [along(MIDDLE, "up"), belt("down")],
       [along(MIDDLE, "down", "down"), pump(BLUE, "up")],
       [along(MIDDLE, "down"), belt("up")],
+      [along(MIDDLE, "left", "left"), pump(YELLOW, "right")],
+      [along(MIDDLE, "left"), belt("right")],
       [MIDDLE, belt("right")],
       [next, belt("right")],
     )
-    // Both wait in full belts, until there is a way on.
+    // All wait in full belts, until there is a way on.
     let now = run(joined, LONG)
     const end = along(next, "right")
     now = { ...now, things: now.things.with(end, belt("right")) }
     now = run(now, LONG)
     const colours = [end, next, MIDDLE].flatMap((cell) => coloursAt(now, cell))
-    expect(colours.length).toBeGreaterThan(4)
-    colours
-      .slice(1)
-      .forEach((colour, i) => expect(colour).not.toEqual(colours[i]))
+    for (const colour of [RED, YELLOW, BLUE]) {
+      expect(colours.slice(-3)).toContainEqual(colour)
+    }
   })
 
   it("takes nothing from one that comes towards it", () => {
