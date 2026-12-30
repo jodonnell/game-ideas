@@ -29,6 +29,14 @@ const FOOT = { x: 40, y: 740 }
 const TOP = { x: 850, y: 432 }
 /** How high above the stairs a leap is drawn at most */
 const HIGHEST = 165
+/** Leaps that go too high are bent, and not cut off. */
+const drawnHeight = (height: number) => {
+  const bends = 0.45 * HIGHEST
+  const room = HIGHEST - bends
+  return height <= bends
+    ? height
+    : bends + room * Math.tanh((height - bends) / room)
+}
 /** When whoever was thrown out comes down again, in steps after all was heard */
 const COMES_DOWN = 160
 /** And when the bird sits down on the mountain that they got out of, and where */
@@ -682,14 +690,14 @@ export const createMemory = (
       const to = Math.min(until, now)
       const upper: number[] = []
       const lower: number[] = []
-      for (let step = from; step <= to; step += 2) {
+      for (let step = from; step <= to; step += 1) {
         const up =
           action === "jump"
             ? 34 +
-              Math.min(
-                jumpHeightAt({ from: at, until, isIdle: false }, step),
-                HIGHEST / SIZE,
-              )
+              drawnHeight(
+                jumpHeightAt({ from: at, until, isIdle: false }, step) * SIZE,
+              ) /
+                SIZE
             : 16
         const y = yAt(wayOf(step)) - up * SIZE
         // It gets thinner as it gets older.
@@ -984,7 +992,7 @@ export const createMemory = (
       // The highest leap stays on the screen.
       figure.position.set(
         place.x,
-        yAt(high) + Math.max(0, height * size - HIGHEST),
+        yAt(high) + height * size - drawnHeight(height * size),
       )
 
       if (isGone && figure.visible) {
