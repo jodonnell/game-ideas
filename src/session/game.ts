@@ -20,6 +20,8 @@ type Game<State> = Readonly<{
   step: (state: State, input: GameInput) => State
   /** What to say once the game is over, or null until then. */
   outcome: (state: State) => string | null
+  /** Whether it gets the player's input once it is over, too, to play about. */
+  staysOpen?: boolean
   /** Adds what it draws to `field`, which is cleared away for it afterwards. */
   createView: (field: Container) => View<State>
 }>
@@ -52,7 +54,8 @@ export const defineGame = <State>(game: Game<State>): PlayableGame => ({
       step(input) {
         before = now
         // It goes on once it is over, so that what flies still lands.
-        now = game.step(now, outcome === null ? input : NO_INPUT)
+        const isOpen = outcome === null || game.staysOpen
+        now = game.step(now, isOpen ? input : NO_INPUT)
         outcome ??= game.outcome(now)
         view.onStep?.(before, now)
       },
