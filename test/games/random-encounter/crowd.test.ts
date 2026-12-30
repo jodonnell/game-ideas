@@ -57,6 +57,13 @@ describe("a crowd", () => {
     expect(up.enemies.map(({ act }) => act)).not.toContain("lunge")
   })
 
+  it("isn't hurt by a player who is knocked into it", () => {
+    const start = attacking(withAnother(facing(60, "knight"), -90, "slime"))
+    const flung = until(start, ({ player }) => player.act === "flung")
+    const lying = until(flung, ({ player }) => player.act === "down")
+    expect(lying.enemies[1].health).toBe(start.enemies[1].health)
+  })
+
   it("its attacks hit whoever is in their way", () => {
     const start = attacking(withAnother(facing(140, "knight"), 60, "slime"))
     const swung = after(start, NO_INPUT, ATTACKS.swing.windUp + 5)
