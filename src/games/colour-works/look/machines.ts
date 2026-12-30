@@ -180,8 +180,8 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     })
     const isShort = feeds.length < 2
     const hasAll = !isShort && waiting.length === feeds.length
-    // One that mixes now and then is only slow.
-    if (waiting.length === 0 || hasAll || wait > 0) {
+    // One that mixes now and then is only slow, and one that is full needs none.
+    if (waiting.length === 0 || hasAll || wait > 0 || colour) {
       contentAt = time
     }
     const isCalling = !isOver && time - contentAt > PATIENCE
