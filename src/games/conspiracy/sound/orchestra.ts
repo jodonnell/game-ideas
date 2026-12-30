@@ -62,6 +62,23 @@ const APART = { cents: 5, loudness: 0.12, seconds: 0.012 }
 /** How soon a note dies away once it is let go, in seconds. */
 const RELEASE = 0.035
 
+/** Leaves all as it is up to `KNEE`, and bends what is louder, so that none clips. */
+const KNEE = 0.7
+const TOP = 0.97
+const createCeiling = () => {
+  const curve = new Float32Array(2049)
+  for (let i = 0; i < curve.length; i += 1) {
+    const sample = (4 * i) / (curve.length - 1) - 2
+    const size = Math.abs(sample)
+    const room = TOP - KNEE
+    curve[i] =
+      size <= KNEE
+        ? sample
+        : Math.sign(sample) * (KNEE + room * Math.tanh((size - KNEE) / room))
+  }
+  return curve
+}
+
 export type Orchestra = Readonly<{
   /** Plays a note at a time of the context's clock. */
   play: (note: Note, time: number) => void
@@ -81,7 +98,13 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
   limiter.attack.value = 0.002
   limiter.release.value = 0.12
   all.gain.value = 0.8
-  all.connect(limiter).connect(context.destination)
+  // The curve is for twice full scale, so what comes in is halved first.
+  const half = context.createGain()
+  half.gain.value = 0.5
+  const ceiling = context.createWaveShaper()
+  ceiling.curve = createCeiling()
+  all.connect(limiter).connect(half).connect(ceiling)
+  ceiling.connect(context.destination)
 
   const hall = context.createConvolver()
   hall.buffer = toBuffer(

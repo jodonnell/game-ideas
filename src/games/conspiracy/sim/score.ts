@@ -442,9 +442,9 @@ export const harmonyAt = (beat: number): readonly number[] =>
 
 /** How loud it is, from 0 to 1: as Grieg marked it, growing in between. */
 const LOUDNESS = [
-  { bar: 1, is: 0.35 },
-  { bar: 26, is: 0.45 },
-  { bar: 34, is: 0.5 },
+  { bar: 1, is: 0.42 },
+  { bar: 26, is: 0.47 },
+  { bar: 34, is: 0.52 },
   { bar: 42, is: 0.65 },
   { bar: 49.99, is: 0.8 },
   { bar: 50, is: 0.9 },
