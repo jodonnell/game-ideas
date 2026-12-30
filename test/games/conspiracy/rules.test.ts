@@ -5,6 +5,7 @@ import {
   begin,
   FARCE,
   heardAt,
+  IGNORED,
   MOST_LOST,
   outcome,
   step,
@@ -37,6 +38,8 @@ type Player = (index: number) => number | null
 
 const onTime: Player = (index) => Math.round(stepAt(CUES[index].at))
 const never: Player = () => null
+/** Tries, but always does it long before it would help. */
+const tooEarly: Player = (index) => onTime(index)! - 30
 
 /** Goes on until something is so, with each cue answered as the player does. */
 const playUntil = (
@@ -243,23 +246,89 @@ describe("a hit", () => {
   it("never costs more instruments than there are, so nobody is caught early", () => {
     const enough = PARTS[MOST_LOST - 1].joins
     PARTS.slice(0, MOST_LOST).forEach(({ joins }, i) => {
-      const joinedNow = playUntil(never, hasStep(Math.ceil(stepAt(joins)) - 1))
+      const joinedNow = playUntil(
+        tooEarly,
+        hasStep(Math.ceil(stepAt(joins)) - 1),
+      )
       expect(joinedNow.lost).toBeLessThanOrEqual(i)
     })
-    const caught = playUntil(never, hasEnded)
+    const caught = playUntil(tooEarly, hasEnded)
     expect(caught.end!.at).toBeGreaterThan(stepAt(enough))
   })
 
   it("costs nothing while there is no orchestra yet", () => {
     const [first] = PARTS
-    const state = playUntil(never, hasStep(Math.floor(stepAt(first.joins))))
+    const state = playUntil(tooEarly, hasStep(Math.floor(stepAt(first.joins))))
     expect(hits(state).length).toBeGreaterThan(0)
     expect(state.lost).toBe(0)
   })
 })
 
+describe("doing nothing at all", () => {
+  const isFetched = ({ fetched }: State) => fetched !== null
+  const isBack = ({ fetched }: State) => fetched === null
+  const fetched = playUntil(never, isFetched)
+  const back = playUntil(never, isBack, fetched)
+
+  it("gets nobody anywhere: they are carried back to where they began", () => {
+    expect(fetched.dodges.length).toBe(IGNORED)
+    expect(back.steps).toBeLessThan(CUES[0].opens)
+    expect(back.next).toBe(0)
+    expect(back.dodges).toEqual([])
+    expect(back.notes.every(({ at }) => at < back.steps)).toBe(true)
+  })
+
+  it("is shown once how it is done", () => {
+    const shown = playUntil(never, hasStep(CUES[0].closes + 1), back)
+    expect(shown.dodges).toEqual([expect.objectContaining({ isHit: false })])
+    expect(shown.notes.some(isMelody)).toBe(true)
+  })
+
+  it("costs the spoon after that", () => {
+    const { end, dodges } = playUntil(never, hasEnded, back)
+    expect(end?.isCaught).toBe(true)
+    expect(dodges.length).toBe(2)
+  })
+
+  it("is over as soon as they act: the run goes on from there as ever", () => {
+    const player: Player = (i) => (i > 0 ? onTime(i) : null)
+    const on = playUntil(player, hasStep(CUES[4].closes + 1), back)
+    expect(on.end).toBeNull()
+    expect(hits(on)).toEqual([])
+    const again = playUntil(never, isFetched, on)
+    expect(again.dodges.length).toBe(on.dodges.length + IGNORED)
+    // It goes back no further than to what they ignored.
+    expect(playUntil(never, isBack, again).dodges).toEqual(on.dodges)
+  })
+
+  it("isn't what someone does who tries and is too early", () => {
+    const state = playUntil(
+      tooEarly,
+      (each) => isFetched(each) || hasEnded(each),
+    )
+    expect(state.fetched).toBeNull()
+  })
+
+  it("is answered while they are carried, and needs no showing then", () => {
+    const pressed = step(fetched, INPUTS.jump)
+    expect(pressed.notes.length).toBeGreaterThan(fetched.notes.length)
+    const down = playUntil(never, isBack, pressed)
+    const on = playUntil(never, hasStep(CUES[0].closes + 1), down)
+    expect(hits(on).length).toBe(1)
+    expect(on.end).toBeNull()
+  })
+
+  it("plays the orchestra again from there", () => {
+    const heard = (state: State) =>
+      state.notes.filter(({ voice }) => voice === "step").length
+    const first = playUntil(onTime, hasStep(CUES[0].closes + 1))
+    const again = playUntil(onTime, hasStep(CUES[0].closes + 1), back)
+    expect(heard(again)).toBe(heard(first))
+  })
+})
+
 describe("being caught", () => {
-  const caught = playUntil(never, hasEnded)
+  const caught = playUntil(tooEarly, hasEnded)
   const heardAgain = playUntil(never, ({ replay }) => replay !== null, caught)
 
   it("is something to listen to, before the run is heard again", () => {

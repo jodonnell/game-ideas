@@ -20,6 +20,8 @@ const OUTLINE = 0x120d18
 
 const JUMP_HEIGHT = 118
 const IDLE_JUMP_HEIGHT = 58
+/** How high the hat is, of someone who stands */
+export const HAT_HEIGHT = 124
 /** For how long they wear what was thrown at them. */
 const POT_STEPS = 130
 
@@ -194,6 +196,20 @@ const POSES = {
     ],
     spoon: -Math.PI / 2,
   }),
+  /** By the hat, with nothing under their feet */
+  dangles: (time: number): Pose => ({
+    hip: { x: 0, y: -42 },
+    spine: -Math.PI / 2 + 0.06,
+    feet: [
+      { x: 13 + 10 * Math.sin(time * 0.3), y: 1 - 6 * Math.sin(time * 0.3) },
+      { x: -9 - 10 * Math.sin(time * 0.3), y: 1 + 6 * Math.sin(time * 0.3) },
+    ],
+    hands: [
+      { x: 25, y: -58 },
+      { x: -21, y: -50 },
+    ],
+    spoon: -2.3 + 0.1 * Math.sin(time * 0.3),
+  }),
   tumbles: (time: number): Pose => flailPose(jumpPose(0.5), time),
   /** Look what else there was! */
   shows: (time: number): Pose => ({
@@ -210,6 +226,15 @@ const POSES = {
     spoon: -Math.PI / 2 + 0.12 * Math.sin(time * 0.2),
   }),
 } as const
+
+/** About which height each turns */
+const MIDDLES: Readonly<Record<keyof typeof POSES, number>> = {
+  sits: 0,
+  hangs: -194,
+  dangles: -HAT_HEIGHT,
+  tumbles: -46,
+  shows: 0,
+}
 
 type RunnerView = Readonly<{
   graphics: Graphics
@@ -642,7 +667,7 @@ export const createRunner = (): RunnerView => {
       const { x = 0, height = 0, spin = 0, squash = 0 } = ways
       drawPose(POSES[pose](time), time, isHurt, { ...ALL_THINGS, ...things })
       // Who hangs turns about the end of what they hang on.
-      const middle = pose === "hangs" ? -194 : pose === "tumbles" ? -46 : 0
+      const middle = MIDDLES[pose]
       graphics.pivot.set(0, middle)
       graphics.rotation = spin
       graphics.scale.set(1 + squash * 0.7, 1 - squash)

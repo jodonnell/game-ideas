@@ -77,6 +77,12 @@ export type State = Readonly<{
   written: Readonly<{ feet: number; orchestra: number }>
   /** The ways that were already pushed in the step before. */
   pushed: readonly Action[]
+  /** How many cues in a row hit them without them doing anything at all. */
+  ignored: number
+  /** They are carried back to a step before what they ignored, from a cue on. */
+  fetched: Readonly<{ at: number; to: number; cue: number }> | null
+  /** The cue at which somebody shows them how it is done. */
+  shown: number | null
   end: Readonly<{ at: number; isCaught: boolean }> | null
   /** The step at which the run began to be heard again. */
   replay: number | null
@@ -87,6 +93,14 @@ export type State = Readonly<{
 export const MOST_LOST = 3
 /** So many good dodges in a row win one back. */
 export const WINS_BACK = 3
+/** Who ignores so many in a row is taken back to the first of them. */
+export const IGNORED = 3
+/**
+ * How that goes, in steps from then on: a hand takes hold of them, lifts them, and
+ * sets them down so long before the first of what they ignored.
+ */
+export const FETCH = { grabs: 44, lifts: 58, sets: 168, until: 184 } as const
+const LEAD_IN = 72
 /** The orchestra is written down this much ahead, to be played in time. */
 const AHEAD = 6
 /** How long an action takes that nothing asked for. */
@@ -132,6 +146,9 @@ export const begin = (seed: number): State => ({
   notes: [],
   written: { feet: 0, orchestra: 0 },
   pushed: [],
+  ignored: 0,
+  fetched: null,
+  shown: null,
   end: null,
   replay: null,
   isOver: false,
@@ -231,6 +248,10 @@ const withBassoon = (state: State, notes: readonly Note[]): readonly Note[] =>
 const isBusy = ({ body }: State, now: number) =>
   body !== null && body.cue !== null && body.until > now
 
+/** Whoever acts, whatever it is, needs nobody to show them. */
+const press = (state: State, action: Action): State =>
+  answer({ ...state, ignored: 0, shown: null }, action)
+
 const answer = (state: State, action: Action): State => {
   const now = state.steps
   const cue = CUES[state.next]
@@ -303,6 +324,33 @@ const playFarce = (now: number): Note[] => {
   ]
 }
 
+/** Taken by the hat, carried back on tiptoe, and set down. */
+const playFetch = (now: number): Note[] => {
+  const [low, middle, high] = harmonyAt(beatAt(now))
+  const { grabs, lifts, sets } = FETCH
+  const way = [high, middle, low, middle]
+  const count = 12
+  const note = (at: number, pitch: number, voice: Voice, steps = 8): Note => ({
+    at: now + at,
+    steps,
+    pitches: [pitch],
+    force: 0.5,
+    voice,
+    isWritten: false,
+  })
+  return [
+    note(grabs, high + 12, "strike"),
+    ...Array.from({ length: count }, (_, i) =>
+      note(
+        lifts + ((sets - lifts) * i) / count,
+        way[i % way.length] + 12,
+        "plucks",
+      ),
+    ),
+    note(sets, low, "jump"),
+  ]
+}
+
 /** Whatever the player didn't get past in time hits them. */
 const meetNext = (state: State): State => {
   const now = state.steps
@@ -310,9 +358,15 @@ const meetNext = (state: State): State => {
   if (!cue || now <= cue.closes) return state
   const beat = beatAt(now)
   const next = state.next + 1
-  const isCaught = state.lost === MOST_LOST && next < CUES.length
   // Who isn't there yet can't drop out either.
   const most = Math.min(MOST_LOST, joinedAt(beat).length)
+  const ignored = state.ignored + 1
+  const isHopeless = state.shown !== null
+  const isCaught =
+    isHopeless || (state.lost === MOST_LOST && next < CUES.length)
+  // Later on, whoever does nothing is caught soon enough.
+  const isFetched = !isCaught && most < MOST_LOST && ignored === IGNORED
+  const first = next - IGNORED
   return {
     ...state,
     body: null,
@@ -320,6 +374,14 @@ const meetNext = (state: State): State => {
     dodges: [...state.dodges, { cue: state.next, at: now, isHit: true }],
     lost: Math.min(most, state.lost + 1),
     streak: 0,
+    ignored,
+    fetched: isFetched
+      ? {
+          at: now,
+          to: Math.floor(stepAt(CUES[first].at)) - LEAD_IN,
+          cue: first,
+        }
+      : null,
     notes: [
       ...state.notes,
       {
@@ -331,6 +393,7 @@ const meetNext = (state: State): State => {
         isWritten: false,
       },
       ...(isCaught ? playFarce(now) : []),
+      ...(isFetched ? playFetch(now) : []),
     ],
     end: isCaught ? { at: now, isCaught } : null,
   }
@@ -370,10 +433,60 @@ const accompany = (state: State): State => {
       }
 }
 
+const countBefore = (tones: readonly Tone[], step: number) => {
+  const first = tones.findIndex(({ at }) => stepAt(at) >= step)
+  return first < 0 ? tones.length : first
+}
+
+/** While they are carried back, nothing comes. Then all is as it was there. */
+const beCarried = (
+  state: State,
+  { at, to, cue }: NonNullable<State["fetched"]>,
+  presses: readonly Action[],
+): State => {
+  if (state.steps < at + FETCH.until) {
+    return presses.length === 0
+      ? state
+      : {
+          ...state,
+          ignored: 0,
+          notes: [
+            ...state.notes,
+            ...presses.flatMap((action) => playIdle(action, state.steps)),
+          ],
+        }
+  }
+  return {
+    ...state,
+    steps: to,
+    body: null,
+    flair: null,
+    next: cue,
+    dodges: state.dodges.slice(0, cue),
+    notes: state.notes.filter((note) => note.at < to),
+    written: {
+      feet: countBefore(FOOTSTEPS, to),
+      orchestra: countBefore(ORCHESTRA, to),
+    },
+    ignored: 0,
+    fetched: null,
+    shown: state.ignored > 0 ? cue : null,
+  }
+}
+
+/** Whoever carried them back does the first one with them. */
+const show = (state: State): State => {
+  const { shown, next, steps } = state
+  if (shown === null || shown !== next) return state
+  const { at, action } = CUES[next]
+  return steps === Math.round(stepAt(at)) ? answer(state, action) : state
+}
+
 const FINISH = Math.ceil(stepAt(BARS * BEATS_PER_BAR))
 
 const run = (state: State, presses: readonly Action[]): State => {
-  const answered = presses.reduce(answer, accompany(state))
+  if (state.fetched) return beCarried(state, state.fetched, presses)
+  const answered = show(presses.reduce(press, accompany(state)))
   const met = meetNext(answered)
   return met.end === null && met.steps >= FINISH
     ? { ...met, end: { at: met.steps, isCaught: false } }

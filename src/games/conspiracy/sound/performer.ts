@@ -34,6 +34,7 @@ export const createPerformer = () => {
   let begun: number | null = null
   /** How many of the notes were played. */
   let played = 0
+  let lastStep = 0
   let again: Readonly<{ notes: State["notes"]; from: number }> | null = null
 
   const play = (notes: State["notes"], from: number, until = Infinity) => {
@@ -48,6 +49,9 @@ export const createPerformer = () => {
   return {
     onStep(state: State) {
       if (state.replay === null) {
+        // Taken back to an earlier step: what is left was all heard already.
+        if (state.steps < lastStep) played = state.notes.length
+        lastStep = state.steps
         play(state.notes, 0)
         return
       }

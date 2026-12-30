@@ -4,6 +4,7 @@ import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
 import { createFarce } from "./draw/farce"
 import { createKing } from "./draw/king"
+import { createLesson } from "./draw/lesson"
 import { createMemory } from "./draw/memory"
 import type { Obstacle } from "./draw/obstacle"
 import { createBank, createObstacle } from "./draw/obstacles"
@@ -80,6 +81,7 @@ export const createView = (field: Container): View<State> => {
   const giant = new Container()
   const bank = createBank()
   const farce = createFarce()
+  const lesson = createLesson()
   world.addChild(
     scenery.behind,
     darkness.container,
@@ -90,6 +92,7 @@ export const createView = (field: Container): View<State> => {
     band.container,
     figure,
     farce.front,
+    lesson.container,
     sparks.graphics,
     scenery.front,
   )
@@ -107,7 +110,6 @@ export const createView = (field: Container): View<State> => {
   })
 
   const obstacles = new Map<number, Obstacle>()
-  let first = 0
   let shake = 0
   let memory: ReturnType<typeof createMemory> | null = null
   let overAt: number | null = null
@@ -115,20 +117,21 @@ export const createView = (field: Container): View<State> => {
   const losses: { from: number; lost: number }[] = []
 
   const placeObstacles = (beat: number) => {
-    while (first < CUES.length && CUES[first].until < beat - SEEN_AFTER) {
-      obstacles.get(first)?.container.destroy({ children: true })
-      obstacles.delete(first)
-      first += 1
-    }
-    for (let i = first; i < CUES.length; i += 1) {
-      if (CUES[i].at > beat + SEEN_BEFORE) break
-      if (obstacles.has(i)) continue
+    CUES.forEach(({ at, until }, i) => {
+      const isThere = at <= beat + SEEN_BEFORE && until >= beat - SEEN_AFTER
+      if (!isThere) {
+        obstacles.get(i)?.container.destroy({ children: true })
+        obstacles.delete(i)
+        return
+      }
+      if (obstacles.has(i)) return
       const obstacle = createObstacle(i)
-      if (!obstacle) continue
+      if (!obstacle) return
       obstacles.set(i, obstacle)
       // What comes later is behind what is there already.
-      course.addChildAt(obstacle.container, 0)
-    }
+      const isLast = [...obstacles.keys()].every((each) => each <= i)
+      course.addChildAt(obstacle.container, isLast ? 0 : course.children.length)
+    })
   }
 
   const drawCrowd = (
@@ -179,11 +182,17 @@ export const createView = (field: Container): View<State> => {
   }
 
   const drawRun = (before: State, now: State, alpha: number) => {
-    const time = before.steps + (now.steps - before.steps) * alpha
+    // Once carried back, they are at an earlier step than before.
+    const from = Math.min(before.steps, now.steps)
+    const time = from + (now.steps - from) * alpha
     /** How long ago they were caught, or null. */
     const caughtFor = now.end?.isCaught ? time - now.end.at : null
     // Once caught, they still get past what caught them, but no further.
-    const ran = caughtFor === null ? time : runsOut(now, caughtFor)
+    const ran = now.fetched
+      ? lesson.worldAt(now.fetched, time)
+      : caughtFor === null
+        ? time
+        : runsOut(now, caughtFor)
     const beat = beatAt(ran)
     const bar = beat / BEATS_PER_BAR + 1
     const place = placeOf(beat)
@@ -242,6 +251,8 @@ export const createView = (field: Container): View<State> => {
       mix(ANCHOR.y, FIELD.height / 2, size) + shake * Math.cos(time * 2.7),
     )
 
+    if (now.fetched) lesson.carry(time - now.fetched.at, runner, palette)
+    else lesson.show(now, caughtFor === null ? time : Infinity, height, palette)
     if (caughtFor !== null) {
       farce.front.visible = true
       farce.draw(caughtFor, runner, palette)
@@ -251,7 +262,7 @@ export const createView = (field: Container): View<State> => {
   return {
     onStep(before, now) {
       performer.onStep(now)
-      if (now.replay !== null) return
+      if (now.replay !== null || now.steps < before.steps) return
       if (now.lost !== before.lost) {
         losses.push({ from: now.steps, lost: now.lost })
       }

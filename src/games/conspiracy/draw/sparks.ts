@@ -56,7 +56,10 @@ export const createSparks = () => {
     },
     draw(now: number, camera: number) {
       graphics.clear()
-      sparks = sparks.filter(({ born, lasts }) => now < born + lasts)
+      // Those from later on are gone too, when they were carried back.
+      sparks = sparks.filter(
+        ({ born, lasts }) => now >= born - 1 && now < born + lasts,
+      )
       for (const spark of sparks) {
         const age = (now - spark.born) / spark.lasts
         const time = (now - spark.born) / STEPS_PER_SECOND
