@@ -20,6 +20,7 @@ import type { Colour } from "../sim/colour"
 import { createMeadow, WAVE_SPEED } from "./meadow"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
+import { RAINBOW } from "./picture"
 
 const LAND = 0x8f9196
 const AWAKE = 0x95ab84
@@ -181,7 +182,7 @@ export const createGround = (paints: readonly Colour[]) => {
   return {
     ground,
     draw(moment: Moment) {
-      const { ages, seconds } = moment
+      const { ages, seconds, sinceEnd } = moment
       for (const lake of lakes) lake.draw(seconds)
       meadow.draw(moment)
       const share = ages.filter((age) => age !== null).length / ages.length
@@ -197,6 +198,14 @@ export const createGround = (paints: readonly Colour[]) => {
           color: 0xffffff,
           alpha: 0.5 * (1 - age / RING_STEPS),
         })
+      })
+      // At the very end a rainbow runs over all the ground.
+      if (sinceEnd === null || sinceEnd > 2 * RING_STEPS) return
+      const { x, y } = centreOf(inletOf(ages.length - 1))
+      RAINBOW.forEach((color, i) => {
+        const far = (sinceEnd - 30) * WAVE_SPEED - i * 26
+        if (far > 0)
+          ring.circle(x, y, far).stroke({ width: 26, color, alpha: 0.8 })
       })
     },
   }

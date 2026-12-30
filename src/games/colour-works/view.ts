@@ -16,7 +16,7 @@ import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
 import { isPainted } from "./sim/factory"
 import { PARTS } from "./sim/picture"
-import type { State } from "./sim/rules"
+import { outcome, type State } from "./sim/rules"
 
 /** Marks the cell that the player points at, and shows what a click does there. */
 const createCursor = () => {
@@ -91,17 +91,20 @@ export const createView = (field: Container): View<State> => {
   return {
     draw(_before, now, alpha) {
       const time = steps - 1 + alpha
+      const ages = finished.map((step) => step && Math.max(0, time - step))
+      const shown = ages.filter((age) => age !== null)
       const moment: Moment = {
         time,
         seconds: time / STEPS_PER_SECOND,
         elapsed: Math.max(0, time - drawnAt),
-        ages: finished.map((step) => step && Math.max(0, time - step)),
+        ages,
+        sinceEnd: shown.length === ages.length ? Math.min(...shown) : null,
       }
       drawnAt = time
       ground.draw(moment)
       belts.draw(now.factory, time, alpha)
       machines.draw(now.factory, time, alpha)
-      picture.draw(now.factory, moment)
+      picture.draw(now.factory, outcome(now), moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
       hints.draw(now, moment)
@@ -118,6 +121,12 @@ export const createView = (field: Container): View<State> => {
         if (finished[part] || !isPainted(now.factory, part)) return
         finished[part] = steps
         sparks.splash(middleOf(id), paintOf(wants), 50, steps)
+      })
+      // When all is painted, each part splashes once more, one after another.
+      const last = Math.max(...finished.map((step) => step ?? Infinity))
+      PARTS.forEach(({ id, wants }, part) => {
+        if (steps !== last + 30 + part * 12) return
+        sparks.splash(middleOf(id), paintOf(wants), 40, steps)
       })
     },
   }

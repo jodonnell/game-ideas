@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js"
+import { Container, Graphics, Text } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import type { Factory } from "../sim/factory"
 import { BLUE, blend, RED, YELLOW } from "../sim/colour"
@@ -67,7 +67,8 @@ const createCloud = (x: number, y: number, size: number, speed: number) => {
   }
 }
 
-const RAINBOW = [
+/** The colours of a rainbow, all mixed from the three lakes. */
+export const RAINBOW = [
   RED,
   blend([RED, YELLOW]),
   YELLOW,
@@ -172,6 +173,44 @@ const createPart = (id: PartId) => {
   }
 }
 
+/** A brass plate on the frame, for how long the picture took. */
+const createPlate = () => {
+  const plate = new Container()
+  const back = new Graphics()
+    .roundRect(-84, -13, 168, 28, 6)
+    .fill({ color: 0x000000, alpha: 0.3 })
+    .roundRect(-84, -15, 168, 28, 6)
+    .fill(0x8a6a2c)
+    .roundRect(-82, -13, 164, 24, 5)
+    .fill(0xe2bd63)
+    .circle(-73, -1, 2.5)
+    .circle(73, -1, 2.5)
+    .fill(0x8a6a2c)
+  const text = new Text({
+    style: {
+      fontFamily: "Open Sans, sans-serif",
+      fontSize: 15,
+      fill: 0x4a3510,
+    },
+    anchor: 0.5,
+    resolution: 2,
+  })
+  text.y = -1
+  plate.addChild(back, text)
+  plate.position.set(WIDTH / 2, HEIGHT + 3)
+  return {
+    plate,
+    draw(words: string | null, age: number) {
+      plate.visible = words !== null
+      if (!words) return
+      if (text.text !== words) text.text = words
+      const share = Math.min(1, age / 20)
+      plate.scale.set(1 + (1 - share) ** 2 * 1.5)
+      plate.alpha = share
+    },
+  }
+}
+
 /** Strokes of a brush all over it. */
 const drawStrokes = () => {
   const strokes = new Graphics()
@@ -225,19 +264,20 @@ export const createPicture = () => {
     ...rest.map(({ part }) => part),
     drawStrokes(),
   )
-  picture.addChild(frame, clip, canvas)
+  const plate = createPlate()
+  picture.addChild(frame, clip, canvas, plate.plate)
 
   const ageOf = (id: PartId, ages: readonly (number | null)[]) =>
     ages[PARTS.findIndex((part) => part.id === id)]
   return {
     picture,
-    draw(factory: Factory, moment: Moment) {
-      const { ages, seconds } = moment
+    draw(factory: Factory, words: string | null, moment: Moment) {
+      const { ages, seconds, sinceEnd } = moment
       for (const part of parts) part.draw(factory, moment)
       for (const { draw } of clouds) draw((ageOf("sky", ages) ?? 0) / 60)
       smoke.draw(ageOf("roof", ages) !== null, seconds)
-      const isWhole = ages.every((age) => age !== null)
-      rainbow.draw(isWhole ? Math.min(...ages.map((age) => age ?? 0)) : null)
+      rainbow.draw(sinceEnd)
+      plate.draw(words, sinceEnd ?? 0)
     },
   }
 }
