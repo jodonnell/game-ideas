@@ -127,13 +127,13 @@ export const hintFor = (
   const hasSky = paintInto(things, inletOf(0), "left") === BLUE
   if (mixer < 0 && !hasSky && parts[0].filled === 0) {
     return {
-      words: `${hasKeys ? "Hold Space" : "Drag"} from the blue lake to the sky`,
+      words: `${hasKeys ? "Hold Space or A" : "Drag"} from the blue lake to the sky`,
       lines: [toInlet(0, SKY_SHORE)],
     }
   }
   if (mixer < 0) {
     return {
-      words: `The leaves want green. ${hasKeys ? "Press Space" : "Click"} here for a mixer`,
+      words: `The leaves want green. ${hasKeys ? "Press Space or A" : "Click"} here for a mixer`,
       lines: [],
       click: FIRST_MIXER,
     }
@@ -170,7 +170,7 @@ export const hintFor = (
   const isLoose = out?.kind === "mixer" && !isTaken(things, green, out.to)
   return isLoose && !isFed(1)
     ? {
-        words: `Now ${hasKeys ? "hold Space" : "drag"} from the mixer to the leaves`,
+        words: `Now ${hasKeys ? "hold Space or A" : "drag"} from the mixer to the leaves`,
         lines: [toInlet(1, centreOf(green))],
       }
     : null
