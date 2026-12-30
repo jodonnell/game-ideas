@@ -33,10 +33,8 @@ const canBeHit = ({ act, grace, kind }: Fighter) =>
 const blocks = ({ act, facing, hasShield }: Fighter, way: Side) =>
   facing !== way && (act === "guard" || hasShield)
 
-/** How fast somebody flies, at least, to knock others over. */
-const FLYING = 4
-const isFlying = ({ act, kind, vx }: Fighter) =>
-  kind !== "player" && act === "flung" && Math.abs(vx) >= FLYING
+const isFlying = ({ act, kind }: Fighter) =>
+  kind !== "player" && act === "flung"
 
 const LAST_LIFT = 7
 
