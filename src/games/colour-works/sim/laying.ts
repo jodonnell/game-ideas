@@ -64,6 +64,19 @@ const isOldLine = ({ things, drag: { path } }: Laid): boolean =>
   (path.length > 1 ? path[1].wasLeft : things[path[0].cell]) !== null &&
   path.slice(1).every(({ was }) => was !== null)
 
+/** Whether a thing would lose a way out that is in use, to lead to a third side. */
+const wouldCut = (things: Things, cell: number, side: Side): boolean => {
+  const thing = things[cell]
+  const exits =
+    thing?.kind === "belt"
+      ? thing.lanes[0]
+      : thing?.kind === "mixer"
+        ? thing
+        : null
+  if (!exits?.fork || hasWay(exits, side)) return false
+  return isTaken(things, cell, exits.fork.to)
+}
+
 /** The way a line first came into a cell, if it is only going back over itself. */
 const cameInBy = ({ path }: Drag, cell: number, last: Side): Side | null => {
   const i = path.findIndex((visit) => visit.cell === cell)
@@ -83,6 +96,7 @@ const canLeave = (
 ): boolean => {
   const { things, drag } = laid
   const cameBy = lastWay && cameInBy(drag, cell, lastWay)
+  if (wouldCut(things, cell, side)) return false
   if (!cameBy || side === opposite(cameBy) || isOldLine(laid)) return true
   const i = drag.path.findIndex((visit) => visit.cell === cell)
   const thing = i < 0 ? things[cell] : drag.path[i].was

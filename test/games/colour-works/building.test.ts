@@ -518,6 +518,17 @@ describe("a drag over other belts", () => {
     expect(blobsAt(later.factory, goal)[0]?.colour).toBe(YELLOW)
   })
 
+  it("never cuts off one of two branches for a third", () => {
+    const line = drag(START, at(8, 6), at(16, 6))
+    const two = drag(line, at(12, 6), at(12, 10))
+    const state = drag(two, at(12, 6), at(12, 2))
+    expect(read(state, at(12, 6))).toBe("belt right/down")
+    // It branches off where there is still room.
+    expect(read(state, at(12, 2))).not.toBeNull()
+    const splits = cells.filter((cell) => read(state, cell)?.includes("/"))
+    expect(splits.length).toBe(2)
+  })
+
   it("doesn't hook around a line to go against it", () => {
     const other = drag(START, at(12, 14), at(12, 5))
     // Diagonally into it, and on the way that it comes from.
