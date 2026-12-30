@@ -42,7 +42,7 @@ const createAdvice = (wants: Colour) => {
     const lacks = isMixed ? [] : lackOf(wrong, wants)
     got.visible = !isMixed
     words.text = isMixed
-      ? "two colours at once"
+      ? "mix these paints first"
       : isNear(wrong, wants)
         ? "needs a bit more"
         : "needs more"
