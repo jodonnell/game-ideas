@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
-import { feedsOf, isTaken, type Factory } from "../sim/factory"
+import { feedsOf, isPainted, isTaken, type Factory } from "../sim/factory"
 import { BLUE, isClose, YELLOW, type Colour } from "../sim/colour"
 import {
   CELL,
@@ -15,6 +15,7 @@ import { PARTS } from "../sim/picture"
 import type { State } from "../sim/rules"
 import { ease, type Moment } from "./moment"
 import { createPool } from "./pool"
+import type { PartId } from "./shapes"
 import { createLabel } from "./words"
 
 type Line = readonly Vector[]
@@ -130,6 +131,26 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
     : null
 }
 
+/** What to say of a part when nothing has happened for a while. */
+const WANTS: Readonly<Record<PartId, string>> = {
+  sky: "The sky wants blue",
+  leaves: "The leaves want green",
+  hill: "The hill wants a yellower green",
+  trunk: "The trunk wants brown",
+  walls: "The house wants pink",
+  roof: "The roof wants an earthy orange",
+}
+/** Nothing is built and nothing painted for so long before it is said. */
+const QUIET_SECONDS = 12
+
+/** Points to the next part to paint, but not to how. */
+const nudgeFor = ({ factory, drag }: State): Hint | null => {
+  const part = PARTS.findIndex((_, each) => !isPainted(factory, each))
+  if (drag || part < 0) return null
+  const click = centreOf(inletOf(part))
+  return { words: WANTS[PARTS[part].id], lines: [], click }
+}
+
 /** Rows for the words, the nearest to what they are about first. */
 const ROWS_FOR_WORDS = [3, 5.5, 9, 11, 14.5]
 /** Where words hide nothing that was built, and no line or place to click. */
@@ -190,11 +211,25 @@ export const createHints = () => {
   hints.addChild(dotLayer, ring, label)
   hints.alpha = 0
   let shown: Hint | null = null
+  let last: Factory | null = null
+  let quietSince = 0
+  /** Whether nothing has been built or painted for a while. */
+  const isQuiet = (factory: Factory, { seconds }: Moment) => {
+    const isSame =
+      last?.things.every(
+        (thing, cell) => thing?.kind === factory.things[cell]?.kind,
+      ) &&
+      last.parts.every((part, i) => part.filled === factory.parts[i].filled)
+    if (!isSame) quietSince = seconds
+    last = factory
+    return seconds - quietSince > QUIET_SECONDS
+  }
 
   return {
     hints,
     draw(state: State, moment: Moment) {
-      const hint = hintFor(state)
+      const isLong = isQuiet(state.factory, moment)
+      const hint = hintFor(state) ?? (isLong ? nudgeFor(state) : null)
       const isSame = hint?.words === shown?.words
       hints.alpha = ease(hints.alpha, hint && isSame ? 1 : 0, 0.12, moment)
       // The last one goes before the next one comes.
