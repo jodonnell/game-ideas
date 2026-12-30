@@ -160,14 +160,9 @@ export const createGround = (paints: readonly Colour[]) => {
     .rect(0, ROWS * CELL, FIELD.width, FIELD.height)
     .fill(BENCH)
   const dots = new Graphics()
-  for (let row = 1; row < ROWS; row += 1) {
-    for (let column = 1; column < COLUMNS - 1; column += 1) {
-      const cell = row * COLUMNS + column
-      const isOpen = [cell, cell - 1, cell - COLUMNS, cell - COLUMNS - 1].every(
-        isLand,
-      )
-      if (isOpen) dots.circle(column * CELL, row * CELL, 1.6)
-    }
+  for (let cell = 0; cell < CELLS; cell += 1) {
+    const { x, y } = centreOf(cell)
+    if (isLand(cell)) dots.circle(x, y, 1.8)
   }
   dots.fill({ color: 0xffffff, alpha: 0.28 })
   const lakes = paints.map(createLake)
