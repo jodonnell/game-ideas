@@ -29,8 +29,9 @@ import { FIRE_STEPS, hasJumped, hasLanded } from "./sim/player"
 import { hitsOn, type State } from "./sim/rules"
 import { STONE } from "./sim/stones"
 
-/** A bit of the boss breaks off each time it lost this much. */
-const CHIP_HEALTH = 15
+/** A bit of the boss breaks off each time it lost this much, or a large one. */
+const CHIP_HEALTH = BOSS.health / 12
+const SLAB_HEALTH = BOSS.health / 4
 
 const UP = -Math.PI / 2
 const PLAYER_MIDDLE = 36
@@ -67,8 +68,8 @@ export const createView = (field: Container): View<State> => {
   world.addChild(
     arena.view,
     dark,
-    boss.view,
     pieces.view,
+    boss.view,
     signs.view,
     sparks.view,
     player.view,
@@ -138,12 +139,20 @@ export const createView = (field: Container): View<State> => {
         })
       }
       const angle = direction > 0 ? Math.PI : 0
-      const lost = (health: number) => Math.floor(health / CHIP_HEALTH)
-      if (lost(now.boss.health) < lost(before.boss.health)) {
-        boss.chip({ x: x - now.boss.x, y: y - now.boss.y })
-        pieces.breakOff({ x, y }, direction)
+      boss.push(direction, isInEye ? 16 : 5)
+      const hasLost = (part: number) =>
+        Math.ceil(now.boss.health / part) < Math.ceil(before.boss.health / part)
+      if (hasLost(CHIP_HEALTH)) {
+        const size = hasLost(SLAB_HEALTH) ? "large" : "small"
+        boss.chip({ x: x - now.boss.x, y: y - now.boss.y }, size)
+        pieces.breakOff({ x, y }, direction, size)
         chips(x, y, 10, 10)
         sounds.play("chip")
+        if (size === "large") {
+          sounds.play("crash")
+          shakeBy(0.6)
+          chips(x, y, 24, 16)
+        }
       }
       sparks.burst({
         x,

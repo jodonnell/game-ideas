@@ -27,7 +27,7 @@ export const BREAK_STEPS = 62
 const GLOAT_STEPS = 90
 const TEETH = 4
 /** As far out as nothing ever breaks off. */
-const SHADED = BOSS.reach - 14
+const SHADED = BOSS.reach - 21
 const MOUTH = { y: 34, width: 62 } as const
 
 const CRACKS: readonly (readonly (readonly [number, number])[])[] = [
@@ -203,6 +203,7 @@ export const createBossLook = () => {
     .quadraticCurveTo(0, SHADED * 0.95, Math.cos(0.2) * SHADED, 14)
     .fill({ color: COLORS.outline, alpha: 0.28 })
   const rays = new Graphics()
+  cracks.scale.set(0.9)
   wheel.addChild(stone.view, cracks)
   stone.flash.alpha = 0
   shape.addChild(wheel, shade, face, stone.flash)
@@ -216,6 +217,7 @@ export const createBossLook = () => {
   const lookX = createSpring(0)
   const lookY = createSpring(0)
   const lit = createSpring(0)
+  const pushed = createSpring(0)
   let tremble = 0
   let spin = 0
   /** It ran into a wall, and sees stars for this many steps. */
@@ -247,7 +249,12 @@ export const createBossLook = () => {
   return {
     view,
     /** Breaks a bit off where it was hit, seen from its middle. */
-    chip: ({ x, y }: Vector) => stone.chip(Math.atan2(y, x) - turn.at(1)),
+    chip: ({ x, y }: Vector, size: "small" | "large") =>
+      stone.chip(Math.atan2(y, x) - turn.at(1), size),
+    /** Pushes it back a little: it is shot. */
+    push(direction: 1 | -1, amount: number) {
+      pushed.set(direction * amount)
+    },
     gloat() {
       gloating = GLOAT_STEPS
     },
@@ -276,11 +283,12 @@ export const createBossLook = () => {
       const hasLanded = hasEntered(before, now) || hasSlammed(before, now)
       if (hasLanded || hasBounced(before)) squash.set(0.42)
       lit.goTo(0, 0.35)
+      pushed.goTo(0, 0.3)
       const damage = before.health - now.health
-      if (damage > 0) lit.set(0.25)
+      if (damage > 0) lit.set(0.35)
       if (damage > 1) {
         // Right in the eye: it winces.
-        lit.set(0.6)
+        lit.set(0.8)
         lid.set(0.75)
         squash.set(-0.12)
       }
@@ -313,6 +321,7 @@ export const createBossLook = () => {
       view.visible = breaking < 1
       view.position.set(
         between(before.x, now.x, alpha) +
+          pushed.at(alpha) +
           Math.sin(time * 2.3) * (tremble + breaking * 9),
         between(before.y, now.y, alpha) + BOSS.reach,
       )

@@ -9,6 +9,7 @@ import { between } from "./motion"
 
 const PIECES = 9
 const BIT_REACH = 7
+const SLAB_REACH = 17
 const GRAVITY = 0.55
 
 type Piece = {
@@ -83,8 +84,11 @@ export const createPieces = () => {
 
   return {
     view,
-    breakOff(from: Vector, direction: 1 | -1) {
-      add(drawBit(), BIT_REACH, from, {
+    breakOff(from: Vector, direction: 1 | -1, size: "small" | "large") {
+      const isLarge = size === "large"
+      const shape = isLarge ? drawPiece(0, 0.8) : drawBit()
+      if (isLarge) shape.scale.set(0.8)
+      add(shape, isLarge ? SLAB_REACH : BIT_REACH, from, {
         speedX: -direction * (3 + Math.random() * 5),
         speedY: -7 - Math.random() * 5,
         spin: (Math.random() - 0.5) * 0.6,
@@ -141,7 +145,7 @@ export const createPieces = () => {
           piece.speedY *= Math.abs(piece.speedY) < 2 ? 0 : -0.45
           piece.speedX *= isBall ? 0.985 : 0.75
           // What only lies there is dim: nothing on the floor is a danger.
-          if (piece.reach === BIT_REACH) piece.shape.tint = COLORS.floorTop
+          if (age === null) piece.shape.tint = COLORS.floorTop
           piece.spin = isBall ? piece.speedX / reach : piece.spin * 0.6
         }
       }
