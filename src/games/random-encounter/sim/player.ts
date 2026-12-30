@@ -66,16 +66,20 @@ const turned = (
   return isSomeoneThere || enemies.length === 0 ? wanted : (-wanted as Side)
 }
 
+const isFree = ({ act }: Fighter) => act === "free" || act === "guard"
+
+/** Light leads on as soon as it has landed. */
+const canLeadOn = ({ act, hit, isBlocked }: Fighter) =>
+  act === "light" && hit.length > 0 && !isBlocked
+
 /** What the wish comes to from here, or null if it can't be done yet. */
 const attackFor = (
-  { act, hit, height, isBlocked }: Fighter,
+  player: Fighter,
   { wish, lights }: Hands,
 ): AttackName | null => {
   if (!wish || wish.what === "jump") return null
-  if (act === "free" || act === "guard") return height > 0 ? "kick" : wish.what
-  // Light leads on as soon as it has landed.
-  const hasLanded = act === "light" && hit.length > 0 && !isBlocked
-  if (!hasLanded || wish.what === "throw") return null
+  if (isFree(player)) return player.height > 0 ? "kick" : wish.what
+  if (!canLeadOn(player) || wish.what === "throw") return null
   return wish.what === "light" && lights >= MOST_LIGHTS ? null : wish.what
 }
 
@@ -108,13 +112,15 @@ export const control = (
       hands: { ...hands, wish: null, lights: isNext ? hands.lights + 1 : 1 },
     }
   }
-  const isFree = player.act === "free" || player.act === "guard"
-  if (!isFree || player.height > 0) return waiting
-  const isJumping = hands.wish?.what === "jump"
-  if (isGuarding && !isJumping) {
+  if (player.height > 0) return waiting
+  const isJumping = isFree(player) && hands.wish?.what === "jump"
+  // A light one that has landed can be broken off to block.
+  const canGuard = isFree(player) || canLeadOn(player)
+  if (isGuarding && canGuard && !isJumping) {
     const guard = player.act === "guard" ? player : beginAct(player, "guard")
     return { ...waiting, player: { ...guard, facing, vx: 0 } }
   }
+  if (!isFree(player)) return waiting
   return {
     player: {
       ...player,

@@ -7,6 +7,7 @@ import {
   attacking,
   facing,
   HEAVY,
+  LIGHT,
   push,
   until,
   withAnother,
@@ -55,6 +56,22 @@ describe("holding away", () => {
     const start = attacking(facing(NEAR))
     const now = until(start, ({ player }) => player.act === "guard", AWAY)
     expect(step(now, NO_INPUT).player.act).toBe("free")
+  })
+
+  it("breaks off a light blow that has landed on somebody who goes on", () => {
+    const start = after(attacking(facing(70)), NO_INPUT, 18)
+    const hit = until(step(start, LIGHT), ({ landed }) => landed.length > 0)
+    expect(hit.enemies[0].act).toBe("lunge")
+    const now = until(hit, ({ player }) => player.act !== "light", AWAY)
+    expect(now.player.act).toBe("guard")
+    expect(lost(start, after(now, AWAY, RUSH))).toBe(0)
+  })
+
+  it("doesn't break off a blow at nothing", () => {
+    const start = attacking(facing(NEAR))
+    const waited = after(start, NO_INPUT, ATTACKS.lunge.windUp - 8)
+    const now = after(step(waited, LIGHT), AWAY, RUSH)
+    expect(lost(start, now)).toBe(ATTACKS.lunge.damage)
   })
 
   it("faces the only enemy while walking away from them", () => {
