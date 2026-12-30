@@ -1,5 +1,5 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { blend, isClose, type Colour } from "./colour"
+import { blend, isClose, stirIn, type Colour } from "./colour"
 import { CELLS, inletOf, neighbour, opposite, SIDES, type Side } from "./ground"
 import { PARTS } from "./picture"
 
@@ -53,6 +53,8 @@ type PartState = Readonly<{
   filled: number
   /** The wrong colour that muddied it, until a right one comes. */
   wrong: Colour | null
+  /** What it is painted with: all the right blobs together, as they were. */
+  paint: Colour
 }>
 
 export type Factory = Readonly<{
@@ -64,7 +66,7 @@ export type Factory = Readonly<{
 
 export const EMPTY: Factory = {
   things: Array(CELLS).fill(null),
-  parts: PARTS.map(() => ({ filled: 0, wrong: null })),
+  parts: PARTS.map(({ wants }) => ({ filled: 0, wrong: null, paint: wants })),
 }
 
 export const pump = (colour: Colour, to: Side): Pump => ({
@@ -187,8 +189,12 @@ const withoutReady = (thing: Thing, side: Side): Thing =>
 /** What a part becomes of a blob. */
 const paint = (state: PartState, part: number, colour: Colour): PartState =>
   isClose(colour, PARTS[part].wants)
-    ? { filled: state.filled + 1, wrong: null }
-    : { filled: Math.max(0, state.filled - 1), wrong: colour }
+    ? {
+        filled: state.filled + 1,
+        wrong: null,
+        paint: stirIn(state.paint, colour, 1 / (state.filled + 1)),
+      }
+    : { ...state, filled: Math.max(0, state.filled - 1), wrong: colour }
 
 /** All sides, so that the one that was served last has its turn last. */
 const sidesAfter = (side: Side) => {

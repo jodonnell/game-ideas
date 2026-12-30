@@ -287,14 +287,27 @@ describe("a part of the picture", () => {
 
   it("fills with blobs of the colour it wants", () => {
     const { parts } = run(fed(right), 3 * PUMP_STEPS)
-    expect(parts[0]).toEqual({ filled: 3, wrong: null })
+    expect(parts[0]).toMatchObject({ filled: 3, wrong: null })
     expect(parts[1]).toEqual(EMPTY.parts[1])
   })
 
   it("is set back and muddied by a wrong colour", () => {
     const some = run(fed(right), 3 * PUMP_STEPS)
     const { parts } = flow(withPump(some, wrong))
-    expect(parts[0]).toEqual({ filled: 2, wrong })
+    expect(parts[0]).toMatchObject({ filled: 2, wrong })
+  })
+
+  it("has the very colour that was mixed for it, not the one it wants", () => {
+    const near = blend([...Array<Colour>(19).fill(right), wrong])
+    expect(run(fed(near), 3 * PUMP_STEPS).parts[0].paint).toEqual(near)
+    // Of two that are right, it is what lies between them.
+    const { paint } = flow(withPump(flow(fed(near)), right)).parts[0]
+    expect(paint).toEqual(blend([near, right]))
+  })
+
+  it("keeps its colour when a wrong one comes", () => {
+    const some = run(fed(right), 3 * PUMP_STEPS)
+    expect(flow(withPump(some, wrong)).parts[0].paint).toEqual(right)
   })
 
   it("is never less than empty", () => {
@@ -315,7 +328,11 @@ describe("a part of the picture", () => {
   })
 
   it("lets all paint run on once the whole picture is painted", () => {
-    const parts = PARTS.map(({ amount }) => ({ filled: amount, wrong: null }))
+    const parts = PARTS.map(({ amount, wants }) => ({
+      filled: amount,
+      wrong: null,
+      paint: wants,
+    }))
     const over = run({ ...fed(wrong), parts }, LONG)
     expect(over.parts).toEqual(parts)
     // The pump goes on working, so it isn't always ready.

@@ -61,13 +61,20 @@ const createPart = (id: PartId) => {
   const index = PARTS.findIndex((part) => part.id === id)
   const { outline, top, bottom, grey } = SHAPES[id]
   const part = new Container()
-  const paint = drawPart(id, paintOf(PARTS[index].wants))
+  let colour = paintOf(PARTS[index].wants)
+  const paint = new Container()
+  paint.addChild(drawPart(id, colour))
   const wave = drawWave()
   const surface = traceWave().stroke({ width: 7, color: 0xffffff, alpha: 0.4 })
   const clip = outline(new Graphics()).fill(0xffffff)
   surface.mask = clip
   paint.mask = wave
   part.addChild(drawPart(id, grey), paint, wave, surface, clip)
+  const recolour = (fresh: number) => {
+    colour = fresh
+    for (const old of paint.removeChildren()) old.destroy({ children: true })
+    paint.addChild(drawPart(id, colour))
+  }
   let level = 0
   let mud = 0
   return {
@@ -75,6 +82,8 @@ const createPart = (id: PartId) => {
     part,
     draw(factory: Factory, moment: Moment) {
       const { filled, wrong } = factory.parts[index]
+      const mixed = paintOf(factory.parts[index].paint)
+      if (mixed !== colour) recolour(mixed)
       const { seconds } = moment
       const age = moment.ages[index]
       const share = filled / PARTS[index].amount

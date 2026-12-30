@@ -10,7 +10,11 @@ const painted = (state: State): State => ({
   ...state,
   factory: {
     ...state.factory,
-    parts: PARTS.map(({ amount }) => ({ filled: amount, wrong: null })),
+    parts: PARTS.map(({ amount, wants }) => ({
+      filled: amount,
+      wrong: null,
+      paint: wants,
+    })),
   },
 })
 

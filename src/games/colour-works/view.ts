@@ -135,16 +135,19 @@ export const createView = (field: Container): View<State> => {
         const isGone = thing !== null && now.factory.things[cell] === null
         if (isGone) sparks.puff(centreOf(cell), steps)
       })
-      PARTS.forEach(({ id, wants }, part) => {
+      const splash = (part: number, count: number) => {
+        const colour = paintOf(now.factory.parts[part].paint)
+        sparks.splash(middleOf(PARTS[part].id), colour, count, steps)
+      }
+      PARTS.forEach((_, part) => {
         if (finished[part] || !isPainted(now.factory, part)) return
         finished[part] = steps
-        sparks.splash(middleOf(id), paintOf(wants), 50, steps)
+        splash(part, 50)
       })
       // When all is painted, each part splashes once more, one after another.
       const last = Math.max(...finished.map((step) => step ?? Infinity))
-      PARTS.forEach(({ id, wants }, part) => {
-        if (steps !== last + 30 + part * 12) return
-        sparks.splash(middleOf(id), paintOf(wants), 40, steps)
+      PARTS.forEach((_, part) => {
+        if (steps === last + 30 + part * 12) splash(part, 40)
       })
     },
   }

@@ -8,6 +8,13 @@ export const BLUE: Colour = { red: 0, yellow: 0, blue: 1 }
 /** How far each paint's share may be off for two colours to pass as the same. */
 const TOLERANCE = 0.08
 
+/** What a colour becomes with one more in it, `share` of the whole. */
+export const stirIn = (into: Colour, colour: Colour, share: number): Colour => {
+  const mix = (paint: keyof Colour) =>
+    into[paint] + (colour[paint] - into[paint]) * share
+  return { red: mix("red"), yellow: mix("yellow"), blue: mix("blue") }
+}
+
 /** Mixes the same amount of each. */
 export const blend = (colours: readonly Colour[]): Colour => {
   const share = (paint: keyof Colour) =>
