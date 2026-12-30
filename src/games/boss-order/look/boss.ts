@@ -30,6 +30,8 @@ const TURN = Math.PI * 2
 export const BREAK_STEPS = 62
 const GLOAT_STEPS = 90
 const RAYS = 9
+/** How fast it shakes with laughter. */
+const LAUGHS = 0.22
 /** Whether so little of it is left that it is about to break. */
 export const isBreaking = ({ health }: Boss) => health <= BOSS.health / 4
 const RAY = { length: 1300, width: 130 } as const
@@ -111,12 +113,12 @@ const LOOKS_ON_AT = 72
 export const seesSomebody = (boss: Boss) => peeksFor(boss) <= SEES_AT
 
 const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
-  const laugh = Math.abs(Math.sin(time * 0.22))
+  const laugh = Math.abs(Math.sin(time * LAUGHS))
   if (boss.health === 0) {
     return { lid: 0, frown: -0.3, gape: 1, squash: 0, tremble: 5 }
   }
   if (isGlad && boss.act === "rest") {
-    return { ...CALM, lid: 0.3, gape: laugh, squash: laugh * 0.16 - 0.04 }
+    return { ...CALM, lid: 0.3, gape: laugh, squash: 0.14 - laugh * 0.2 }
   }
   if (peeksFor(boss) > 0) {
     // It looks around, until it sees somebody.
@@ -274,6 +276,8 @@ export const createBossLook = () => {
   const lookY = createSpring(0)
   const lit = createSpring(0)
   const pushed = createSpring(0)
+  /** It hops with joy once it has won. */
+  const hop = createSpring(0)
   let tremble = 0
   let spin = 0
   /** It ran into a wall, and sees stars for this many steps. */
@@ -335,6 +339,8 @@ export const createBossLook = () => {
       frown.goTo(mood.frown, 0.25)
       gape.goTo(mood.gape, 0.35)
       squash.goTo(mood.squash, 0.3)
+      const hops = isAlone && now.act === "rest"
+      hop.goTo(hops ? 34 * Math.abs(Math.sin(time * LAUGHS)) : 0, 0.5)
       tremble = mood.tremble
       const hasLanded = hasEntered(before, now) || hasSlammed(before, now)
       if (hasLanded || (now.health > 0 && hasBounced(before))) squash.set(0.5)
@@ -391,7 +397,7 @@ export const createBossLook = () => {
         between(before.x, now.x, alpha) +
           pushed.at(alpha) +
           Math.sin(time * 2.3) * (tremble + breaking * 9),
-        between(before.y, now.y, alpha) + BOSS.reach,
+        between(before.y, now.y, alpha) + BOSS.reach - hop.at(alpha),
       )
       shape.rotation = peeksFor(now) > 0 ? Math.PI : 0
       const squashed = squash.at(alpha)
