@@ -69,6 +69,8 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
   let flashing = 0
   let tremble = 0
   let isStruck = false
+  /** They were hit by the blow that all else is dark for. */
+  let isLit = false
 
   return {
     step(now, mood, isStopped) {
@@ -90,10 +92,12 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
     flash() {
       flashing = FLASH_STEPS
       isStruck = true
+      isLit = true
       poses = { before: poses.now, now: goal }
     },
     draw(now, alpha, clock, ink, isFading) {
       const pose = mix(poses.before, poses.now, alpha)
+      if (ink === null) isLit = flashing > 0
       turning.position.set(now.x + tremble, -now.height - middle)
       turning.rotation = -pose.roll * now.facing
       const lying = Math.min(1, Math.abs(pose.roll) / 1.5)
@@ -107,7 +111,7 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       // Nothing stops them now: that is to be seen on all of them.
       const edge = isSteady(now) ? BLOCK_IT : undefined
       // White too while the others are dark, so that the blow is to be seen
-      const isWhite = flashing > 0 || (ink !== null && isStruck)
+      const isWhite = flashing > 0 || (ink !== null && isLit)
       const flash = isWhite ? "#ffffff" : ink
       drawBody(createPen(g, flash, edge), pose, now, clock)
       const isBeaten = now.health === 0 && now.act === "down"
