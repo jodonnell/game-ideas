@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
+import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import {
   after,
+  attacking,
   doMove,
   facing,
   HEAVY,
@@ -44,6 +46,24 @@ describe("a throw", () => {
       player: { ...lying.player, x: lying.enemies[0].x - CLOSE },
     }
     expect(after(over, THROW, 8).player.act).not.toBe("hold")
+  })
+
+  it("isn't answered by anybody until it is done", () => {
+    const start = withAnother(facing(CLOSE), -CLOSE)
+    const held = until(step(start, THROW), isHeld)
+    const isDone = ({ player }: State) => player.act === "free"
+    // Whenever the other one leaps
+    for (const windUp of [10, 20, 30]) {
+      const since = ATTACKS.lunge.windUp - windUp
+      const leaping = attacking(held, 1)
+      const soon = {
+        ...leaping,
+        enemies: leaping.enemies.map((each, i) =>
+          i === 1 ? { ...each, since } : each,
+        ),
+      }
+      expect(until(soon, isDone).player.health).toBe(start.player.health)
+    }
   })
 
   it("grabs only the nearest", () => {

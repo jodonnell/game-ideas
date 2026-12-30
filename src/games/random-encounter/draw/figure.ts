@@ -110,7 +110,8 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       // Whoever is about to hit is in front of everybody.
       const isAttacking = now.kind !== "player" && attackOf(now) !== null
       turning.zIndex = isBeaten ? 0 : isAttacking ? 2000 : depth
-      const isBlinking = now.kind === "player" && now.grace > 0
+      const isBlinking =
+        now.kind === "player" && now.grace > 0 && now.act !== "letGo"
       turning.alpha = isBlinking && Math.floor(clock / 4) % 2 === 0 ? 0.45 : 1
       // Whoever is beaten is soon out of the way of the others.
       if (isBeaten && isFading) {
