@@ -7,6 +7,7 @@ import { blobLook } from "./belts"
 import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
 import { drawIcon } from "./picture"
+import { isComing } from "./splats"
 import { createWords } from "./words"
 
 const DARK = 0x33343a
@@ -85,8 +86,8 @@ const createAdvice = (wants: Colour) => {
   let isMixed = false
   return {
     bubble,
-    draw(wrong: Colour | null, isComing: boolean, moment: Moment) {
-      if (isComing || wrong !== shown) cameAt = moment.seconds
+    draw(wrong: Colour | null, isMore: boolean, moment: Moment) {
+      if (isMore || wrong !== shown) cameAt = moment.seconds
       const isFresh = moment.seconds - cameAt < STAY_SECONDS
       out = ease(out, (wrong || isMixed) && isFresh ? 1 : 0, 0.15, moment)
       bubble.visible = out > 0.02
@@ -206,12 +207,8 @@ const createInlet = (part: number) => {
       gauge.scale.y = level
       gauge.tint = paintOf(paint)
       const isDone = isPainted(factory, part)
-      const before = factory.things[inletOf(part) - 1]
-      const isComing =
-        before?.kind === "belt" &&
-        before.lanes.some(({ blobs }) => blobs.length > 0)
       match.draw(factory, moment)
-      advice.draw(wrong, isComing, moment)
+      advice.draw(wrong, isComing(factory, part), moment)
       cross.visible = wrong !== null && !isDone
       tick.visible = isDone
       // It swallows each blob of the right colour.

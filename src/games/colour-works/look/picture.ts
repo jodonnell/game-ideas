@@ -17,6 +17,7 @@ import {
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { drawStrokes } from "./strokes"
+import { createSplats, isComing } from "./splats"
 import { fillOf, HEIGHT, SHAPES, WIDTH, type PartId } from "./shapes"
 
 /** Where the picture hangs. */
@@ -79,6 +80,8 @@ const createPart = (id: PartId) => {
     for (const old of paint.removeChildren()) old.destroy({ children: true })
     paint.addChild(drawPart(id, colour))
   }
+  const splats = createSplats(id)
+  part.addChild(splats.splats)
   let level = 0
   let mud = 0
   return {
@@ -89,6 +92,7 @@ const createPart = (id: PartId) => {
       const mixed = paintOf(factory.parts[index].paint)
       if (mixed !== colour) recolour(mixed)
       const { seconds } = moment
+      splats.draw(wrong, isComing(factory, index), moment)
       const age = moment.ages[index]
       const share = filled / PARTS[index].amount
       level = ease(level, share, 0.08, moment)
