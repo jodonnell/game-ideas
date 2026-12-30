@@ -2,8 +2,10 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import {
   BOSS,
+  hasBounced,
   hasSlammed,
   isAngry,
+  isBounding,
   LANDED_STEPS,
   signSteps,
   type Boss,
@@ -127,6 +129,12 @@ const moodOf = (boss: Boss, isAlone: boolean, time: number): Mood => {
       tremble: roars ? 3 : 0,
     }
   }
+  if (isBounding(boss) && boss.act !== "rest") {
+    // It crouches against the wall, and flies wide awake.
+    const isGoing = boss.act === "attack"
+    const squash = isGoing ? -0.1 : 0.3 * smooth(progressOf(boss) * 1.6)
+    return { lid: 0, frown: 0.5, gape: 1, squash, tremble: isGoing ? 0 : 2 }
+  }
   if (boss.attack === "roll" && boss.act !== "rest") {
     const isGoing = boss.act === "attack"
     return {
@@ -224,7 +232,9 @@ export const createBossLook = () => {
   let dizzy = 0
 
   const turnOn = (before: Boss, now: Boss) => {
-    if (now.attack === "roll" && now.act === "sign") {
+    if (isBounding(now) && now.act === "attack") {
+      turn.goTo(turn.at(1) + 0.17 * now.facing, 1)
+    } else if (now.attack === "roll" && now.act === "sign" && !now.isAgain) {
       // It leans back, and then spins faster and faster where it is.
       const progress = progressOf(now)
       spin = progress < 0.3 ? -0.03 : 0.3 * smooth((progress - 0.3) / 0.7)
@@ -254,7 +264,7 @@ export const createBossLook = () => {
         (before.y < now.y &&
           now.act === "enter" &&
           now.stepsLeft === LANDED_STEPS)
-      if (hasLanded) squash.set(0.42)
+      if (hasLanded || hasBounced(before)) squash.set(0.42)
       lit.goTo(0, 0.35)
       if (now.health < before.health) lit.set(0.25)
       dizzy = Math.max(0, dizzy - 1)
@@ -318,21 +328,18 @@ export const createBossLook = () => {
       const count = breaking > 0 ? Math.ceil(breaking * 9) : 0
       for (let i = 0; i < count; i += 1) {
         const angle = i * 2.4 + time * 0.012
-        const wide = 0.05 + 0.13 * breaking
-        const far = 260 + 900 * breaking
-        rays
-          .poly([
-            { x: 0, y: 0 },
-            {
-              x: Math.cos(angle - wide) * far,
-              y: Math.sin(angle - wide) * far,
-            },
-            {
-              x: Math.cos(angle + wide) * far,
-              y: Math.sin(angle + wide) * far,
-            },
-          ])
-          .fill({ color: COLORS.dangerLight, alpha: 0.25 + 0.4 * breaking })
+        const wide = 0.03 + 0.07 * breaking
+        const at = (side: number, out: number) => ({
+          x: Math.cos(angle + side * wide) * out,
+          y: Math.sin(angle + side * wide) * out,
+        })
+        // Fainter and fainter further out.
+        for (let part = 1; part <= 6; part += 1) {
+          const far = part * (60 + 190 * breaking)
+          rays
+            .poly([{ x: 0, y: 0 }, at(-1, far), at(1, far)])
+            .fill({ color: COLORS.dangerLight, alpha: 0.06 + 0.12 * breaking })
+        }
       }
       if (breaking > 0) flash.alpha = breaking ** 3 * 0.9
 

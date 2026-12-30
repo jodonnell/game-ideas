@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { FLOOR, PLATFORMS } from "@/src/games/boss-order/sim/arena"
 import {
   BOSS,
+  boundMarks,
   isAngry,
   signSteps,
   stepBoss,
@@ -300,9 +301,59 @@ describe("the boss below half its health", () => {
     },
   )
 
-  it("rolls back the way it came", () => {
-    const [there, back] = signs(about("roll", low))
-    expect(back.facing).toBe(-there.facing)
+  describe("coming back from a roll", () => {
+    /** The boss at the wall that it rolled to, as it gives its second sign. */
+    const back = (): State => {
+      let now = about("roll", low)
+      now = { ...now, player: { ...now.player, safe: LONG * 2 } }
+      while (!now.boss.isAgain) now = step(now, NO_INPUT)
+      return { ...now, player: { ...now.player, safe: 0 } }
+    }
+    const standing = (x: number): State => {
+      const start = back()
+      return { ...start, player: { ...start.player, x, y: FLOOR } }
+    }
+
+    it("goes the other way, to the other wall", () => {
+      let { boss } = back()
+      expect(boss.x).toBe(BOSS.reach)
+      while (boss.act !== "rest") boss = stepBoss(boss, 0)
+      expect(boss.x).toBeCloseTo(FIELD.width - BOSS.reach)
+      expect(boss.y).toBeCloseTo(FLOOR - BOSS.reach)
+    })
+
+    it("bounds, and comes down only where it was marked", () => {
+      let { boss } = back()
+      const marks = boundMarks(boss)
+      const landings: number[] = []
+      while (boss.act !== "rest") {
+        boss = stepBoss(boss, 0)
+        const isDown = boss.y > FLOOR - BOSS.reach - 1
+        if (boss.act !== "sign" && isDown) landings.push(boss.x)
+      }
+      expect(landings).toHaveLength(marks.length)
+      landings.forEach((x, i) => expect(x).toBeCloseTo(marks[i]))
+    })
+
+    it("goes over whoever stays between two marks", () => {
+      const [one, two] = boundMarks(back().boss)
+      const start = standing((one + two) / 2)
+      expect(isHurtBy(start, () => NO_INPUT)).toBe(false)
+    })
+
+    it("hurts whoever stays on a mark", () => {
+      const [mark] = boundMarks(back().boss)
+      expect(isHurtBy(standing(mark), () => NO_INPUT)).toBe(true)
+    })
+
+    it("can be got away from on a platform, too", () => {
+      const start = back()
+      const [{ x, y, width }] = PLATFORMS
+      const player = { ...start.player, x: x + width / 2, y }
+      const down = { ...NO_INPUT, move: { x: 0, y: 1 } }
+      expect(isHurtBy({ ...start, player }, () => NO_INPUT)).toBe(true)
+      expect(isHurtBy({ ...start, player }, () => down)).toBe(false)
+    })
   })
 
   it("brings down the second stones where the first didn't fall", () => {

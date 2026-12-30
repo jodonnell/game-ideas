@@ -1,5 +1,5 @@
 import { FLOOR } from "@/src/games/boss-order/sim/arena"
-import { BOSS } from "@/src/games/boss-order/sim/boss"
+import { BOSS, boundMarks, isBounding } from "@/src/games/boss-order/sim/boss"
 import {
   columnMiddle,
   COLUMNS,
@@ -13,7 +13,7 @@ import { NO_INPUT, type GameInput } from "@/src/sim/input"
 const NEAR = 10
 
 /** Where to be. They may jump over something, or hop, which is over sooner. */
-type Wish = Readonly<{ x: number; jumps?: "high" | "low" }>
+type Wish = Readonly<{ x: number; jumps?: "high" | "low"; drops?: boolean }>
 
 const nearest = (places: readonly number[], x: number) =>
   places.reduce((a, b) => (Math.abs(a - x) <= Math.abs(b - x) ? a : b))
@@ -49,6 +49,17 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
       : { x: awayFrom(isDown ? boss.x : boss.target, x, distance), jumps }
   }
   if (jumps) return { x, jumps }
+  if (isBounding(boss) && boss.act !== "rest") {
+    const marks = boundMarks(boss)
+    const half = (marks[1] - marks[0]) / 2
+    return {
+      x: nearest(
+        marks.map((mark) => mark - half),
+        x,
+      ),
+      drops: true,
+    }
+  }
   if (boss.act === "attack" && boss.attack === "roll") {
     const ahead = (x - boss.x) * boss.facing
     const isComing = ahead > 0
@@ -80,7 +91,7 @@ export const goodHands = (state: State): GameInput => {
   const isJumping = player.isStanding ? !!wish.jumps : wish.jumps !== "low"
   return {
     ...NO_INPUT,
-    move: { x, y: 0 },
+    move: { x, y: wish.drops ? 1 : 0 },
     primary: {
       isDown: isJumping,
       isPressed: player.isStanding && isJumping,

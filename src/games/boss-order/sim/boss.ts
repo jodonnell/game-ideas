@@ -1,6 +1,7 @@
 import type { Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { randomBelow, seedRandom } from "@/src/sim/random"
+import { FIELD } from "@/src/sim/field"
 import { betweenWalls, FLOOR } from "./arena"
 
 export const BOSS = { reach: 70, health: 120 } as const
@@ -13,12 +14,16 @@ const ENTER_SPEED = 2800 / STEPS_PER_SECOND
 const REST_STEPS = 55
 const ANGRY_REST_STEPS = 34
 const SIGN_STEPS = 46
-/** The second sign of the same attack is shorter: one knows what comes. */
+/** The second sign is shorter if the same comes again: one knows it by then. */
 const SIGN_AGAIN_STEPS = 32
 const ROLL_SPEED = 740 / STEPS_PER_SECOND
 /** Added to its speed in each step of a roll: it is heavy. */
 const ROLL_GAIN = ROLL_SPEED / 32
 
+/** Angry, it comes back from a roll in so many bounds, from wall to wall. */
+const BOUNDS = 3
+const BOUND_STEPS = 36
+export const BOUND_HEIGHT = 135
 const LEAP_STEPS = 52
 const LEAP_HEIGHT = 380
 
@@ -75,9 +80,13 @@ export const isInBoss = ({ x, y }: Vector, boss: Boss) =>
 /** Below half its health, it does each attack twice, and rests less. */
 export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 
+/** The second half of a roll goes back in bounds: one stays under it. */
+export const isBounding = ({ attack, isAgain }: Boss) =>
+  attack === "roll" && isAgain
+
 /** How long its sign is to be seen. */
-export const signSteps = ({ isAgain }: Pick<Boss, "isAgain">) =>
-  isAgain ? SIGN_AGAIN_STEPS : SIGN_STEPS
+export const signSteps = (boss: Boss) =>
+  boss.isAgain && !isBounding(boss) ? SIGN_AGAIN_STEPS : SIGN_STEPS
 
 const enter = (boss: Boss): Boss => {
   const stepsLeft = boss.stepsLeft - 1
@@ -91,7 +100,7 @@ const beginAgain = (boss: Boss): Boss => ({
   ...boss,
   act: "sign",
   isAgain: true,
-  stepsLeft: signSteps({ isAgain: true }),
+  stepsLeft: signSteps({ ...boss, isAgain: true }),
   facing: boss.facing === 1 ? -1 : 1,
   marksOdd: !boss.marksOdd,
 })
@@ -152,6 +161,33 @@ const roll = (boss: Boss): Boss => {
   return rolled.x === boss.x ? endAttack(boss) : rolled
 }
 
+/** How high it is above the floor within a leap, from its beginning to its end. */
+const arc = (progress: number, height: number) =>
+  height * 4 * progress * (1 - progress)
+
+const BOUND_LENGTH = (FIELD.width - 2 * BOSS.reach) / BOUNDS
+
+/** Where it comes down as it bounds back. */
+export const boundMarks = ({ facing }: Boss): readonly number[] => {
+  const wall = facing === 1 ? BOSS.reach : FIELD.width - BOSS.reach
+  return Array.from(
+    { length: BOUNDS },
+    (_, i) => wall + facing * BOUND_LENGTH * (i + 1),
+  )
+}
+
+const bound = (boss: Boss): Boss => {
+  const stepsLeft = boss.stepsLeft - 1
+  const progress = 1 - (stepsLeft % BOUND_STEPS) / BOUND_STEPS
+  const bounded = {
+    ...boss,
+    stepsLeft,
+    x: boss.x + (boss.facing * BOUND_LENGTH) / BOUND_STEPS,
+    y: FLOOR - BOSS.reach - arc(progress, BOUND_HEIGHT),
+  }
+  return stepsLeft === 0 ? endAttack(bounded) : bounded
+}
+
 const leap = (boss: Boss): Boss => {
   const stepsLeft = boss.stepsLeft - 1
   const progress = 1 - stepsLeft / LEAP_STEPS
@@ -159,7 +195,7 @@ const leap = (boss: Boss): Boss => {
     ...boss,
     stepsLeft,
     x: boss.x + (boss.target - boss.x) / boss.stepsLeft,
-    y: FLOOR - BOSS.reach - LEAP_HEIGHT * 4 * progress * (1 - progress),
+    y: FLOOR - BOSS.reach - arc(progress, LEAP_HEIGHT),
   }
   return stepsLeft === 0 ? endAttack(leapt) : leapt
 }
@@ -169,7 +205,14 @@ const waitForStones = (boss: Boss): Boss =>
     ? { ...boss, stepsLeft: boss.stepsLeft - 1 }
     : endAttack(boss)
 
+const ATTACK_STEPS = {
+  roll: BOUNDS * BOUND_STEPS,
+  leap: LEAP_STEPS,
+  stones: STONES_STEPS,
+} as const
+
 const attack = (boss: Boss): Boss => {
+  if (isBounding(boss)) return bound(boss)
   if (boss.attack === "roll") return roll(boss)
   return boss.attack === "leap" ? leap(boss) : waitForStones(boss)
 }
@@ -178,7 +221,7 @@ const beginAttack = (boss: Boss): Boss => ({
   ...boss,
   act: "attack",
   speed: 0,
-  stepsLeft: boss.attack === "leap" ? LEAP_STEPS : STONES_STEPS,
+  stepsLeft: boss.attack === null ? 0 : ATTACK_STEPS[boss.attack],
 })
 
 /** What it does next. It begins nothing if there is no player to fight. */
@@ -202,3 +245,9 @@ export const hasLoosened = (before: Boss, now: Boss) =>
 /** Whether it has just come down from a leap. */
 export const hasSlammed = (before: Boss, now: Boss) =>
   before.act === "attack" && before.attack === "leap" && now.act !== "attack"
+
+/** Whether it has just touched the floor between two bounds, or after them. */
+export const hasBounced = (before: Boss) =>
+  before.act === "attack" &&
+  isBounding(before) &&
+  before.stepsLeft % BOUND_STEPS === 1

@@ -1,8 +1,16 @@
 import { Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { BULLET_SPEED } from "../sim/bullets"
-import { FLOOR } from "../sim/arena"
-import { BOSS, signSteps, type Boss } from "../sim/boss"
+import { FLOOR, PLATFORMS } from "../sim/arena"
+import {
+  BOSS,
+  BOUND_HEIGHT,
+  boundMarks,
+  isBounding,
+  LANDED_STEPS,
+  signSteps,
+  type Boss,
+} from "../sim/boss"
 import type { State } from "../sim/rules"
 import { columnMiddle, COLUMNS, isMarked, STONE } from "../sim/stones"
 import { WAVE } from "../sim/waves"
@@ -11,22 +19,69 @@ import { between, smooth } from "./motion"
 
 const danger = (alpha: number) => ({ color: COLORS.danger, alpha })
 
-/** Arrows along the floor, the way it will roll. */
+/** A lit strip along the floor, with arrows the way it will roll. */
 const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
-  const end = boss.facing > 0 ? FIELD.width : 0
-  const length = Math.abs(end - boss.x)
-  for (let i = 0; i < length / 56; i += 1) {
-    const along = ((i * 56 + time * 5) % length) + 20
-    if (along < BOSS.reach * 0.6) continue
-    const x = boss.x + boss.facing * along
-    const y = FLOOR + 22
+  const { x, facing } = boss
+  const end = facing > 0 ? FIELD.width : 0
+  const length = Math.abs(end - x) * shown
+  signs
+    .rect(Math.min(x, x + facing * length), FLOOR, length, 10)
+    .fill(danger(1))
+    .rect(
+      Math.min(x, x + facing * length),
+      FLOOR - 2 * BOSS.reach,
+      length,
+      2 * BOSS.reach,
+    )
+    .fill(danger(0.1))
+  const gap = 150
+  for (let along = (time * 7) % gap; along < length - 30; along += gap) {
+    if (along < BOSS.reach) continue
+    const at = x + facing * along
+    const y = FLOOR - BOSS.reach
     signs
-      .moveTo(x - boss.facing * 9, y - 11)
-      .lineTo(x + boss.facing * 5, y)
-      .lineTo(x - boss.facing * 9, y + 11)
-      .stroke({ ...danger(shown), width: 7, cap: "round", join: "round" })
+      .moveTo(at - facing * 16, y - 26)
+      .lineTo(at + facing * 10, y)
+      .lineTo(at - facing * 16, y + 26)
+      .stroke({ ...danger(0.75), width: 11, cap: "round", join: "round" })
   }
 }
+
+/** The bounds that it will make, and where each comes down. */
+const drawBounds = (
+  signs: Graphics,
+  boss: Boss,
+  time: number,
+  shown: number,
+) => {
+  const marks = boundMarks(boss)
+  const length = marks[1] - marks[0]
+  for (const mark of marks) {
+    const isPast = boss.act === "attack" && (boss.x - mark) * boss.facing > -1
+    if (isPast) continue
+    drawMark(signs, mark, shown)
+    if (boss.act === "attack") continue
+    for (let i = 0; i < 9; i += 1) {
+      const progress = (i + ((time * 0.08) % 1)) / 9
+      const high = BOUND_HEIGHT * 4 * progress * (1 - progress)
+      signs
+        .circle(mark - length * (1 - progress), FLOOR - BOSS.reach - high, 6)
+        .fill(danger(0.8 * shown))
+    }
+  }
+}
+
+const drawMark = (signs: Graphics, x: number, shown: number) =>
+  signs
+    .rect(x - BOSS.reach, FLOOR, 2 * BOSS.reach, 10)
+    .fill(danger(shown))
+    .rect(
+      x - BOSS.reach,
+      FLOOR - 2 * BOSS.reach,
+      2 * BOSS.reach,
+      2 * BOSS.reach,
+    )
+    .fill(danger(0.13 * shown))
 
 /** Where it will come down. */
 const drawTarget = (
@@ -91,6 +146,13 @@ const drawColumns = (
       .fill(danger((0.1 + 0.08 * Math.sin(time * 0.5)) * shown))
       .rect(x - STONE.reach, FLOOR, width, 10)
       .fill(danger(shown))
+    // A platform is no shelter: it is marked on that, too.
+    for (const platform of PLATFORMS) {
+      const from = Math.max(platform.x, x - STONE.reach)
+      const to = Math.min(platform.x + platform.width, x + STONE.reach)
+      if (to <= from) continue
+      signs.rect(from, platform.y, to - from, 6).fill(danger(shown))
+    }
     const shaken = Math.sin(time * 1.9 + column) * 3 * progress
     drawRock(signs, x + shaken, between(-STONE.reach - 10, -8, shown), column)
   }
@@ -134,7 +196,9 @@ export const createSigns = () => {
         const isSign = boss.act === "sign"
         const progress = 1 - boss.stepsLeft / signSteps(boss)
         const shown = smooth(progress * 5)
-        if (isSign && boss.attack === "roll") {
+        if (isBounding(boss) && boss.act !== "rest") {
+          drawBounds(view, boss, time, isSign ? shown : 1)
+        } else if (isSign && boss.attack === "roll") {
           drawLane(view, boss, time, shown)
         }
         if (isSign && boss.attack === "stones") {
@@ -150,6 +214,13 @@ export const createSigns = () => {
             isSign ? shown : 1,
           )
         }
+      }
+      if (boss.act === "enter" && boss.stepsLeft > LANDED_STEPS) {
+        // Its shadow, which grows until it is there.
+        const reach = BOSS.reach * (1 - (boss.stepsLeft - LANDED_STEPS) / 60)
+        view
+          .ellipse(boss.x, FLOOR + 5, reach * 1.2, 7)
+          .fill({ color: COLORS.outline, alpha: 0.7 })
       }
       const isStill = before.stopped > 0
       for (const { x, y } of now.stones) {
