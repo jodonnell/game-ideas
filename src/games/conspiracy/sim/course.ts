@@ -106,7 +106,7 @@ const readBar = (bar: string, from: number, notes: Notes): Asked[] =>
 
 /** How long before and after its moment an action works, in steps at most. */
 const EARLY = 17
-const LATE = 12
+const LATE = 15
 /** Of the time between two moments, so that never two wait at once. */
 const SHARE = 0.45
 

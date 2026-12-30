@@ -92,7 +92,7 @@ export type State = Readonly<{
 /** As many instruments can drop out. One more hit, and the run is over. */
 export const MOST_LOST = 3
 /** So many good dodges in a row win one back. */
-export const WINS_BACK = 3
+export const WINS_BACK = 2
 /** Who ignores so many in a row is taken back to the first of them. */
 export const IGNORED = 3
 /**

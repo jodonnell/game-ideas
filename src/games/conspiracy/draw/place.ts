@@ -1,6 +1,7 @@
 import { FIELD } from "@/src/sim/field"
 import { CUES } from "../sim/course"
-import { beatAt } from "../sim/tempo"
+import { beatAt, stepAt } from "../sim/tempo"
+import { mix } from "./shapes"
 
 /** How far the runner gets in a beat, so that they are faster as the music is. */
 export const BEAT_WIDTH = 200
@@ -24,5 +25,12 @@ export const FIELD_MIDDLE = { x: FIELD.width / 2, y: FIELD.height / 2 }
 export const MARGIN = 90
 export const RIGHT = FIELD.width + MARGIN
 
+/**
+ * Of the time that is left to act after the moment itself, so much is over as they
+ * meet it. The rest is mercy: if it were shown, they would only act later.
+ */
+const SHOWN = 0.8
 /** The beat in which a cue is met by someone who does nothing. */
-export const MET_AT: readonly number[] = CUES.map((cue) => beatAt(cue.closes))
+export const MET_AT: readonly number[] = CUES.map(({ at, closes }) =>
+  beatAt(mix(stepAt(at), closes, SHOWN)),
+)
