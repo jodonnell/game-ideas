@@ -131,10 +131,11 @@ const fight = (state: State, input: GameInput): State => {
 /** Once it is over, whoever is left stays, and what flies still flies on. */
 const rest = (state: State): State => {
   if (state.stopped > 0) return { ...state, stopped: state.stopped - 1 }
+  const player = { ...state.player, shotWanted: false, jumpWanted: 0 }
   return {
     ...moveBoss(state, null),
     stepsOver: state.stepsOver + 1,
-    player: stepPlayer(state.player, NO_INPUT),
+    player: stepPlayer(player, NO_INPUT),
     bullets: flyOn(state.bullets),
   }
 }

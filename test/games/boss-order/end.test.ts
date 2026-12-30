@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { FIRE_STEPS } from "@/src/games/boss-order/sim/player"
 import { BOSS } from "@/src/games/boss-order/sim/boss"
 import {
   END_STEPS,
@@ -53,6 +54,17 @@ describe("the end", () => {
     const later = after(over, { ...run(1), use: shoot.use }, END_STEPS.lost)
     expect(later.player.untilShot).toBe(0)
     expect(later.player.x).toBeLessThanOrEqual(over.player.x)
+  })
+
+  it("forgets what the player still wanted to do", () => {
+    const start = nearlyWon()
+    const player = { ...start.player, untilShot: FIRE_STEPS }
+    const over = untilOver({ ...start, player }, shoot)
+    let now = { ...over, player: { ...over.player, shotWanted: true } }
+    for (let i = 0; i < STOP_STEPS.end + 2 * FIRE_STEPS; i += 1) {
+      now = step(now, NO_INPUT)
+      expect(now.player.untilShot).toBeLessThan(FIRE_STEPS)
+    }
   })
 
   it("lets the boss begin nothing more", () => {
