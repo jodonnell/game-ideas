@@ -207,7 +207,7 @@ const createGlass = () => {
     draw(renderer: Renderer, alpha: number) {
       const sharp = Math.min(
         SHARPEST,
-        Math.max(1, renderer.height / FIELD.height),
+        Math.max(1, (renderer.height * renderer.resolution) / FIELD.height),
       )
       if (glass.source.resolution !== sharp) {
         glass.resize(FIELD.width, FIELD.height, sharp)
