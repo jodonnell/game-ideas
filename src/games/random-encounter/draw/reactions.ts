@@ -181,7 +181,8 @@ export const createReactions = (
         now.enemies.find(({ id }) => id === landing.on),
       ),
     )
-    heard.forEach((play) => play())
+    // The last blow has a sound of its own, and with both it would be too loud.
+    if (now.decided !== 1) heard.forEach((play) => play())
     if (before.stop > 0) return
     const was = [before.player, ...before.enemies]
     const are = [now.player, ...now.enemies]
