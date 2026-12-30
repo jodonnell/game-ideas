@@ -302,12 +302,6 @@ const paint = (state: PartState, part: number, colour: Colour): PartState =>
       }
     : { ...state, filled: Math.max(0, state.filled - 1), wrong: colour }
 
-/** All sides, so that the one that was served last has its turn last. */
-const sidesAfter = (side: Side) => {
-  const first = SIDES.indexOf(side) + 1
-  return [...SIDES.slice(first), ...SIDES.slice(0, first)]
-}
-
 /** Where nothing goes in, for as long as a line that leads there is being laid. */
 type Gate = Readonly<{ cell: number; side: Side }>
 
@@ -388,9 +382,10 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
     return colour
   }
   const fill = (cell: number, thing: Belt, lane: Lane): Lane => {
-    const last = lane.blobs.at(-1)
-    if (!isRoomBehind(last)) return lane
-    for (const from of sidesAfter(last?.from ?? "left")) {
+    if (!isRoomBehind(lane.blobs.at(-1))) return lane
+    // Lines that join take turns by themselves: once one has let a blob go, its
+    // next comes only after there is room again.
+    for (const from of SIDES) {
       if (laneFrom(thing, from) !== lane) continue
       const colour = take(cell, from)
       if (colour) {
