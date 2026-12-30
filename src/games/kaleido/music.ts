@@ -98,7 +98,8 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
   return {
     begin() {
       run += 1
-      sound = createRunSound(audio, out, hall)
+      // The first run has the one from above.
+      if (run > 0) sound = createRunSound(audio, out, hall)
       began = audio.currentTime + 0.02
       next = { stage: 0, sixteenth: 0 }
       arrivedUpTo = 0
