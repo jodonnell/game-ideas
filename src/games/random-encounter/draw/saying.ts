@@ -29,7 +29,7 @@ export const STARTLED = AFTERWARDS - INTO - 16
 export const createSaying = () => {
   const adviceFor = createAdvice()
   let beatenBy: number | undefined
-  let sorry = { words: "", until: 0 }
+  let sorry = { words: "", until: 0, isSaid: false }
   let mishaps = 0
 
   return (state: State, since: number): string | null => {
@@ -41,16 +41,19 @@ export const createSaying = () => {
     )
     if (oops) {
       const words = `The ${kindOf(oops.by)} hits the ${kindOf(oops.on)}.\n${SORRY[Math.min(mishaps, 2)]}`
-      sorry = { words, until: time + READ }
+      sorry = { words, until: time + READ, isSaid: false }
       mishaps += 1
     }
     if (decided === 0) {
       if (advice) {
         // It would be late to come back to it.
-        sorry.until = 0
+        if (sorry.isSaid) sorry.until = 0
         return advice
       }
-      if (time < sorry.until) return sorry.words
+      if (time < sorry.until) {
+        sorry.isSaid = true
+        return sorry.words
+      }
       return since < READ ? APPEARS[fight] : null
     }
     // The picture stands still in this step, but the blow lands only once.
