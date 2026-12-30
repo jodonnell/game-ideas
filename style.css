@@ -66,8 +66,10 @@ canvas {
   margin: 30vh 0 0;
   font-size: 44px;
   opacity: 1;
-  text-shadow:
-    0 2px 3px rgb(0 0 0 / 60%),
-    0 0 18px rgb(0 0 0 / 70%),
-    0 0 40px rgb(0 0 0 / 60%);
+}
+
+.caption .outcome:not(:empty) {
+  padding: 6px 28px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 60%);
 }
