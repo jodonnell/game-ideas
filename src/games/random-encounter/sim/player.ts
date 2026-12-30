@@ -10,7 +10,10 @@ const PUSHED = 0.4
 const REMEMBERED = 9
 
 /** What the player asked for last, and hasn't got yet. */
-type Wish = Readonly<{ what: "light" | "heavy" | "jump"; steps: number }>
+type Wish = Readonly<{
+  what: "light" | "heavy" | "throw" | "jump"
+  steps: number
+}>
 
 export type Hands = Readonly<{
   wish: Wish | null
@@ -30,6 +33,7 @@ const pushedSide = ({ move }: GameInput): Side | 0 =>
 const wishFor = (hands: Hands, input: GameInput): Wish | null => {
   if (input.primary.isPressed) return { what: "light", steps: REMEMBERED }
   if (input.secondary.isPressed) return { what: "heavy", steps: REMEMBERED }
+  if (input.use.isPressed) return { what: "throw", steps: REMEMBERED }
   if (isUp(input) && !hands.wasUp) return { what: "jump", steps: REMEMBERED }
   return hands.wish
 }
@@ -66,7 +70,7 @@ const attackFor = (
   if (!wish || wish.what === "jump") return null
   if (act === "free") return height > 0 ? "kick" : wish.what
   // Light leads on as soon as it has landed.
-  if (act !== "light" || hit.length === 0) return null
+  if (act !== "light" || hit.length === 0 || wish.what === "throw") return null
   return wish.what === "light" && lights >= MOST_LIGHTS ? null : wish.what
 }
 
@@ -80,6 +84,10 @@ export const control = (
   const waiting = { player, hands: forgetInTime(hands) }
   const way = pushedSide(input)
   const facing = turned(player, way, enemies)
+  // Whoever is held is thrown the way that is pushed.
+  if (player.act === "hold" && way !== 0) {
+    return { ...waiting, player: { ...player, facing: way } }
+  }
 
   const attack = attackFor(player, hands)
   if (attack) {

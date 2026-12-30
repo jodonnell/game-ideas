@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest"
+import { step, type State } from "@/src/games/random-encounter/sim/rules"
+import {
+  after,
+  doMove,
+  facing,
+  HEAVY,
+  push,
+  THROW,
+  until,
+  withAnother,
+} from "./hands"
+
+const CLOSE = 60
+const isHeld = ({ enemies }: State) => enemies[0].act === "held"
+const isLying = ({ enemies }: State) => enemies[0].act === "down"
+const lost = (before: State, now: State, who: number) =>
+  before.enemies[who].health - now.enemies[who].health
+
+describe("a throw", () => {
+  it("picks up whoever is close in front, and throws them that way", () => {
+    const start = facing(CLOSE)
+    const held = until(step(start, THROW), isHeld)
+    expect(held.player.act).toBe("hold")
+    const thrown = until(held, isLying)
+    expect(thrown.enemies[0].x).toBeGreaterThan(start.enemies[0].x)
+    expect(lost(start, thrown, 0)).toBeGreaterThan(0)
+  })
+
+  it("throws them behind, if that way is pushed while they are held", () => {
+    const start = facing(CLOSE)
+    const held = until(step(start, THROW), isHeld)
+    const thrown = until(held, isLying, push(-1))
+    expect(thrown.enemies[0].x).toBeLessThan(thrown.player.x)
+  })
+
+  it("grabs nothing that is out of reach, or down", () => {
+    const far = facing(200)
+    expect(doMove(far, THROW).enemies[0].act).toBe("free")
+    expect(lost(far, doMove(far, THROW), 0)).toBe(0)
+    const lying = until(step(facing(CLOSE), HEAVY), isLying)
+    const over = {
+      ...lying,
+      player: { ...lying.player, x: lying.enemies[0].x - CLOSE },
+    }
+    expect(after(over, THROW, 8).player.act).not.toBe("hold")
+  })
+
+  it("grabs only the nearest", () => {
+    const both = until(
+      step(withAnother(facing(CLOSE + 10), CLOSE), THROW),
+      ({ player }) => player.act === "hold",
+    )
+    expect(both.enemies.map(({ act }) => act)).toEqual(["free", "held"])
+  })
+
+  it("knocks over whoever they fly into, and hurts both", () => {
+    const alone = facing(CLOSE)
+    const start = withAnother(alone, 260)
+    const thrown = until(step(start, THROW), isLying)
+    expect(lost(start, thrown, 1)).toBeGreaterThan(0)
+    expect(["flung", "down"]).toContain(thrown.enemies[1].act)
+    const aloneThrown = until(step(alone, THROW), isLying)
+    expect(lost(start, thrown, 0)).toBeGreaterThan(lost(alone, aloneThrown, 0))
+  })
+
+  it("so does somebody whom a heavy blow sent flying", () => {
+    const start = withAnother(facing(CLOSE), 200)
+    const flung = until(step(start, HEAVY), isLying)
+    expect(lost(start, flung, 1)).toBeGreaterThan(0)
+  })
+})

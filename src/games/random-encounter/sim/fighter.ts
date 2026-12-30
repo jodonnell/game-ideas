@@ -13,6 +13,11 @@ type Act =
   /** Knocked off their feet, and in the air. */
   | "flung"
   | "down"
+  /** Has somebody over their head. */
+  | "hold"
+  | "held"
+  /** Has just thrown somebody. */
+  | "letGo"
 
 /** Someone in a fight. Their place is between their feet. */
 export type Fighter = Readonly<{
@@ -48,6 +53,9 @@ const GRAVITY = 0.8
 /** How much of their speed is left after a step in which they don't walk. */
 const SLIDE = 0.82
 const DOWN_STEPS = 26
+const LET_GO_STEPS = 14
+/** How much of their speed is left to those who fly into a wall. */
+const BOUNCE = -0.4
 
 export const newFighter = (
   kind: Kind,
@@ -84,6 +92,7 @@ const stepsOf = (fighter: Fighter): number => {
   if (attack) return attack.windUp + attack.active + attack.recover
   if (fighter.act === "stunned") return fighter.stun
   if (fighter.act === "down") return DOWN_STEPS
+  if (fighter.act === "letGo") return LET_GO_STEPS
   return Infinity
 }
 
@@ -92,11 +101,12 @@ export const moveOn = (fighter: Fighter): Fighter => {
   const x = Math.max(WALL, Math.min(FIELD.width - WALL, fighter.x + fighter.vx))
   const height = Math.max(0, fighter.height + fighter.rise)
   const inAir = height > 0
+  const isAtWall = x !== fighter.x + fighter.vx
   const moved = {
     ...fighter,
     x,
     height,
-    vx: inAir ? fighter.vx : fighter.vx * SLIDE,
+    vx: fighter.vx * (isAtWall ? BOUNCE : inAir ? 1 : SLIDE),
     rise: inAir ? fighter.rise - GRAVITY : 0,
     since: fighter.since + 1,
   }

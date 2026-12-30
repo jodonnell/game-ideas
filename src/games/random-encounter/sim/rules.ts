@@ -3,6 +3,7 @@ import type { GameInput } from "@/src/sim/input"
 import { keepApart } from "./apart"
 import { moveOn, newFighter, type Fighter } from "./fighter"
 import { landBlows } from "./hits"
+import { holdOrThrow } from "./holding"
 import { control, IDLE_HANDS, readHands, type Hands } from "./player"
 
 export type State = Readonly<{
@@ -25,7 +26,7 @@ export const step = (state: State, input: GameInput): State => {
   if (state.stop > 0) return { ...state, hands: read, stop: state.stop - 1 }
 
   const { player, hands } = control(state.player, read, input, state.enemies)
-  const moved = keepApart([player, ...state.enemies].map(moveOn))
+  const moved = keepApart(holdOrThrow([player, ...state.enemies].map(moveOn)))
   const { fighters, stop } = landBlows(moved)
   const [nextPlayer, ...enemies] = fighters
   return { player: nextPlayer, hands, enemies, stop }

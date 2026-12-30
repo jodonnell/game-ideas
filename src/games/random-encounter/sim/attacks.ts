@@ -24,7 +24,7 @@ type Attack = Blow &
     high: number
   }>
 
-export type AttackName = "light" | "heavy" | "kick"
+export type AttackName = "light" | "heavy" | "kick" | "throw"
 
 export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   light: {
@@ -67,7 +67,24 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     lift: 0,
     stop: 5,
   },
+  // It grabs whom it reaches. The blow is for when they are let go.
+  throw: {
+    windUp: 5,
+    active: 4,
+    recover: 22,
+    reach: 66,
+    low: 20,
+    high: 80,
+    damage: 10,
+    stun: 0,
+    push: 15,
+    lift: 5,
+    stop: 5,
+  },
 }
+
+/** What somebody who flies does to those in their way, and to themselves. */
+export const BODY: Blow = { damage: 12, stun: 0, push: 9, lift: 8, stop: 12 }
 
 /** How many light ones can follow each other. */
 export const MOST_LIGHTS = 3

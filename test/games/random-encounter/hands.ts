@@ -41,3 +41,19 @@ export const facing = (distance: number): State => {
 /** Presses once, and steps on until the player is free again. */
 export const doMove = (state: State, input: GameInput) =>
   until(step(state, input), ({ player }) => player.act === "free")
+
+export const THROW: GameInput = { ...NO_INPUT, use: PRESSED }
+
+/** Another slime that does nothing, so far from the player: less than 0 is behind. */
+export const withAnother = (state: State, distance: number): State => ({
+  ...state,
+  enemies: [
+    ...state.enemies,
+    newFighter(
+      "slime",
+      state.enemies.length + 1,
+      state.player.x + distance,
+      distance < 0 ? 1 : -1,
+    ),
+  ],
+})
