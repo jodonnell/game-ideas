@@ -354,6 +354,13 @@ describe("a drag", () => {
     expect(read(state, at(12, 5))).toBe("belt right")
   })
 
+  it("turns a mixer's exit to where nothing stands, if it can", () => {
+    // A belt above would take what comes out, and one comes in from the left.
+    const over = drag(START, at(8, 4), at(14, 4))
+    const fed = drag(click(over, A), at(8, 5), A)
+    expect(read(drag(fed, at(13, 5), A), A)).toBe("mixer down")
+  })
+
   it("turns a mixer's exit out of its way", () => {
     const state = drag(click(START, A), RIGHT, A)
     expect(read(state, at(11, 5))).toBe("belt left")

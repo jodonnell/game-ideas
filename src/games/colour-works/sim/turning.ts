@@ -18,6 +18,7 @@ import {
   lakeBeside,
   neighbour,
   opposite,
+  SIDES,
   type Side,
 } from "./ground"
 
@@ -52,6 +53,17 @@ export const freeSide = (
       return next !== null && !lakeAt(next) && !feeds.includes(side)
     }) ?? wanted
   )
+}
+
+/**
+ * Where an exit goes when a line comes in there: best to where nothing stands, as
+ * it would lead into another line unasked.
+ */
+const quietSide = (things: Things, cell: number, cameBy: Side): Side => {
+  const built = SIDES.filter((side) => things[neighbour(cell, side) ?? cell])
+  const side = freeSide(things, cell, cameBy, [opposite(cameBy), ...built])
+  const isQuiet = side !== opposite(cameBy) && !built.includes(side)
+  return isQuiet ? side : freeSide(things, cell, cameBy, [opposite(cameBy)])
 }
 
 /**
@@ -176,6 +188,6 @@ export const receive = (things: Things, cell: number, way: Side): Thing => {
   if (thing.kind === "pump") return thing
   const whole = withoutExit(thing, opposite(way))
   return whole.kind === "mixer" && whole.to === opposite(way)
-    ? { ...whole, to: freeSide(things, cell, way, [opposite(way)]) }
+    ? { ...whole, to: quietSide(things, cell, way) }
     : whole
 }
