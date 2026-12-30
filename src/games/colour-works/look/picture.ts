@@ -141,9 +141,9 @@ export const createPicture = () => {
   const [sky, hill, ...rest] = parts
   const [, leaves] = rest
   const clouds = [
-    createCloud(270, 100, 1, 9),
-    createCloud(60, 58, 0.7, 5),
-    createCloud(330, 200, 0.6, 14),
+    createCloud(270, 100, 1),
+    createCloud(60, 58, 0.7),
+    createCloud(440, 180, 0.6),
   ]
   const rainbow = createRainbow()
   const smoke = createSmoke()

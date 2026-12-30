@@ -9,12 +9,8 @@ import { createWords } from "./words"
  * steps ago that was, or null until then.
  */
 
-export const createCloud = (
-  x: number,
-  y: number,
-  size: number,
-  speed: number,
-) => {
+const CLOUD_SPEED = 9
+export const createCloud = (x: number, y: number, size: number) => {
   const cloud = new Graphics()
   // The same puffs twice: the upper ones are lit.
   for (const { lift, color } of [
@@ -33,9 +29,10 @@ export const createCloud = (
   const round = WIDTH + 160
   return {
     cloud,
-    /** Once the sky is painted there is wind. */
+    /** Once the sky is painted there is wind, and light on them. */
     draw(wind: number) {
-      cloud.x = ((x + wind * speed + 80) % round) - 80
+      cloud.x = ((x + wind * CLOUD_SPEED + 80) % round) - 80
+      cloud.tint = fade(0xc4c6cc, 0xffffff, Math.min(1, wind))
     },
   }
 }
