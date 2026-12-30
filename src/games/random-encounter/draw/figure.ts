@@ -1,0 +1,103 @@
+import { Container, Graphics } from "pixi.js"
+import { attackOf, BODIES, type Fighter } from "../sim/fighter"
+import { drawHero, heroPose, type Mood } from "./hero"
+import { drawKnight, knightPose } from "./knight"
+import { drawMage, magePose } from "./mage"
+import { createPen, type Pen } from "./pen"
+import { mix, STAND, type Pose } from "./pose"
+import { drawSlime, slimePose } from "./slime"
+
+/** How long somebody is drawn white after a blow. */
+const FLASH_STEPS = 5
+
+/** One fighter on the screen, who goes smoothly from pose to pose. */
+export type Figure = Readonly<{
+  /** Follows a step. While all is stopped, only who was hit trembles. */
+  step: (now: Fighter, mood: Mood, isStopped: boolean) => void
+  /** They were hit in this step. */
+  flash: () => void
+  draw: (before: Fighter, now: Fighter, alpha: number, clock: number) => void
+  destroy: () => void
+}>
+
+const poseOf = (fighter: Fighter, mood: Mood): Pose => {
+  if (fighter.kind === "slime") {
+    return slimePose(fighter, mood.clock, mood.walked)
+  }
+  if (fighter.kind === "knight") {
+    return knightPose(fighter, mood.clock, mood.walked)
+  }
+  return fighter.kind === "mage"
+    ? magePose(fighter, mood.clock)
+    : heroPose(fighter, mood)
+}
+
+const drawBody = (pen: Pen, pose: Pose, fighter: Fighter, clock: number) => {
+  if (fighter.kind === "slime") drawSlime(pen, pose, fighter)
+  else if (fighter.kind === "knight") drawKnight(pen, pose, fighter)
+  else if (fighter.kind === "mage") drawMage(pen, pose, fighter, clock)
+  else drawHero(pen, pose, fighter, clock)
+}
+
+/** How much nearer to its pose a body gets in a step. A blow snaps. */
+const quicknessOf = (fighter: Fighter): number => {
+  const attack = attackOf(fighter)
+  if (attack) return fighter.since >= attack.windUp ? 0.7 : 0.4
+  return fighter.act === "stunned" || fighter.act === "guard" ? 0.6 : 0.3
+}
+
+export const createFigure = (parent: Container, first: Fighter): Figure => {
+  const g = new Graphics()
+  const turning = new Container()
+  turning.addChild(g)
+  parent.addChild(turning)
+  const middle = BODIES[first.kind].tall / 2
+
+  let poses: Readonly<{ before: Pose; now: Pose }> = {
+    before: STAND,
+    now: STAND,
+  }
+  let walked = 0
+  let flashing = 0
+  let tremble = 0
+
+  return {
+    step(now, mood, isStopped) {
+      tremble = isStopped && flashing > 0 ? -Math.sign(tremble || 1) * 4 : 0
+      if (isStopped) {
+        poses = { before: poses.now, now: poses.now }
+        return
+      }
+      flashing = Math.max(0, flashing - 1)
+      if (now.act === "free") walked += Math.abs(now.vx)
+      const goal = poseOf(now, { ...mood, walked })
+      poses = {
+        before: poses.now,
+        now: mix(poses.now, goal, quicknessOf(now)),
+      }
+    },
+    flash() {
+      flashing = FLASH_STEPS
+    },
+    draw(before, now, alpha, clock) {
+      const pose = mix(poses.before, poses.now, alpha)
+      const x = before.x + (now.x - before.x) * alpha
+      const height = before.height + (now.height - before.height) * alpha
+      turning.position.set(x + tremble, -height - middle)
+      turning.rotation = -pose.roll * now.facing
+      const lying = Math.min(1, Math.abs(pose.roll) / 1.5)
+      // Lying down, their back is on the floor.
+      if (now.act === "down") turning.y += (middle - 24) * lying
+      turning.scale.set(now.facing / Math.sqrt(pose.stretch), pose.stretch)
+      if (now.kind === "slime") turning.scale.set(now.facing, 1)
+      else turning.y += middle * (1 - pose.stretch) * (1 - lying)
+      g.y = middle
+      g.clear()
+      const isWhite = flashing > FLASH_STEPS - 3
+      drawBody(createPen(g, isWhite ? "#ffffff" : null), pose, now, clock)
+      const isBlinking = now.kind === "player" && now.grace > 0
+      turning.alpha = isBlinking && Math.floor(clock / 4) % 2 === 0 ? 0.45 : 1
+    },
+    destroy: () => turning.destroy({ children: true }),
+  }
+}

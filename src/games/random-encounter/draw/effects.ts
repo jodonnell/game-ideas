@@ -1,0 +1,159 @@
+import type { Graphics } from "pixi.js"
+
+type Bit = {
+  kind: "spark" | "puff" | "ring" | "star" | "swoosh"
+  x: number
+  y: number
+  vx: number
+  vy: number
+  size: number
+  color: string
+  age: number
+  life: number
+  /** For a swoosh, from where to where it turns. */
+  from: number
+  to: number
+}
+
+/** What flies about for a moment after a blow. Here y grows downwards. */
+export const createEffects = () => {
+  let bits: Bit[] = []
+  const add = (bit: Partial<Bit> & Pick<Bit, "kind" | "x" | "y">) =>
+    void bits.push({
+      vx: 0,
+      vy: 0,
+      size: 10,
+      color: "#ffffff",
+      age: 0,
+      life: 16,
+      from: 0,
+      to: 0,
+      ...bit,
+    })
+  // Only looks, so any chance will do.
+  const spread = (by: number) => (Math.random() - 0.5) * 2 * by
+
+  return {
+    /** Sparks that fly on the way the blow went. */
+    sparks(x: number, y: number, way: number, count: number, color: string) {
+      for (let i = 0; i < count; i += 1) {
+        const speed = 5 + Math.random() * 11
+        const angle = spread(1.1)
+        add({
+          kind: "spark",
+          x,
+          y,
+          vx: Math.cos(angle) * speed * way,
+          vy: Math.sin(angle) * speed - 2,
+          size: 3 + Math.random() * 3,
+          color: i % 3 === 0 ? "#ffffff" : color,
+          life: 12 + Math.random() * 12,
+        })
+      }
+    },
+    star(x: number, y: number, size: number, color: string) {
+      add({ kind: "star", x, y, size, color, life: 9, from: spread(1) })
+    },
+    ring(x: number, y: number, size: number, color: string) {
+      add({ kind: "ring", x, y, size, color, life: 15 })
+    },
+    dust(x: number, y: number, count: number, color = "#8d80ac") {
+      for (let i = 0; i < count; i += 1) {
+        add({
+          kind: "puff",
+          x: x + spread(16),
+          y: y - Math.random() * 6,
+          vx: spread(3.4),
+          vy: -Math.random() * 1.6,
+          size: 6 + Math.random() * 9,
+          color,
+          life: 18 + Math.random() * 14,
+        })
+      }
+    },
+    swoosh(
+      x: number,
+      y: number,
+      way: number,
+      size: number,
+      from: number,
+      to: number,
+      color: string,
+    ) {
+      const turn = (angle: number) => (way > 0 ? -angle : Math.PI + angle)
+      add({
+        kind: "swoosh",
+        x,
+        y,
+        size,
+        color,
+        from: turn(from),
+        to: turn(to),
+        life: 10,
+      })
+    },
+    step() {
+      for (const bit of bits) {
+        bit.age += 1
+        bit.x += bit.vx
+        bit.y += bit.vy
+        if (bit.kind === "spark") {
+          bit.vy += 0.5
+          bit.vx *= 0.94
+        } else bit.vx *= 0.9
+      }
+      bits = bits.filter(({ age, life }) => age < life)
+    },
+    draw(g: Graphics, alpha: number) {
+      for (const bit of bits) {
+        const { kind, size, color } = bit
+        const gone = Math.min(1, (bit.age + alpha) / bit.life)
+        const left = 1 - gone
+        const x = bit.x + bit.vx * alpha
+        const y = bit.y + bit.vy * alpha
+        if (kind === "spark") {
+          g.moveTo(x, y)
+            .lineTo(x - bit.vx * 1.6 * left, y - bit.vy * 1.6 * left)
+            .stroke({ width: size * left + 1, color, cap: "round" })
+        } else if (kind === "puff") {
+          g.circle(x, y, size * (0.6 + gone)).fill({ color, alpha: left * 0.6 })
+        } else if (kind === "ring") {
+          g.circle(x, y, size * (0.25 + 0.75 * Math.sqrt(gone))).stroke({
+            width: 12 * left + 1,
+            color,
+            alpha: left,
+          })
+        } else if (kind === "star") {
+          const outer = size * (0.7 + 0.5 * gone)
+          g.star(x, y, 7, outer, outer * 0.42 * left, bit.from).fill({
+            color,
+            alpha: gone < 0.6 ? 1 : left * 2,
+          })
+        } else {
+          drawSwoosh(g, bit, gone)
+        }
+      }
+    },
+  }
+}
+
+const TURNS = 12
+
+/** A sickle that runs along the way of a fist or a sword, and fades. */
+const drawSwoosh = (g: Graphics, bit: Bit, gone: number) => {
+  const { x, y, size, from, to, color } = bit
+  const tail = from + (to - from) * gone * 0.8
+  const points: number[] = []
+  for (let i = 0; i <= TURNS; i += 1) {
+    const angle = tail + ((to - tail) * i) / TURNS
+    points.push(x + Math.cos(angle) * size, y + Math.sin(angle) * size)
+  }
+  for (let i = TURNS; i >= 0; i -= 1) {
+    const angle = tail + ((to - tail) * i) / TURNS
+    const inner = size * (1 - (0.42 * i) / TURNS)
+    points.push(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner)
+  }
+  g.poly(points).fill({ color, alpha: 0.85 * (1 - gone) })
+}
+
+export type Effects = ReturnType<typeof createEffects>

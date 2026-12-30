@@ -1,0 +1,85 @@
+import { Container, Graphics, Text } from "pixi.js"
+import { FIELD } from "@/src/sim/field"
+import { BODIES } from "../sim/fighter"
+import type { State } from "../sim/rules"
+
+const FONT = "Open Sans, sans-serif"
+const BAR = { x: 32, y: 30, width: 380, height: 22 }
+
+/** What each fight's newcomer asks for, in a few words */
+const HINTS = [
+  "Slime: hold away to block its leap, or jump",
+  "Knight: his shield stops blows, so throw him",
+  "Mage: he shoots at whoever is in the way",
+]
+const HINT_STEPS = 230
+
+const text = (size: number, color: string) => {
+  const words = new Text({
+    text: "",
+    style: {
+      fontFamily: FONT,
+      fontSize: size,
+      fontWeight: "bold",
+      fill: color,
+      stroke: { color: "#15121f", width: 6, join: "round" },
+    },
+  })
+  words.anchor.set(0.5)
+  return words
+}
+
+export const createHud = (parent: Container) => {
+  const bars = new Graphics()
+  const title = text(64, "#fff3d6")
+  title.position.set(FIELD.width / 2, 170)
+  const hint = text(24, "#ffe08a")
+  hint.position.set(FIELD.width / 2, 226)
+  parent.addChild(bars, title, hint)
+
+  /** The bar goes down at once, and what was lost follows after. */
+  let trailing: number = BODIES.player.health
+  let since = 0
+
+  return {
+    step({ player, stop }: State, isNew: boolean) {
+      since = isNew ? 0 : since + 1
+      if (stop > 0) return
+      trailing =
+        trailing > player.health
+          ? Math.max(player.health, trailing - 0.7)
+          : player.health
+    },
+    draw({ player, fight }: State) {
+      const { x, y, width, height } = BAR
+      const full = BODIES.player.health
+      const color = player.health > 30 ? "#ff7a3d" : "#ff3b4e"
+      bars
+        .clear()
+        .roundRect(x - 5, y - 5, width + 10, height + 10, 9)
+        .fill("#15121f")
+        .roundRect(x, y, width, height, 5)
+        .fill("#3b3350")
+        .rect(x, y, (width * trailing) / full, height)
+        .fill("#fff3d6")
+        .rect(x, y, (width * player.health) / full, height)
+        .fill(color)
+      HINTS.forEach((_, i) => {
+        const at = FIELD.width - 40 - (HINTS.length - 1 - i) * 34
+        bars.circle(at, y + height / 2, 13).fill("#15121f")
+        bars
+          .circle(at, y + height / 2, 8)
+          .fill(i < fight ? "#ffcf5c" : i === fight ? "#ff7a3d" : "#3b3350")
+      })
+
+      const shown = since < 70 ? 1 : Math.max(0, 1 - (since - 70) / 14)
+      const slam = Math.max(0, 1 - since / 9)
+      title.text = `Fight ${fight + 1}`
+      title.scale.set(1 + slam * slam * 2.5)
+      title.alpha = shown * (1 - slam)
+      hint.text = HINTS[fight]
+      hint.alpha =
+        since < 16 ? 0 : Math.max(0, Math.min(1, (HINT_STEPS - since) / 20))
+    },
+  }
+}

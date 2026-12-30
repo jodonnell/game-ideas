@@ -1,0 +1,137 @@
+import { ATTACKS } from "../sim/attacks"
+import { attackOf, type Fighter } from "../sim/fighter"
+import type { Landing } from "../sim/hits"
+import { LAST_FIGHT } from "../sim/fights"
+import type { State } from "../sim/rules"
+import type { Camera } from "./camera"
+import type { Effects } from "./effects"
+import { SOUNDS } from "./sounds"
+
+/** What is seen and heard of what happened in a step. */
+export const createReactions = (effects: Effects, camera: Camera) => {
+  const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
+    const y = -height
+    if (isBlocked) {
+      effects.ring(x, y, 62, "#9fe8ff")
+      effects.sparks(x, y, -way, 9, "#9fe8ff")
+      camera.jolt(0.35, way)
+      SOUNDS.block()
+      return
+    }
+    if (how === "body") {
+      effects.star(x, y, 120, "#ffffff")
+      effects.ring(x, y, 190, "#ffcf5c")
+      effects.ring(x, y, 110, "#ff7a3d")
+      effects.sparks(x, y, way, 34, "#ffcf5c")
+      camera.jolt(1.5, way)
+      camera.closeUp(0.16, x, y)
+      camera.flash(0.4)
+      SOUNDS.crash()
+      return
+    }
+    const isBig = ATTACKS[how].lift > 0
+    const color = on === 0 ? "#ff4f5e" : how === "cast" ? "#ff6fd0" : "#ffcf5c"
+    effects.star(x, y, isBig ? 88 : 48, "#ffffff")
+    effects.star(x, y, isBig ? 60 : 30, color)
+    effects.sparks(x, y, way, isBig ? 22 : 9, color)
+    if (isBig) {
+      effects.ring(x, y, 120, color)
+      camera.closeUp(0.07, x, y)
+    }
+    camera.jolt(isBig ? 1 : 0.3, way)
+    if (on === 0) {
+      SOUNDS.hurt()
+      camera.jolt(isBig ? 1.1 : 0.7, way)
+    }
+    if (isBig) SOUNDS.heavy()
+    else if (on !== 0) SOUNDS.light()
+  }
+
+  const onAttack = (fighter: Fighter, lights: number) => {
+    const attack = attackOf(fighter)
+    if (!attack) return
+    const { act, since, x, facing, height, kind } = fighter
+    if (kind !== "player" && since === 1) {
+      if (act === "lunge" || act === "swing" || act === "cast") {
+        SOUNDS.warn[act]()
+      }
+    }
+    if (since !== attack.windUp) return
+    const y = -height
+    if (act === "light") {
+      SOUNDS.whoosh()
+      if (lights === 3) {
+        effects.swoosh(
+          x + facing * 14,
+          y - 70,
+          facing,
+          66,
+          -1.2,
+          0.9,
+          "#fff3d6",
+        )
+      }
+    }
+    if (act === "heavy") {
+      SOUNDS.bigWhoosh()
+      effects.swoosh(x, y - 60, facing, 116, 2.6, -0.25, "#ffb27a")
+      effects.dust(x - facing * 20, 0, 5)
+    }
+    if (act === "swing") {
+      SOUNDS.bigWhoosh()
+      effects.swoosh(x + facing * 10, y - 62, facing, 124, 2.1, -0.5, "#eef4ff")
+      effects.dust(x + facing * 96, 0, 10)
+      camera.jolt(0.5, 0)
+    }
+    if (act === "lunge") {
+      SOUNDS.jump()
+      effects.dust(x - facing * 20, 0, 8)
+    }
+    if (act === "cast") SOUNDS.shoot()
+  }
+
+  const onChange = (was: Fighter, now: Fighter) => {
+    if (was.height > 0 && now.height === 0) {
+      const isFall = now.act === "down"
+      effects.dust(now.x, 0, isFall ? 14 : 5)
+      if (isFall) {
+        SOUNDS.land()
+        camera.jolt(0.45, 0)
+      }
+    }
+    if (now.act === "flung" && now.kind !== "player") {
+      effects.dust(now.x, -now.height - 30, 1, "#fff3d6")
+    }
+    if (was.act === now.act) return
+    if (now.act === "hold") SOUNDS.grab()
+    if (now.act === "letGo") {
+      SOUNDS.letGo()
+      camera.jolt(0.6, now.facing)
+    }
+    if (was.height === 0 && now.height > 0 && now.act === "free") SOUNDS.jump()
+  }
+
+  return (before: State, now: State, isNew: boolean) => {
+    if (isNew) {
+      SOUNDS.begin()
+      return
+    }
+    now.landed.forEach(onLanding)
+    if (before.stop > 0) return
+    const was = [before.player, ...before.enemies]
+    const are = [now.player, ...now.enemies]
+    are.forEach((each, i) => {
+      onAttack(each, now.hands.lights)
+      onChange(was[i], each)
+    })
+    if (now.decided === 1) {
+      camera.closeUp(0.3, now.player.x, -90)
+      camera.flash(0.6)
+      if (now.player.health <= 0) SOUNDS.beaten()
+      else if (now.fight === LAST_FIGHT) SOUNDS.won()
+    }
+    if (now.decided === 74 && now.player.health > 0 && now.fight < LAST_FIGHT) {
+      SOUNDS.intoBattle()
+    }
+  }
+}
