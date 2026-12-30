@@ -2,24 +2,16 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import type { bandOf, State } from "../sim/rules"
 import { PARTS } from "../sim/score"
+import { PART_COLORS } from "./playing"
 import { mix } from "./shapes"
 
 const DARK = 0x120d18
 
 /** The small lights that follow the runner, one for each instrument. */
-const COLORS: Readonly<Record<(typeof PARTS)[number]["name"], number>> = {
-  bassoon: 0xff9d5c,
-  plucks: 0x9be36b,
-  bows: 0x6fd3ff,
-  drums: 0xff6f91,
-  horns: 0xffd84d,
-  cymbal: 0xf4f0ff,
-}
-
 export const createBand = () => {
   const container = new Container()
   const lights = PARTS.map(({ name }, i) => {
-    const color = COLORS[name]
+    const color = PART_COLORS[name]
     const light = new Container()
     const halo = new Graphics()
       .circle(0, 0, 30)

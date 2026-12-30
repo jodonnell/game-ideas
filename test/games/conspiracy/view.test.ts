@@ -20,6 +20,7 @@ beforeAll(() => {
   // Pixi needs a canvas only to fill something with a gradient.
   const context = {
     createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
     fillRect() {},
     translate() {},
     rotate() {},

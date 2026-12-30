@@ -1,4 +1,4 @@
-import { mix, ramp } from "./shapes"
+import { clamp, mix, ramp } from "./shapes"
 
 /** The colours of the world in one part of the piece. */
 type Palette = Readonly<{
@@ -103,7 +103,7 @@ export const mixColors = (from: number, to: number, share: number) => {
 }
 
 /** The colours at a bar. One goes over into the next in a bar or so. */
-export const paletteAt = (bar: number): Palette => {
+const blendAt = (bar: number): Palette => {
   const i = Math.max(
     0,
     PALETTES.findLastIndex((each) => each.bar <= bar),
@@ -125,5 +125,38 @@ export const paletteAt = (bar: number): Palette => {
     ground: mixColors(from.ground, to.ground, share),
     rim: mixColors(from.rim, to.rim, share),
     glow: mixColors(from.glow, to.glow, share),
+  }
+}
+
+/** Without music, a colour is hardly more than a shade of night. */
+const fade = (color: number, fullness: number): number => {
+  const red = (color >> 16) & 255
+  const green = (color >> 8) & 255
+  const blue = color & 255
+  const light = 0.3 * red + 0.55 * green + 0.15 * blue
+  const night = [0.82, 1, 1.22]
+  const share = mix(0.22, 1.12, fullness)
+  return [red, green, blue].reduce((sum, part, i) => {
+    const now = mix(light * night[i], part, share)
+    return (sum << 8) | Math.round(clamp(now, 0, 255))
+  }, 0)
+}
+
+/**
+ * The colours at a bar, with as much colour in them as there is orchestra: from 0,
+ * without any, to 1.
+ */
+export const paletteAt = (bar: number, fullness: number): Palette => {
+  const all = blendAt(bar)
+  return {
+    high: fade(all.high, fullness),
+    low: fade(all.low, fullness),
+    far: fade(all.far, fullness),
+    middle: fade(all.middle, fullness),
+    near: fade(all.near, fullness),
+    ground: fade(all.ground, fullness),
+    // What glows is what one has to look out for.
+    rim: fade(all.rim, 0.4 + 0.6 * fullness),
+    glow: all.glow,
   }
 }

@@ -6,6 +6,7 @@ import { createKing } from "./draw/king"
 import { createMemory } from "./draw/memory"
 import type { Obstacle } from "./draw/obstacle"
 import { createBank, createObstacle } from "./draw/obstacles"
+import { createDarkness } from "./draw/darkness"
 import { mixColors, paletteAt } from "./draw/palette"
 import {
   BEAT_WIDTH,
@@ -15,6 +16,7 @@ import {
   RUNNER_SIZE,
   RUNNER_X,
 } from "./draw/place"
+import { createPlaying } from "./draw/playing"
 import { createRunner } from "./draw/runner"
 import { createScenery } from "./draw/scenery"
 import { clamp, mix, pulse, ramp, scatter, smooth } from "./draw/shapes"
@@ -53,6 +55,8 @@ export const createView = (field: Container): View<State> => {
   scenery.king.addChild(king.container)
   const course = new Container()
   const band = createBand()
+  const orchestra = createPlaying()
+  const darkness = createDarkness()
   const runner = createRunner()
   const sparks = createSparks()
   const figure = new Container()
@@ -64,6 +68,7 @@ export const createView = (field: Container): View<State> => {
   const dark = new Graphics()
   world.addChild(
     scenery.behind,
+    darkness.container,
     course,
     giant,
     bank.container,
@@ -165,13 +170,17 @@ export const createView = (field: Container): View<State> => {
     const place = placeOf(beat)
     const camera = place * BEAT_WIDTH - RUNNER_X
     const cheer = ramp(beat, CUES[LAST_BLOW].at + 4.5, CUES[LAST_BLOW].at + 6)
-    const palette = paletteAt(bar)
+    const playing = orchestra.update(bandOf(now), time)
+    const escape = smooth(ramp(bar, 88.3, 89.3))
+    /** How much light there is. Outside, there is always enough. */
+    const fullness = Math.max(playing.fullness, escape)
+    const palette = paletteAt(bar, fullness)
     const wildness = ramp(bar, 18, 74)
     const hurry = ramp(bar, 14, 60)
 
-    scenery.draw(camera, palette, beat, wildness, {
+    scenery.draw(camera, palette, beat, wildness, playing, {
       ruin: ramp(bar, 49.4, 50.6),
-      escape: smooth(ramp(bar, 88.3, 89.3)),
+      escape,
     })
     const blow = now.dodges[LAST_BLOW]
     const struck = blow && !blow.isHit ? beatAt(blow.at) : null
@@ -192,6 +201,7 @@ export const createView = (field: Container): View<State> => {
     shadow.position.set(RUNNER_X + 4, GROUND + 6)
     shadow.alpha = 0.35 * clamp(1 - height / 260)
     shadow.scale.set(clamp(1 - height / 400, 0.3))
+    darkness.draw(GROUND - height, fullness, beat)
     band.draw(bandOf(now), { x: RUNNER_X, y: GROUND - height }, time, beat)
     sparks.draw(time, camera)
 
@@ -226,8 +236,9 @@ export const createView = (field: Container): View<State> => {
       const camera = beatAt(now.steps) * BEAT_WIDTH
       for (const note of now.notes.slice(before.notes.length)) {
         band.sound(note.voice, note.force)
+        orchestra.sound(note.voice, note.force)
       }
-      const palette = paletteAt(beatAt(now.steps) / BEATS_PER_BAR + 1)
+      const palette = paletteAt(beatAt(now.steps) / BEATS_PER_BAR + 1, 1)
       const dodge = now.dodges.at(-1)
       if (dodge && now.dodges.length > before.dodges.length) {
         const cue = CUES[dodge.cue]

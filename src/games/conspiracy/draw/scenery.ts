@@ -2,7 +2,9 @@ import { Container, FillGradient, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { GROUND, MARGIN, RIGHT } from "./place"
 import { createLandmarks } from "./landmarks"
+import { createLights } from "./lights"
 import { mixColors, type paletteAt } from "./palette"
+import type { Playing } from "./playing"
 import { cut, mix, scatter } from "./shapes"
 
 type Palette = ReturnType<typeof paletteAt>
@@ -293,21 +295,25 @@ export const createScenery = () => {
   const king = new Container()
   const crowd = new Container()
   const landmarks = createLandmarks()
+  const lights = createLights()
   // All that stands or falls with the pillars
   const hall = new Container()
-  hall.addChild(middle.container, landmarks.container)
+  hall.addChild(middle.container, landmarks.container, lights.wall)
   behind.addChild(
     low,
     high,
     sun,
     far.container,
     roof.container,
+    lights.sky,
     king,
     hall,
+    lights.ridge,
     crowd,
     near.container,
     ground.container,
     edge.container,
+    lights.air,
   )
   front.addChild(dark.container)
 
@@ -321,6 +327,7 @@ export const createScenery = () => {
       palette: Palette,
       beat: number,
       wildness: number,
+      playing: Playing,
       /** How far the pillars have come down, and how far they got out. */
       { ruin, escape }: Readonly<{ ruin: number; escape: number }>,
     ) {
@@ -339,10 +346,15 @@ export const createScenery = () => {
       landmarks.draw(
         camera * HALL,
         beat,
-        mixColors(palette.middle, palette.rim, 0.17),
+        mixColors(
+          palette.middle,
+          palette.rim,
+          mix(0.34, 0.17, playing.fullness),
+        ),
         palette.glow,
-        0.6,
+        0.15 + 0.75 * playing.fullness,
       )
+      lights.draw(camera, beat, palette, playing)
       // The whole mountain sways to it, more and more.
       const sway = Math.sin((beat * Math.PI) / 2) * wildness
       hall.skew.x = 0.05 * sway
