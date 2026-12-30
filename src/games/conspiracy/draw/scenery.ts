@@ -443,8 +443,15 @@ export const createScenery = () => {
       playing: Playing,
       /** How many steps they have taken, two feet for each */
       stride: number,
-      /** How far the pillars have come down, and how far they got out. */
-      { ruin, escape }: Readonly<{ ruin: number; escape: number }>,
+      /**
+       * How far the pillars have come down, how much those below only want to get
+       * out as well, and how far they got out.
+       */
+      {
+        ruin,
+        panic,
+        escape,
+      }: Readonly<{ ruin: number; panic: number; escape: number }>,
     ) {
       low.tint = palette.low
       high.tint = palette.high
@@ -460,10 +467,14 @@ export const createScenery = () => {
       marchers.forEach(({ container, draw, name }, i) => {
         // They keep up with the runner, more or less.
         const x =
-          MARCH.from + i * MARCH.apart + 16 * Math.sin(beat * 0.21 + i * 2)
+          MARCH.from +
+          (i + 0.5 * (scatter(i, 93) - 0.5)) * MARCH.apart +
+          mix(16, 62, panic) * Math.sin(beat * 0.21 + i * 2)
+        const hop = 13 * panic * Math.abs(Math.sin((stride + i * 0.37) * 6.28))
         const share = playing.share[name]
         const energy = share * playing.energy[name]
-        container.position.set(x, TUNNEL.floor + 3 - 4 * energy)
+        container.position.set(x, TUNNEL.floor + 3 - 4 * energy - hop)
+        container.rotation = 0.17 * panic
         draw(stride + i * 0.37, shade, 0.13 + 0.36 * share + 0.25 * energy)
       })
       march.alpha = 1 - escape
@@ -488,9 +499,9 @@ export const createScenery = () => {
         mixColors(
           palette.middle,
           palette.rim,
-          mix(0.27, 0.17, playing.fullness),
+          mix(0.27, 0.1, playing.fullness),
         ),
-        mix(0.5, 0.2, playing.fullness),
+        mix(0.5, 0.12, playing.fullness),
         palette.glow,
         0.55 + 0.4 * playing.fullness,
       )

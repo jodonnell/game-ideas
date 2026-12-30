@@ -247,6 +247,7 @@ export const createView = (field: Container): View<State> => {
     const stride = beat < CHASE ? beat / 2 : place
     scenery.draw(camera, palette, beat, wildness, playing, stride, {
       ruin: ramp(bar, 49.4, 50.6),
+      panic: ramp(bar, 49, 51),
       escape,
     })
     const blow = now.dodges[LAST_BLOW]
