@@ -85,10 +85,13 @@ export const createReactions = (
     const attack = attackOf(fighter)
     if (!attack) return
     const { act, since, x, facing, height } = fighter
+    if (act === "light" && since === attack.windUp - 3) SOUNDS.whoosh()
+    if ((act === "heavy" || act === "swing") && since === attack.windUp - 6) {
+      SOUNDS.bigWhoosh()
+    }
     if (since !== attack.windUp) return
     const y = -height
     if (act === "light") {
-      SOUNDS.whoosh()
       if (lights === MOST_LIGHTS) {
         effects.swoosh(
           x + facing * 14,
@@ -102,12 +105,10 @@ export const createReactions = (
       }
     }
     if (act === "heavy") {
-      SOUNDS.bigWhoosh()
       effects.swoosh(x, y - 60, facing, 116, 2.6, -0.25, "#ffb27a")
       effects.dust(x - facing * 20, 5)
     }
     if (act === "swing") {
-      SOUNDS.bigWhoosh()
       effects.swoosh(x + facing * 10, y - 62, facing, 124, 2.1, -0.5, "#eef4ff")
       effects.dust(x + facing * 96, 10)
       camera.jolt(0.5, 0)
@@ -180,6 +181,11 @@ export const createReactions = (
         now.enemies.find(({ id }) => id === landing.on),
       ),
     )
+    // One big blow at a time is loud enough.
+    if (heard.has(SOUNDS.crash)) {
+      heard.delete(SOUNDS.heavy)
+      heard.delete(SOUNDS.block)
+    }
     // The last blow has a sound of its own, and with both it would be too loud.
     if (now.decided !== 1) heard.forEach((play) => play())
     if (before.stop > 0) return
@@ -202,8 +208,9 @@ export const createReactions = (
         ray: isWon ? "#ffcf5c" : "#ff4f5e",
         steps: LAST_STOP + 8,
       })
-      if (!isWon) SOUNDS.beaten()
     }
+    // Once the picture moves again: both at once would be too loud.
+    if (now.decided === 2 && now.player.health === 0) SOUNDS.beaten()
     const isLost = now.player.health === 0
     // The mage has fireworks for such an evening, and a slime its fun.
     if (isLost && now.decided > 60) {
