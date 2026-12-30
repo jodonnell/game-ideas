@@ -1,6 +1,6 @@
 import type { Graphics } from "pixi.js"
 import {
-  HIGH,
+  DEEP,
   paintGlow,
   paintHills,
   paintSky,
@@ -75,7 +75,7 @@ export const meadow: Place = {
       .rect(-WIDE / 2, -20, WIDE, 6)
       .fill("#dccfae")
     // The way that they stand on, and the grass before it
-    g.rect(-WIDE / 2, 0, WIDE, 300)
+    g.rect(-WIDE / 2, 0, WIDE, DEEP)
       .fill("#d9b277")
       .rect(-WIDE / 2, 0, WIDE, 6)
       .fill("#f0d39c")
@@ -83,7 +83,7 @@ export const meadow: Place = {
       const x = ((i * 263) % WIDE) - WIDE / 2
       g.ellipse(x, 16 + ((i * 17) % 24), 7 + (i % 4) * 2, 3).fill("#c49a61")
     }
-    g.rect(-WIDE / 2, 52, WIDE, HIGH).fill("#3f8a55")
+    g.rect(-WIDE / 2, 52, WIDE, DEEP - 52).fill("#3f8a55")
     for (let x = -WIDE / 2; x < WIDE / 2; x += 13) {
       const high = 10 + ((x * x) % 11)
       g.poly([x - 7, 54, x + ((x * 7) % 5), 54 - high, x + 7, 54]).fill(

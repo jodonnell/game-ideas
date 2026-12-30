@@ -1,8 +1,8 @@
-import { Container, Graphics } from "pixi.js"
+import { Container, Graphics, Rectangle } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { gate } from "./places/gate"
 import { meadow } from "./places/meadow"
-import type { Place } from "./places/place"
+import { DEEP, HIGH, WIDE, type Place } from "./places/place"
 import { tower } from "./places/tower"
 
 /** Where each of the fights is: ever deeper, and ever later. */
@@ -28,6 +28,7 @@ export const createRoom = (parent: Container) => {
       // it is when it is closest.
       still = new Container()
       still.addChild(painted)
+      still.boundsArea = new Rectangle(-WIDE / 2, -HIGH, WIDE, HIGH + DEEP)
       still.cacheAsTexture({ resolution: 2, antialias: true })
       room.addChild(still, moving)
     },

@@ -1,5 +1,5 @@
 import type { Graphics } from "pixi.js"
-import { drawFlame, HIGH, paintGlow, WIDE, type Place } from "./place"
+import { DEEP, drawFlame, HIGH, paintGlow, WIDE, type Place } from "./place"
 
 const CANDLES = [
   [-205, -118],
@@ -69,13 +69,13 @@ export const tower: Place = {
         .roundRect(at - 7, up - 26, 14, 26, 3)
         .fill("#d8cfae")
     }
-    g.rect(-WIDE / 2, 0, WIDE, HIGH)
+    g.rect(-WIDE / 2, 0, WIDE, DEEP)
       .fill("#2c4a4c")
       .rect(-WIDE / 2, 0, WIDE, 6)
       .fill("#5f8f8c")
     for (let i = -9; i <= 9; i += 1) {
-      g.moveTo(i * 96, 6)
-        .lineTo(i * 158, 200)
+      g.moveTo(i * 62, 6)
+        .lineTo(i * 90, DEEP)
         .stroke({ width: 3, color: "#213a3d" })
     }
     for (const at of [28, 66]) g.rect(-WIDE / 2, at, WIDE, 3).fill("#213a3d")

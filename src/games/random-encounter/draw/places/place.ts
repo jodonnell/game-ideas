@@ -1,8 +1,12 @@
 import type { Graphics } from "pixi.js"
 
-/** All places are this wide and high, around the middle of the floor at y 0. */
+/**
+ * All places are this wide, and go this far up and down from the floor at y 0. What
+ * is painted beyond it isn't kept.
+ */
 export const WIDE = 1700
-export const HIGH = 760
+export const HIGH = 700
+export const DEEP = 160
 
 /** Where a fight happens. The rules know nothing of it. */
 export type Place = Readonly<{
