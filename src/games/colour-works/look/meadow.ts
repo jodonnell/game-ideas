@@ -107,7 +107,7 @@ export const createMeadow = () => {
     return part
   }
   const plants = Array.from({ length: CELLS }, (_, cell) => cell)
-    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(10) < 2)
+    .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(100) < 13)
     .map((cell) => {
       const part = nextPart()
       const { id } = PARTS[part]
@@ -126,7 +126,7 @@ export const createMeadow = () => {
   const stoneLook = stones()
   const rocks = Array.from({ length: CELLS }, (_, cell) => cell)
     .filter((cell) => isLand(cell) && !lakeBeside(cell) && !grown.has(cell))
-    .filter(() => draw(100) < 5)
+    .filter(() => draw(100) < 3)
     .map((cell) => {
       const rock = new Graphics(stoneLook)
       rock.position.copyFrom(centreOf(cell))

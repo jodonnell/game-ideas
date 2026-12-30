@@ -16,11 +16,11 @@ import {
   SIDES,
   type Side,
 } from "../sim/ground"
-import type { Colour } from "../sim/colour"
+import { BLUE, type Colour } from "../sim/colour"
 import type { Things } from "../sim/factory"
 import { createMeadow, WAVE_SPEED } from "./meadow"
 import { createMist, softLight } from "./mist"
-import { asleepAt, type Moment } from "./moment"
+import { asleepAt, ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { RAINBOW } from "./life"
 import { drawStrokes } from "./strokes"
@@ -146,13 +146,17 @@ const createLake = (paint: Colour) => {
   })
   lake.position.copyFrom(middle)
   lake.addChild(glow, shore, deep, shallow, ...ripples, shine, ...sparks)
+  let bright = 0.35
   return {
     lake,
-    /** Lets rings spread over it. */
-    draw(seconds: number, asleep: number) {
+    /** Lets rings spread over it. It shines less while another one is meant. */
+    draw(moment: Moment, isMeant: boolean) {
+      const { seconds } = moment
+      const asleep = asleepAt(moment)
+      bright = ease(bright, isMeant ? 1 : 0.35, 0.04, moment)
       const breath = Math.sin(seconds * 0.9 + middle.y)
       glow.scale.set(2.5 + breath * 0.12, 2 + breath * 0.1)
-      glow.alpha = 0.12 + asleep * (0.5 + breath * 0.07)
+      glow.alpha = 0.12 + asleep * (0.5 + breath * 0.07) * bright
       sparks.forEach((spark, i) => {
         const age = (seconds / (5 + (i % 3)) + i * 0.618) % 1
         spark.position.set(
@@ -188,8 +192,10 @@ export const createGround = (paints: readonly Colour[]) => {
     const { x, y } = centreOf(cell)
     if (isLand(cell)) dots.circle(x, y, 1.8)
   }
-  dots.fill({ color: 0xffffff, alpha: 0.28 })
+  dots.fill({ color: 0xffffff, alpha: 0.2 })
   const lakes = paints.map(createLake)
+  // The sky, which is painted first, wants it as it is.
+  const first = paints.indexOf(BLUE)
   const strokes = drawStrokes(COLUMNS * CELL, ROWS * CELL, 420)
   const meadow = createMeadow()
   const mist = createMist()
@@ -201,10 +207,12 @@ export const createGround = (paints: readonly Colour[]) => {
   return {
     ground,
     draw(things: Things, moment: Moment) {
-      const { ages, paints, seconds, sinceEnd } = moment
+      const { ages, paints, sinceEnd } = moment
       mist.draw(moment)
-      const asleep = asleepAt(moment)
-      for (const lake of lakes) lake.draw(seconds, asleep)
+      const isEmpty = things.every((thing) => thing === null)
+      lakes.forEach((lake, i) => {
+        lake.draw(moment, !isEmpty || i === first)
+      })
       meadow.draw(things, moment)
       const waves = ages
         .flatMap((age, part) => (age === null ? [] : [{ age, part }]))
