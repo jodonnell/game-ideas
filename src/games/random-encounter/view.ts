@@ -17,6 +17,7 @@ import { arrivesAt, LAST_FIGHT } from "./sim/fights"
 import { createRoom } from "./draw/room"
 import { SOUNDS } from "./draw/sounds"
 import {
+  drawAim,
   drawBars,
   drawGuard,
   drawShadows,
@@ -133,7 +134,10 @@ export const createView = (field: Container): View<State> => {
       const ink = backdrop.isBright() ? "#15121f" : null
       // Nothing but the blow is to be seen then, nor signs once it is decided.
       const isSigned = !ink && now.decided === 0
-      if (isSigned) drawSigns(under, over, fighters, still, clock)
+      if (isSigned) {
+        drawSigns(under, over, fighters, still, clock)
+        drawAim(under, now.player)
+      }
       for (const each of fighters) {
         figureOf(each).draw(each, alpha, clock, ink, now.decided === 0)
       }

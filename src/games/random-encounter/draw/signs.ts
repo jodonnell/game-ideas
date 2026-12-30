@@ -78,6 +78,23 @@ export const drawSigns = (
   }
 }
 
+/** Whoever is held goes this way, or the other one if that is pushed. */
+export const drawAim = (floor: Graphics, { act, x, facing }: Fighter) => {
+  if (act !== "hold") return
+  for (const [width, color] of [
+    [16, "#15121f"],
+    [8, "#ff7a3d"],
+  ] as const) {
+    for (const far of [60, 92, 124]) {
+      floor
+        .moveTo(x + facing * far, -12)
+        .lineTo(x + facing * (far + 20), 6)
+        .lineTo(x + facing * far, 24)
+    }
+    floor.stroke({ width, color, cap: "round", join: "round" })
+  }
+}
+
 /** A block is seen as an edge of light on the side that it covers. */
 export const drawGuard = (g: Graphics, fighters: readonly Fighter[]) => {
   const guard = fighters.find(({ act }) => act === "guard")
