@@ -5,20 +5,23 @@ import { bandOf, type State } from "../sim/rules"
 import { BARS, BEATS_PER_BAR } from "../sim/score"
 import { beatAt, stepAt } from "../sim/tempo"
 import { createBand } from "./band"
-import { mixColors } from "./palette"
+import { createLights } from "./lights"
+import { mixColors, paletteAt } from "./palette"
 import { DANGER, MARGIN, RIGHT } from "./place"
+import { createPlaying } from "./playing"
 import { createRunner } from "./runner"
 import { clamp, mix, ramp, scatter, smooth } from "./shapes"
+import { createTroll } from "./troll"
 
 /** The whole piece, in steps. */
 const LENGTH = stepAt(BARS * BEATS_PER_BAR)
 /** How wide a step of time is on the way up, and how high a half tone. */
-const STEP_WIDTH = 4
-const TONE_HEIGHT = 6
+const STEP_WIDTH = 5.6
+const TONE_HEIGHT = 7
 const MIDDLE_TONE = 66
 /** Where the runner is on the screen on the way up, and how large. */
-const PLACE = { x: 480, y: 400 }
-const SIZE = 0.85
+const PLACE = { x: 430, y: 440 }
+const SIZE = 1.3
 /** Where the whole mountain is in the end: its foot on the left, and its top. */
 const FOOT = { x: 40, y: 690 }
 const TOP = { x: 850, y: 455 }
@@ -27,7 +30,16 @@ const HEIGHT = (FOOT.y - TOP.y) / WHOLE
 
 const COLORS = { jump: 0x6fd9c8, slide: 0xffc24d, strike: 0xff6a5c }
 const DARK = 0x0c0710
-const ROCK = 0x1a1330
+/** The rock in layers: the light of the sky falls on the uppermost. */
+const ROCKS = [
+  { deep: 0, color: 0x33275c },
+  { deep: 30, color: 0x241b44 },
+  { deep: 120, color: 0x1b1433 },
+  { deep: 260, color: 0x130e25 },
+]
+const ROCK = 0x241b44
+/** Those who stand along the way */
+const SINGER = { size: 0.72, asleep: 0x2c2350 }
 
 /** It gets steeper and steeper, as the piece gets faster. */
 const climbAt = (step: number) => HEIGHT * clamp(step / LENGTH, 0, 1.2) ** 1.6
@@ -102,6 +114,17 @@ const createSky = () => {
     .fill({ color: 0xfff4d0, alpha: 0.35 })
     .circle(0, 0, 150)
     .fill(0xfff4d0)
+  const moon = new Graphics()
+    .circle(0, 0, 120)
+    .fill({ color: 0xf4ecd0, alpha: 0.07 })
+    .circle(0, 0, 84)
+    .fill({ color: 0xf4ecd0, alpha: 0.1 })
+    .circle(0, 0, 56)
+    .fill(0xf4ecd0)
+    .circle(-18, -12, 11)
+    .circle(14, 18, 15)
+    .circle(20, -20, 6)
+    .fill(0xdcd0b0)
   // Other mountains, and clouds. The higher they climb, the lower these are.
   const ranges = [0, 1, 2].map((layer) => {
     const range = new Graphics()
@@ -128,7 +151,7 @@ const createSky = () => {
     cloud.fill(0xffffff)
     return cloud
   })
-  container.addChild(low, high, stars, sun, ...ranges, ...clouds)
+  container.addChild(low, high, stars, moon, sun, ...ranges, ...clouds)
   return {
     container,
     /** `share` of the piece, `climbed` in the same way, and how much is seen. */
@@ -137,13 +160,16 @@ const createSky = () => {
       low.tint = sky.low
       high.tint = sky.high
       stars.alpha = 0.8 * (1 - ramp(share, 0.35, 0.8))
+      // The moon goes down while they climb.
+      moon.position.set(1010 - 160 * share, 150 + 900 * share ** 1.3)
+      moon.visible = share < 0.6
       sun.visible = share > 0.95 && out > 0
       sun.position.set(TOP.x, mix(700, TOP.y - 10, out))
       ranges.forEach((range, layer) => {
         range.x = -((time * (0.05 + 0.05 * layer)) % 120)
         const sunk = climbed * (150 + 130 * layer)
         range.y = mix(330 + 70 * layer + sunk, 480 + 50 * layer, out)
-        range.tint = mixColors(sky.low, sky.high, 0.35 + 0.25 * layer)
+        range.tint = mixColors(sky.low, sky.high, 0.2 + 0.3 * layer)
       })
       clouds.forEach((cloud, i) => {
         const gap = 1700 / clouds.length
@@ -234,14 +260,30 @@ export const createMemory = (
   const container = new Container()
   const sky = createSky()
   const rock = new Graphics()
+  const choir = new Container()
+  const glow = createLights()
+  const orchestra = createPlaying()
+  /** Outside, and with all of the light there is. */
+  const palette = paletteAt(BARS + 1, 1)
   const face = new Graphics()
-  face.position.set(TOP.x + 6, 580)
+  face.scale.set(0.86)
+  face.position.set(TOP.x + 14, 606)
   const lights = new Graphics()
   const band = createBand()
   const runner = createRunner()
   const figure = new Container()
   figure.addChild(runner.graphics)
-  container.addChild(sky.container, rock, face, lights, band.container, figure)
+  container.addChild(
+    sky.container,
+    glow.sky,
+    choir,
+    rock,
+    face,
+    lights,
+    band.container,
+    figure,
+    glow.air,
+  )
 
   /** When each stair was lit, or null. */
   const litAt = STAIRS.map(({ at, cue, order }) => {
@@ -315,7 +357,12 @@ export const createMemory = (
       }
       outline.push(top.x + 560, 900)
     } else outline.push(xAt(STAIRS[last].at), 900)
-    rock.poly(outline).fill(ROCK)
+    for (const { deep, color } of ROCKS) {
+      const down = deep * near
+      if (near === 0 && deep > 0 && color !== ROCK) continue
+      rock.poly(outline.map((each, i) => (i % 2 === 0 ? each : each + down)))
+      rock.fill(color)
+    }
 
     // Its inhabitants look out of their windows, as they hear it too.
     if (near > 0) {
@@ -326,7 +373,7 @@ export const createMemory = (
           const down = 90 + 60 * scatter(i, 5)
           rock
             .poly([x, y + down, x + 90, y + down + 24, x + 46, y + down + 150])
-            .fill({ color: 0x2d2350, alpha: 0.6 * near })
+            .fill({ color: 0x2f2556, alpha: 0.55 * near })
         }
         if (i % 7 === 2) {
           const down = 170 + 70 * scatter(i, 6)
@@ -404,6 +451,79 @@ export const createMemory = (
     }
   }
 
+  type Singer = Readonly<{
+    troll: ReturnType<typeof createTroll>
+    tall: number
+  }>
+  const singers = new Map<number, Singer>()
+
+  /**
+   * All who came at them stand where that was, and sing the notes that they were
+   * after all along. Who hit the runner can't sing for laughing.
+   */
+  const drawChoir = (
+    now: number,
+    time: number,
+    xAt: (step: number) => number,
+    yAt: (high: number) => number,
+    out: number,
+  ) => {
+    choir.visible = out < 0.4
+    if (!choir.visible) return
+    choir.alpha = 1 - ramp(out, 0, 0.35)
+    STAIRS.forEach(({ cue, order }, i) => {
+      if (order !== 0) return
+      // In the middle of their stairs, so that they are still there when it ends
+      const { at, high } = STAIRS[i + (CUES[cue].tones.length >> 1)]
+      const x = xAt(at) + 30
+      const isSeen = x > -2 * MARGIN && x < RIGHT + MARGIN
+      if (!isSeen) {
+        singers.get(cue)?.troll.container.destroy({ children: true })
+        singers.delete(cue)
+        return
+      }
+      let singer = singers.get(cue)
+      if (!singer) {
+        const troll = createTroll(cue + 7)
+        choir.addChildAt(troll.container, 0)
+        singer = { troll, tall: 0.86 + 0.3 * scatter(cue, 4) }
+        singers.set(cue, singer)
+      }
+      const { troll, tall } = singer
+      const dodge = state.dodges[cue]
+      const isAwake = dodge !== undefined && now >= dodge.at
+      // How long ago the last of its notes was
+      let last = -Infinity
+      for (let k = i; STAIRS[k]?.cue === cue; k += 1) {
+        const lit = litAt[k]
+        if (lit !== null && lit <= now) last = lit
+      }
+      const sings = Math.exp(-(now - last) / 10)
+      const laughs = dodge?.isHit && isAwake
+      const shakes = laughs ? 5 * Math.sin(time * 0.7) : 0
+      const rises = isAwake ? smooth(ramp(now, dodge.at, dodge.at + 8)) : 0
+      const size = SINGER.size * tall
+      troll.container.scale.set(size, size * (1 + 0.1 * sings))
+      troll.container.position.set(
+        x,
+        yAt(high) + mix(46, 6, rises) - 16 * sings + shakes,
+      )
+      const color = laughs ? 0x8d84a8 : COLORS[CUES[cue].action]
+      troll.look({
+        at: { x: PLACE.x - x, y: 40 },
+        open: laughs ? 0.14 : isAwake ? 1 : 0.35,
+        color: mixColors(
+          SINGER.asleep,
+          color,
+          isAwake ? 0.42 + 0.4 * sings : 0.08,
+        ),
+        glow: isAwake ? 0xffe9a8 : 0x9a86c8,
+      })
+      troll.raise(isAwake ? 0.45 + 0.55 * sings : 0)
+      troll.say(laughs ? 1.7 + 0.5 * Math.sin(time * 0.7) : 0.3 + 1.6 * sings)
+    })
+  }
+
   let isSettled = false
   return {
     container,
@@ -431,6 +551,7 @@ export const createMemory = (
       const share = now / LENGTH
       sky.draw(share, share ** 1.6, out, time)
       if (!isSettled) drawMountain(now, xAt, yAt, out)
+      drawChoir(now, time, xAt, yAt, out)
       isSettled = out === 1
       face.visible = out > 0
       face.alpha = ramp(out, 0.7, 1)
@@ -453,11 +574,23 @@ export const createMemory = (
       for (; sounded < written.length; sounded += 1) {
         if (written[sounded].at > now) break
         band.sound(written[sounded].voice, written[sounded].force)
+        orchestra.sound(written[sounded].voice, written[sounded].force)
       }
       const lost = losses.findLast((each) => each.from <= now)?.lost ?? 0
+      const playing = bandOf({ ...state, steps: now, lost })
+      glow.sky.alpha = 1 - out
+      glow.air.alpha = 1 - out
+      if (out < 1) {
+        glow.draw(
+          now * STEP_WIDTH * 0.4,
+          beat,
+          palette,
+          orchestra.update(playing, time),
+        )
+      }
       band.container.visible = figure.visible
       band.draw(
-        bandOf({ ...state, steps: now, lost }),
+        playing,
         { x: place.x, y: figure.y - height * size },
         time,
         time / 40,

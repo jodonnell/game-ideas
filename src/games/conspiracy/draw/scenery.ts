@@ -355,6 +355,9 @@ export const createScenery = () => {
         0.15 + 0.75 * playing.fullness,
       )
       lights.draw(camera, beat, palette, playing)
+      // Out there, the sun is enough.
+      lights.sky.alpha = 1 - escape
+      lights.air.alpha = 1 - escape
       // The whole mountain sways to it, more and more.
       const sway = Math.sin((beat * Math.PI) / 2) * wildness
       hall.skew.x = 0.05 * sway
