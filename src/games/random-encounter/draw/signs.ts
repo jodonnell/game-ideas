@@ -32,13 +32,24 @@ export const drawSigns = (
     const share = since / attack.windUp
     if (enemy.act !== "cast") {
       const far = attack.reach + attack.dash * attack.active
-      const from = facing > 0 ? x : x - far
-      const filled = far * share
-      floor
-        .roundRect(from, -4, far, 15, 7)
-        .fill({ color: "#ff4f5e", alpha: 0.28 })
-        .roundRect(facing > 0 ? x : x - filled, -4, filled, 15, 7)
-        .fill({ color: isSteady(enemy) ? "#ff7a3d" : "#ffcf5c", alpha: 0.8 })
+      const arrow = (length: number) =>
+        floor.poly([
+          x,
+          -6,
+          x + facing * (length - 14),
+          -6,
+          x + facing * length,
+          6,
+          x + facing * (length - 14),
+          18,
+          x,
+          18,
+        ])
+      arrow(far).fill({ color: "#ff4f5e", alpha: 0.28 })
+      arrow(Math.max(14, far * share)).fill({
+        color: isSteady(enemy) ? "#ff4f5e" : "#ffcf5c",
+        alpha: 0.85,
+      })
     }
     const jumped = isSteady(enemy) ? since - (attack.windUp - STEADY) : since
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
