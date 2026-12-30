@@ -12,6 +12,11 @@ export const WINDOW_CLOSES = stepAt(8.6 * BEATS_PER_BAR)
 /** What is in the middle of it: whoever runs there, and what comes at them */
 const MIDDLE = { x: RUNNER_X + 190, y: GROUND - 158 }
 const SMALL = 0.37
+/** Where whoever runs is in it, once it is small */
+export const WINDOW_RUNNER = {
+  x: WINDOW.x + (RUNNER_X - MIDDLE.x) * SMALL,
+  y: WINDOW.y + (GROUND - 90 - MIDDLE.y) * SMALL,
+}
 
 /** How long it takes until the hall is so small */
 const SHRINKS = 64

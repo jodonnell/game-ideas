@@ -1,4 +1,4 @@
-import { WINDOW, WINDOW_CLOSES } from "./window"
+import { WINDOW, WINDOW_CLOSES, WINDOW_RUNNER } from "./window"
 import { Container, FillGradient, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { CUES } from "../sim/course"
@@ -13,7 +13,7 @@ import { createMarcher } from "./marchers"
 import { createPlaying, PART_COLORS, type Playing } from "./playing"
 import { createRunner, jumpHeightAt } from "./runner"
 import { createSinger } from "./singers"
-import { clamp, mix, overshoot, ramp, scatter, smooth } from "./shapes"
+import { clamp, mix, overshoot, ramp, scatter, smooth, taper } from "./shapes"
 
 /** The whole piece, in steps. */
 const LENGTH = stepAt(BARS * BEATS_PER_BAR)
@@ -36,6 +36,10 @@ const WHOLE = (TOP.x - FOOT.x) / (LENGTH * STEP_WIDTH)
 const HEIGHT = (FOOT.y - TOP.y) / WHOLE
 /** From here on it is level, so that all of them are at the top for the last chord. */
 const LEVEL_FROM = stepAt(CUES[CUES.length - 3].at)
+
+/** How long a spark flies from the window to a stair, and is still to be seen there */
+const FLIES = 13
+const LANDS = 6
 
 const COLORS = { jump: 0x6fd9c8, slide: 0xffc24d, strike: 0xff6a5c }
 const DARK = 0x0c0710
@@ -390,6 +394,8 @@ export const createMemory = (
         ],
       }),
     )
+  /** What flies from the one in the window to the stair that they light */
+  const sparks = new Graphics()
   container.addChild(
     sky.container,
     glow.sky,
@@ -398,6 +404,7 @@ export const createMemory = (
     face,
     glow.air,
     company,
+    sparks,
   )
 
   const trail = new Graphics()
@@ -691,6 +698,37 @@ export const createMemory = (
     }
   }
 
+  const drawSparks = (
+    now: number,
+    xAt: (step: number) => number,
+    yAt: (high: number) => number,
+  ) => {
+    sparks.clear()
+    if (now > WINDOW_CLOSES) return
+    STAIRS.forEach(({ cue }, i) => {
+      const lit = litAt[i]
+      if (lit === null || now < lit - FLIES || now > lit + LANDS) return
+      const flown = (now - lit + FLIES) / FLIES
+      const to = { x: xAt(lit) + 30, y: yAt(wayOf(lit)) }
+      // It goes up a little first, and then down to them.
+      const at = (share: number) => [
+        mix(WINDOW_RUNNER.x, to.x, share),
+        mix(WINDOW_RUNNER.y, to.y, share ** 2) - 60 * share * (1 - share),
+      ]
+      const line = Array.from({ length: 9 }, (_, k) =>
+        at(clamp(flown - (0.5 * k) / 8)),
+      ).flat()
+      const color = COLORS[CUES[cue].action]
+      sparks
+        .poly(taper(line, 30))
+        .fill({ color, alpha: 0.75 })
+        .circle(line[0], line[1], 19)
+        .fill(color)
+        .circle(line[0], line[1], 9)
+        .fill(0xffffff)
+    })
+  }
+
   type Singer = Readonly<{
     singer: ReturnType<typeof createSinger>
     size: number
@@ -909,6 +947,7 @@ export const createMemory = (
       drawChoir(now, time, xAt, yAt, out)
       drawMarch(now, beat, yAt, out, playing)
       drawTrail(now, xAt, yAt, out)
+      drawSparks(now, xAt, yAt)
       isSettled = out === 1
       const reads = smooth(ramp(sinceOver, 120, 200))
       veil.alpha = reads
