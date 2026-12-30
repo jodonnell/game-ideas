@@ -187,7 +187,9 @@ export const landBlows = (fighters: readonly Fighter[]) => {
   return { fighters: now, landed, stop }
 }
 
+/** A shot hits nobody whom it has passed: nothing could be done about that. */
 const isShotIn = (shot: Shot, { kind, x, height }: Fighter): boolean =>
+  (x - shot.x) * shot.way > 0 &&
   Math.abs(shot.x - x) < BODIES[kind].half + SHOT.radius &&
   SHOT.height + SHOT.radius > height &&
   SHOT.height - SHOT.radius < height + BODIES[kind].tall

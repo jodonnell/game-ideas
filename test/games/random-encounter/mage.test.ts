@@ -55,6 +55,16 @@ describe("a mage", () => {
     expect(hurt(start, jumped)).toBe(0)
   })
 
+  it("his shot hits nobody whom it has passed", () => {
+    const start = facing(FAR, "mage")
+    const { x } = start.player
+    const passed = {
+      ...start,
+      shots: [{ from: 1, x: x - 5, way: -1 as const }],
+    }
+    expect(hurt(start, until(passed, isShotGone))).toBe(0)
+  })
+
   it("his shot is gone once the fight is won", () => {
     const start = facing(70, "mage")
     const [mage] = start.enemies
