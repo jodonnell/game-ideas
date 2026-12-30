@@ -11,3 +11,12 @@ export const placeAt = (place: number): number => ((place % TURN) + TURN) % TURN
 
 /** How far from the middle the circle is, in units of the field. */
 export const ORBIT = 100
+
+/** How many places a sector has. Shapes are as wide as one, or several. */
+export const SECTOR = 6
+
+/** How far it is from one place to another, the short way round. */
+export const distance = (from: number, to: number): number => {
+  const way = placeAt(to - from)
+  return Math.min(way, TURN - way)
+}

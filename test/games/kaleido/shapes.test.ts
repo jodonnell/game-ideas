@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest"
+import { placeAt, SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
+import { hits, isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
+
+const thorn: Shape = { place: 0, teeth: 1, arrives: 200, speed: 3, lasts: 0 }
+
+/** All steps in which a shape hits a self that stays at a place. */
+const hitSteps = (shape: Shape, place: number) =>
+  Array.from({ length: 2 * shape.arrives }, (_, step) => step).filter((step) =>
+    hits(shape, place, step),
+  )
+const placesHit = (shape: Shape) =>
+  Array.from({ length: TURN }, (_, place) => place).filter(
+    (place) => hitSteps(shape, place).length > 0,
+  )
+
+describe("a shape", () => {
+  it("hits who stands in its way as it arrives, and not long before or after", () => {
+    const steps = hitSteps(thorn, thorn.place)
+    expect(steps).toContain(thorn.arrives)
+    expect(steps[0]).toBeGreaterThan(thorn.arrives - 10)
+    expect(steps.at(-1)).toBeLessThan(thorn.arrives + 20)
+  })
+
+  it("is as wide as its teeth", () => {
+    expect(placesHit(thorn)).toHaveLength(SECTOR + 1)
+    expect(placesHit({ ...thorn, teeth: 4 })).toHaveLength(4 * SECTOR + 1)
+  })
+
+  it("reaches as far to either side, also over the top of the circle", () => {
+    for (const teeth of [1, 2, 3]) {
+      const places = placesHit({ ...thorn, teeth })
+      expect(places).toEqual(
+        places.map((place) => placeAt(-place)).sort((a, b) => a - b),
+      )
+    }
+  })
+
+  it("hits with its points first", () => {
+    const [atPoint] = hitSteps(thorn, thorn.place)
+    const [atEdge] = hitSteps(thorn, thorn.place + SECTOR / 2)
+    expect(atPoint).toBeLessThan(atEdge)
+  })
+
+  it("stays on the circle for longer if it lasts", () => {
+    const steps = hitSteps(thorn, thorn.place)
+    const long = hitSteps({ ...thorn, lasts: 40 }, thorn.place)
+    expect(long).toHaveLength(steps.length + 40)
+  })
+
+  it("is past once it can't hit any more", () => {
+    const last = hitSteps(thorn, thorn.place).at(-1) ?? 0
+    expect(isPast(thorn, last)).toBe(false)
+    expect(isPast(thorn, last + 1)).toBe(true)
+  })
+})
