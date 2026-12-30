@@ -21,8 +21,8 @@ export const PARTS: readonly Part[] = [
     wants: { red: 1 / 3, yellow: 1 / 3, blue: 1 / 3 },
     amount: 16,
   },
-  // Amber: orange, with more yellow mixed in again.
-  { id: "walls", wants: { red: 0.2, yellow: 0.8, blue: 0 }, amount: 20 },
-  // Brick: brown with as much red again, or green with twice as much red.
-  { id: "roof", wants: { red: 0.7, yellow: 0.15, blue: 0.15 }, amount: 20 },
+  // Pink: purple, with as much red mixed in again.
+  { id: "walls", wants: { red: 0.75, yellow: 0, blue: 0.25 }, amount: 20 },
+  // Terracotta: orange with brown, or brown with red and yellow at once.
+  { id: "roof", wants: { red: 0.42, yellow: 0.42, blue: 0.16 }, amount: 20 },
 ]

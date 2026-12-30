@@ -111,9 +111,4 @@ describe("the picture", () => {
       expect(waysTo(part, mixAll([...PURE, ...once]))).toBeGreaterThan(1)
     })
   })
-
-  it("takes no purple for the roof's red", () => {
-    const grey = blend([blend([RED, YELLOW]), BLUE])
-    expect(isClose(blend([grey, RED]), PARTS[5].wants)).toBe(false)
-  })
 })
