@@ -3,8 +3,33 @@ import { stepAt } from "./tempo"
 
 export type Action = "jump" | "slide" | "strike"
 
+/** What comes at the player, by its letter in the phrases below. */
+const KINDS = {
+  // To be jumped over
+  M: { kind: "mouth", action: "jump" },
+  Z: { kind: "sleeper", action: "jump" },
+  H: { kind: "hand", action: "jump" },
+  R: { kind: "roller", action: "jump" },
+  C: { kind: "chasm", action: "jump" },
+  // To be slid under
+  B: { kind: "brow", action: "slide" },
+  F: { kind: "fist", action: "slide" },
+  V: { kind: "bats", action: "slide" },
+  K: { kind: "fork", action: "slide" },
+  // To be struck
+  W: { kind: "wall", action: "strike" },
+  P: { kind: "pot", action: "strike" },
+  O: { kind: "boulder", action: "strike" },
+  X: { kind: "king", action: "strike" },
+} as const satisfies Readonly<
+  Record<string, Readonly<{ kind: string; action: Action }>>
+>
+type Letter = keyof typeof KINDS
+export type Kind = (typeof KINDS)[Letter]["kind"]
+
 /** Something that comes at the player, and asks for an action to get past it. */
 export type Cue = Readonly<{
+  kind: Kind
   action: Action
   /** The beat at which the action is due. */
   at: number
@@ -17,18 +42,13 @@ export type Cue = Readonly<{
   closes: number
 }>
 
-const ACTIONS: Readonly<Record<string, Action>> = {
-  J: "jump",
-  D: "slide",
-  S: "strike",
-}
-
 type Notes = "ends" | "beats" | "all"
 
 /*
- * A bar is eight halves of a beat: J is a jump, D a slide (down) and S a strike,
- * which goes on for as long as there are dashes. The jumps are where the melody
- * goes up, the slides where it dips, and the strikes on its accents.
+ * A bar is eight halves of a beat. A letter is something that comes, and it goes on
+ * for as long as there are dashes. What has to be jumped is where the melody goes
+ * up, what has to be slid under is where it dips, and what has to be struck is on
+ * its accents.
  */
 const PHRASES: readonly Readonly<{
   bar: number
@@ -36,38 +56,39 @@ const PHRASES: readonly Readonly<{
   /** Which of its notes an action plays, so that the tune is hard to tell yet. */
   notes?: Notes
 }>[] = [
-  { bar: 2, bars: ["J---....", "", "J---....", ""], notes: "ends" },
+  { bar: 2, bars: ["Z---....", "", "M---....", "B---...."], notes: "ends" },
   {
     bar: 6,
-    bars: ["J---....", "", "J---....", "D---...."],
+    bars: ["H---....", "W.......", "R---....", "V---...."],
     notes: "beats",
   },
-  { bar: 10, bars: ["J---....", "S.......", "J---....", "D---...."] },
-  { bar: 14, bars: ["J---....", "S...S...", "J---....", "D---...."] },
-  { bar: 18, bars: ["J---....", "S...S...", "J---....", "D---...."] },
-  { bar: 22, bars: ["J---....", "D-..S...", "J---....", "D---...."] },
-  { bar: 26, bars: ["J---....", "S...S...", "J---....", "D---...."] },
-  { bar: 30, bars: ["J---....", "D-..D-..", "J---....", "D---...."] },
-  { bar: 34, bars: ["J---....", "S...S...", "J---....", "S...S..."] },
-  { bar: 38, bars: ["J---....", "D-..S...", "J---....", "D---...."] },
-  { bar: 42, bars: ["J---....", "S...D-..", "J---....", "D---...."] },
-  { bar: 46, bars: ["J---....", "S...S...", "J---....", "J---...."] },
-  { bar: 50, bars: ["J---....", "S...S...", "J---....", "D---...."] },
-  { bar: 54, bars: ["J---....", "D-..S...", "J---....", "D---...."] },
-  { bar: 58, bars: ["J---....", "S...S...", "J---....", "S...S..."] },
-  { bar: 62, bars: ["J---....", "S...D-..", "J---....", "D---...."] },
-  { bar: 66, bars: ["J---....", "S...S...", "J---....", "D---...."] },
-  { bar: 70, bars: ["J---....", "D-..D-..", "J---....", "J---...."] },
-  { bar: 74, bars: ["..S.....", "..S.....", "J---....", "D---...."] },
-  { bar: 78, bars: ["..S.....", "..S.....", "J---....", "D---...."] },
-  { bar: 82, bars: ["..S.....", "..S.....", "..S.S.S.", "S.S.S.S."] },
-  { bar: 86, bars: ["....J-----------", "", "..S....."] },
+  { bar: 10, bars: ["M---....", "P.......", "Z---....", "K---...."] },
+  { bar: 14, bars: ["H---....", "W...P...", "M---....", "B---...."] },
+  { bar: 18, bars: ["Z---....", "P...P...", "R---....", "V---...."] },
+  { bar: 22, bars: ["M---....", "F-..W...", "H---....", "K---...."] },
+  { bar: 26, bars: ["R---....", "P...W...", "M---....", "B---...."] },
+  { bar: 30, bars: ["H---....", "F-..V-..", "R---....", "K---...."] },
+  { bar: 34, bars: ["M---....", "P...P...", "H---....", "W...P..."] },
+  { bar: 38, bars: ["R---....", "F-..P...", "M---....", "V---...."] },
+  { bar: 42, bars: ["H---....", "W...F-..", "R---....", "B---...."] },
+  { bar: 46, bars: ["M---....", "P...W...", "H---....", "M---...."] },
+  { bar: 50, bars: ["R---....", "P...P...", "M---....", "K---...."] },
+  { bar: 54, bars: ["H---....", "F-..W...", "R---....", "B---...."] },
+  { bar: 58, bars: ["M---....", "P...P...", "H---....", "W...P..."] },
+  { bar: 62, bars: ["R---....", "W...F-..", "M---....", "V---...."] },
+  { bar: 66, bars: ["H---....", "P...W...", "R---....", "K---...."] },
+  // One of them has slept through all of it.
+  { bar: 70, bars: ["M---....", "F-..V-..", "Z---....", "H---...."] },
+  { bar: 74, bars: ["..O.....", "..O.....", "R---....", "B---...."] },
+  { bar: 78, bars: ["..O.....", "..O.....", "M---....", "K---...."] },
+  { bar: 82, bars: ["..O.....", "..O.....", "..O.O.O.", "O.O.O.O."] },
+  { bar: 86, bars: ["....C-----------", "", "..X....."] },
 ]
 
 type Asked = Omit<Cue, "opens" | "closes">
 
 const readBar = (bar: string, from: number, notes: Notes): Asked[] =>
-  [...bar.matchAll(/([JDS])(-*)[^JDS]*/g)].map((found) => {
+  [...bar.matchAll(/([A-Z])(-*)[^A-Z]*/g)].map((found) => {
     const [, letter, body] = found
     const at = from + found.index / 2
     const until = at + (body ? (body.length + 1) / 2 : 0)
@@ -80,7 +101,7 @@ const readBar = (bar: string, from: number, notes: Notes): Asked[] =>
     const tones = MELODY.filter(
       (tone) => tone.at >= at && tone.at < ends && isPlayed(tone),
     )
-    return { action: ACTIONS[letter], at, until, tones }
+    return { ...KINDS[letter as Letter], at, until, tones }
   })
 
 /** How long before and after its moment an action works, in steps at most. */

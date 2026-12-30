@@ -657,18 +657,19 @@ export const createBank = () => {
   }
 }
 
-/** The beat from which on the crashes come. */
-const CRASHES = 73 * 4
-
 /** What a cue looks like, or null if it is something of its own. */
 export const createObstacle = (index: number): Obstacle | null => {
   const cue = CUES[index]
-  // The last blow is for the king himself.
-  if (index === CUES.length - 1) return null
-  if (index === CUES.length - 2) return createChasm(cue, index)
+  switch (cue.kind) {
+    case "king":
+      return null
+    case "chasm":
+      return createChasm(cue, index)
+    case "boulder":
+      return createBoulder(cue, index)
+    default:
+  }
   if (cue.action === "jump") return createMouth(cue, index)
   if (cue.action === "slide") return createBrow(cue, index)
-  return cue.at >= CRASHES
-    ? createBoulder(cue, index)
-    : createThrower(cue, index)
+  return createThrower(cue, index)
 }

@@ -578,6 +578,69 @@ const squeeze = (pitch: number, rate: number): Samples => {
   return level(samples, rate)
 }
 
+/** A mattress, or a very fat belly: its tone goes up and down as it swings. */
+const spring = (pitch: number, rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(0.9 * rate))
+  const frequency = frequencyOf(pitch)
+  let place = 0
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate
+    // It swings faster and faster, and less and less.
+    const swing = Math.sin(TAU * (7 * time + 5 * time * time))
+    const bend = 1 + 0.42 * swing * Math.exp(-time / 0.3)
+    place += (TAU * frequency * bend) / rate
+    const wah = 0.5 + 0.5 * swing
+    const tone =
+      Math.sin(place) + 0.5 * Math.sin(2 * place) + wah * Math.sin(5 * place)
+    samples[i] = tone * rise(time, 0.004) * Math.exp(-time / 0.24)
+  }
+  return level(samples, rate)
+}
+
+/** A prong of a fork, held at one end and let go. */
+const tine = (pitch: number, rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(1 * rate))
+  const frequency = frequencyOf(pitch)
+  addRings(samples, rate, frequency, [
+    [1, 1, 0.2],
+    [2.02, 0.5, 0.16],
+    [6.27, 0.35, 0.07],
+  ])
+  // It hits the table edge as it swings, and slower towards the end.
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate
+    const turns = 26 * time - 7 * time * time
+    samples[i] *= 0.25 + 0.75 * Math.abs(Math.cos(Math.PI * turns))
+  }
+  addHiss(samples, rate, 1.2, 1800, 8000, 0.008, pitch)
+  return level(samples, rate)
+}
+
+/** Leather wings all around one's head, and squeaks. */
+const flutter = (rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(0.7 * rate))
+  addHiss(samples, rate, 2, 500, 3200, 0.4, 61)
+  for (let i = 0; i < samples.length; i += 1) {
+    const beat = Math.sin(Math.PI * 21 * (i / rate)) ** 4
+    samples[i] *= 0.1 + 0.9 * beat
+  }
+  for (const [begin, from] of [
+    [0.02, 2300],
+    [0.16, 2900],
+    [0.27, 2100],
+    [0.41, 2600],
+  ]) {
+    addSlide(samples, rate, {
+      from,
+      to: from * 1.35,
+      begin,
+      seconds: 0.07,
+      loudness: 0.45,
+    })
+  }
+  return level(samples, rate)
+}
+
 /** A pot, and then its pieces, one after the other. */
 const crockery = (rate: number): Samples => {
   const samples = new Float32Array(Math.floor(0.9 * rate))
@@ -635,6 +698,9 @@ const INSTRUMENTS = {
   footfall: (_: number, rate: number) => footfall(rate),
   swell: (_: number, rate: number) => swell(rate),
   squeeze,
+  spring,
+  tine,
+  flutter: (_: number, rate: number) => flutter(rate),
   gulp: (_: number, rate: number) => gulp(rate),
   spit: (_: number, rate: number) => spit(rate),
   crockery: (_: number, rate: number) => crockery(rate),

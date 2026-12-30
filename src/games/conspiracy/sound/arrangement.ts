@@ -12,8 +12,17 @@ type Pitched =
   | "pan"
   | "timpani"
   | "squeeze"
+  | "spring"
+  | "tine"
 type Unpitched =
-  "boom" | "cymbal" | "swell" | "footfall" | "gulp" | "spit" | "crockery"
+  | "boom"
+  | "cymbal"
+  | "swell"
+  | "footfall"
+  | "gulp"
+  | "spit"
+  | "crockery"
+  | "flutter"
 export type Instrument = Pitched | Unpitched
 
 type Ways = Readonly<{
@@ -132,6 +141,21 @@ export const arrange = (note: Note): readonly Sound[] => {
       return [
         noise("boom", { volume: 0.9 }),
         on("squeeze", low + 24, { volume: 0.6, length: seconds, fall: 9 }),
+      ]
+    case "bounce":
+      return [
+        noise("boom", { volume: 0.6 }),
+        on("spring", low + 12, { volume: 0.75 }),
+      ]
+    case "twang":
+      return [
+        noise("boom", { volume: 0.4 }),
+        on("tine", low + 24, { volume: 0.7 }),
+      ]
+    case "flutter":
+      return [
+        on("horn", low, { volume: 0.4, length: 0.25, fall: 5 }),
+        noise("flutter", { volume: 0.8 }),
       ]
     case "crack":
       return [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { CUES, type Action } from "@/src/games/conspiracy/sim/course"
+import { CUES, type Action, type Cue } from "@/src/games/conspiracy/sim/course"
 import {
   bandOf,
   begin,
@@ -193,15 +193,18 @@ describe("acting when nothing asks for it", () => {
 
 describe("a hit", () => {
   it("sounds like what hits them", () => {
-    const soundOf = (action: Action) => {
-      const missed = CUES.findIndex((cue) => cue.action === action)
-      const state = playUntil(
-        (index) => (index === missed ? null : onTime(index)),
-        ({ dodges }) => dodges.at(-1)?.isHit === true,
-      )
+    const soundOf = (kind: Cue["kind"]) => {
+      const missed = CUES.findIndex((cue) => cue.kind === kind)
+      const from = { ...begin(1), steps: CUES[missed].opens, next: missed }
+      const state = playUntil(never, hasStep(CUES[missed].closes + 1), from)
       return state.notes.at(-1)?.voice
     }
-    expect(ACTIONS.map(soundOf)).toEqual(["gulp", "squash", "crack"])
+    expect(soundOf("mouth")).toBe("gulp")
+    expect(soundOf("brow")).toBe("squash")
+    expect(soundOf("pot")).toBe("crack")
+    expect(soundOf("sleeper")).toBe("bounce")
+    expect(soundOf("fork")).toBe("twang")
+    expect(soundOf("bats")).toBe("flutter")
   })
 
   const index = firstAfter(joined)

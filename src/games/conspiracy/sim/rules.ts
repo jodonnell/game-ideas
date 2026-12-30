@@ -1,5 +1,5 @@
 import type { GameInput } from "@/src/sim/input"
-import { CUES, type Action, type Cue } from "./course"
+import { CUES, type Action, type Cue, type Kind } from "./course"
 import {
   BARS,
   BEATS_PER_BAR,
@@ -13,12 +13,25 @@ import {
 } from "./score"
 import { beatAt, stepAt } from "./tempo"
 
-/** What it sounds like to be hit, by what they should have done instead. */
-const MISHAPS = { jump: "gulp", slide: "squash", strike: "crack" } as const
+/** What it sounds like to be hit, by what it was. */
+const MISHAPS = {
+  mouth: "gulp",
+  sleeper: "bounce",
+  hand: "bounce",
+  roller: "squash",
+  chasm: "gulp",
+  brow: "squash",
+  fist: "squash",
+  bats: "flutter",
+  fork: "twang",
+  wall: "crack",
+  pot: "crack",
+  boulder: "crack",
+  king: "crack",
+} as const satisfies Readonly<Record<Kind, string>>
 
 /** Who or what makes a sound. A clash is the noise of a strike that hits. */
-type Voice =
-  Action | Part | "call" | "step" | "clash" | (typeof MISHAPS)[Action]
+type Voice = Action | Part | "call" | "step" | "clash" | (typeof MISHAPS)[Kind]
 
 /** Something that is heard. Its time is in steps, and may lie ahead. */
 export type Note = Readonly<{
@@ -261,7 +274,7 @@ const meetNext = (state: State): State => {
         steps: Math.max(STUMBLE_STEPS, stepAt(cue.until) - now),
         pitches: [harmonyAt(beat)[0] - 12],
         force: 0.35 + 0.6 * loudnessAt(beat),
-        voice: MISHAPS[cue.action],
+        voice: MISHAPS[cue.kind],
         isWritten: false,
       },
     ],

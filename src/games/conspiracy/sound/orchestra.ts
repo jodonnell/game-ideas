@@ -21,6 +21,9 @@ const SEATS: Readonly<Record<Instrument, number>> = {
   spit: 0,
   squeeze: 0,
   crockery: 0,
+  spring: 0,
+  tine: 0,
+  flutter: 0,
 }
 
 /** Every sound that was made so far, as making one takes some milliseconds. */
