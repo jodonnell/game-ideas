@@ -121,7 +121,7 @@ export const drawSpout = () => {
     .fill(COLORS.white)
 }
 
-const LANTERN = { x: 452, y: 196 } as const
+export const LANTERN = { x: 452, y: 196 } as const
 
 /** It hangs from the beam, and swings as something heavy comes down. */
 export const createLantern = () => {

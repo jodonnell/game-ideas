@@ -6,6 +6,7 @@ import { createArena } from "./look/arena"
 import { BREAK_STEPS, createBossLook, seesSomebody } from "./look/boss"
 import { COLORS } from "./look/colors"
 import { createHud } from "./look/hud"
+import { SPOUT } from "./look/mill"
 import { createMusic } from "./look/music"
 import { createSpring, smooth } from "./look/motion"
 import { show } from "./look/show"
@@ -56,6 +57,10 @@ const BACK_STEPS = 14
 
 /** How dark the room is once the boss is about to break. */
 const DUSK = 0.22
+
+/** Whether something is in the flour that runs out of the spout. */
+const isInFlour = ({ x, y }: Vector) =>
+  Math.abs(x - SPOUT.x) < 30 && y > SPOUT.y
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -262,6 +267,22 @@ export const createView = (field: Container): View<State> => {
       })
     }
     const way = Math.sign(x - before.player.x)
+    const isMoving = way !== 0 || y !== before.player.y
+    const middle = { x, y: y - PLAYER_MIDDLE }
+    if (isMoving && isInFlour(middle) && now.boss.health > 0) {
+      sparks.burst({
+        ...middle,
+        count: 3,
+        angle: way < 0 ? Math.PI + 0.5 : -0.5,
+        spread: 1.1,
+        speed: 6,
+        size: 9,
+        life: 40,
+        gravity: 0.1,
+        color: COLORS.moon,
+      })
+    }
+    if (isMoving) arena.brush(middle, way)
     if (now.player.isStanding && way !== 0 && way !== ranTo) {
       // They push off as they set out or turn round.
       dust(x - way * 14, y, 4, way > 0 ? Math.PI + 0.4 : -0.4, 5)

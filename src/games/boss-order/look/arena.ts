@@ -22,6 +22,7 @@ import {
   drawShade,
   drawSpout,
   drawTimber,
+  LANTERN,
   MARGIN,
   SPOUT,
   WIDE,
@@ -426,6 +427,10 @@ export const createArena = () => {
         const middle = place.x + place.width / 2
         platform.turning = (0.016 * (x - middle)) / (place.width / 2)
       }
+    },
+    /** Whoever comes by the lantern sets it swinging. */
+    brush({ x, y }: Vector, way: number) {
+      if (Math.hypot(x - LANTERN.x, y - LANTERN.y) < 50) lantern.push(0.3 * way)
     },
     /** The floor breaks where something heavy comes down. */
     crack(x: number, amount: number) {
