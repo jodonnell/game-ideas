@@ -242,21 +242,79 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
       .poly(
         cut(
           [
-            { x: width + 46, y: -tall },
-            { x: -46, y: -tall },
-            { x: -34, y: -210 },
-            { x: -18, y: -22 },
-            { x: width + 18, y: -22 },
-            { x: width + 38, y: -200 },
-            { x: width + 46, y: -tall },
+            // It gets wider where it grows out of the roof, and has a heavy brow
+            // and a heavier jaw.
+            { x: width + 120, y: -tall },
+            { x: -120, y: -tall },
+            { x: -58, y: -330 },
+            { x: -24, y: -250 },
+            { x: -46, y: -176 },
+            { x: -8, y: -142 },
+            { x: -14, y: -92 },
+            { x: -34, y: -58 },
+            { x: -16, y: -18 },
+            { x: width * 0.5, y: -26 },
+            { x: width + 16, y: -18 },
+            { x: width + 36, y: -62 },
+            { x: width + 10, y: -110 },
+            { x: width + 16, y: -146 },
+            { x: width + 48, y: -184 },
+            { x: width + 24, y: -262 },
+            { x: width + 62, y: -340 },
+            { x: width + 120, y: -tall },
           ],
-          14,
+          9,
           index,
           48,
         ),
       )
       .fill(WHITE)
       .stroke({ width: OUTLINE, color: DARK, join: "round" })
+    // The side that is turned away from the fires, and what is below its brow
+    rock
+      .poly([
+        width + 112,
+        -tall,
+        width + 58,
+        -340,
+        width + 20,
+        -262,
+        width + 42,
+        -186,
+        width + 11,
+        -146,
+        width + 5,
+        -110,
+        width + 30,
+        -62,
+        width + 11,
+        -25,
+        width * 0.86,
+        -27,
+        width * 0.96,
+        -70,
+        width * 0.86,
+        -120,
+        width * 0.92,
+        -180,
+        width * 0.84,
+        -262,
+        width * 0.94,
+        -340,
+        width * 0.9,
+        -tall,
+      ])
+      .poly([
+        -4,
+        -142,
+        width * 0.38,
+        -156,
+        width * 0.86,
+        -142,
+        width * 0.4,
+        -128,
+      ])
+      .fill(0xb9b9c8)
     // A nose, and wrinkles on its forehead
     rock
       .ellipse(width * 0.4, -78, 30, 22)
@@ -265,9 +323,17 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
     for (let i = 0; i < 3; i += 1) {
       const y = -205 - i * 34
       rock
-        .moveTo(width * 0.14, y + 8)
-        .quadraticCurveTo(width * 0.45, y - 16, width * 0.82, y + 6)
-        .stroke({ width: 5, color: DARK, alpha: 0.35, cap: "round" })
+        .moveTo(width * (0.1 + 0.07 * i), y + 8)
+        .lineTo(width * (0.3 + 0.05 * i), y - 9)
+        .lineTo(width * (0.52 - 0.04 * i), y - 1)
+        .lineTo(width * (0.76 - 0.06 * i), y - 7 + 6 * (i % 2))
+        .stroke({
+          width: 5,
+          color: DARK,
+          alpha: 0.35,
+          cap: "round",
+          join: "round",
+        })
     }
     const count = Math.round(width / 38)
     for (let i = 0; i < count; i += 1) {
