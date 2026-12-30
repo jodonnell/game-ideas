@@ -74,7 +74,8 @@ export const createSparks = () => {
         const grown =
           star.size *
           overshoot(ramp(since, -1, 4)) *
-          (1 - ramp(since, 7, STAR_LASTS))
+          // It ends before nothing but its edge is left.
+          (1 - 0.6 * ramp(since, 7, STAR_LASTS))
         const { x, y, born } = star
         const rays = (share: number) =>
           Array.from({ length: 2 * RAYS }, (_, i) => {
