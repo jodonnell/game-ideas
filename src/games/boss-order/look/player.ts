@@ -14,6 +14,8 @@ import { between, createSpring, smooth } from "./motion"
 /** Drawn larger than what of them can be hurt. */
 const SIZE = 1.42
 const MIDDLE = 28
+/** For so many steps one sees that they are not safe for much longer. */
+const WARNED_STEPS = 28
 const CHEER_STEPS = 44
 const CAP_STEPS = 95
 const CHEER_HEIGHT = 120
@@ -148,7 +150,9 @@ export const createPlayerLook = () => {
       tail.visible = body.visible
       if (now.health === 0) drawCap(x, y, fallen + alpha)
       const isSafe = now.safe > 0 && now.health > 0 && !isHurt
-      view.alpha = isSafe && time % 10 < 5 ? 0.65 : 1
+      // They flicker faster just before something can hurt them again.
+      const flicker = now.safe < WARNED_STEPS ? 4 : 10
+      view.alpha = isSafe && time % flicker < flicker / 2 ? 0.4 : 1
       const isStruck = now.safe > SAFE_STEPS - 3
       const own = (color: string) => (isStruck ? COLORS.white : color)
 

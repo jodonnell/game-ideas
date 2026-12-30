@@ -107,6 +107,32 @@ const drawFlight = (signs: Graphics, boss: Boss, to: number, shown: number) => {
     .stroke({ ...danger(0.85 * shown), width: 4, join: "round" })
 }
 
+/** Low along the floor, both ways: flames will run there once it is down. */
+const drawOutwards = (
+  signs: Graphics,
+  x: number,
+  time: number,
+  shown: number,
+) => {
+  const gap = 84
+  const high = 2 * WAVE.reach
+  for (const way of [-1, 1]) {
+    const edge = x + way * BOSS.reach
+    const length = Math.max(0, way > 0 ? FIELD.width - edge : edge)
+    const left = way > 0 ? edge : edge - length
+    signs.rect(left, FLOOR - high, length, high).fill(danger(0.16 * shown))
+    signs.rect(left, FLOOR, length, 5).fill(danger(0.6 * shown))
+    for (let along = (time * 5) % gap; along < length - 12; along += gap) {
+      const at = edge + way * along
+      signs
+        .moveTo(at - way * 7, FLOOR - high + 6)
+        .lineTo(at + way * 6, FLOOR - high / 2)
+        .lineTo(at - way * 7, FLOOR - 6)
+        .stroke({ ...danger(shown), width: 7, cap: "round", join: "round" })
+    }
+  }
+}
+
 /** Where it will come down. It is faint while that still follows the player. */
 const drawTarget = (
   signs: Graphics,
@@ -116,6 +142,7 @@ const drawTarget = (
   isFixed: boolean,
 ) => {
   const reach = BOSS.reach
+  drawOutwards(signs, x, time, shown)
   signs
     .rect(x - reach, 0, 2 * reach, FLOOR)
     .fill(danger((isFixed ? 0.42 : 0.2) * shown))
