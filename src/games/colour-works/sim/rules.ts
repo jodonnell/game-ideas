@@ -1,53 +1,132 @@
-import { FIELD } from "@/src/sim/field"
 import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { randomBelow, seedRandom } from "@/src/sim/random"
+import { beginDrag, clear, click, dragTo, type Drag } from "./building"
+import { EMPTY, flow, isPainted, type Factory } from "./factory"
+import { cellAt, cellNear, centreOf } from "./ground"
+import { PARTS } from "./picture"
 
-/** How far the player reaches from their middle, in units of the field. */
-export const REACH = 24
-export const ROUND_STEPS = 20 * STEPS_PER_SECOND
-const SPEED = 480 / STEPS_PER_SECOND
+/** A key that is held moves the cursor again after this, and then ever again. */
+const FIRST_REPEAT = Math.round(0.22 * STEPS_PER_SECOND)
+const NEXT_REPEAT = Math.round(0.06 * STEPS_PER_SECOND)
+/** How far out of its cell a line's end is pulled before it follows. */
+const PULL = 0.2
+
+type Push = Readonly<{ x: number; y: number; steps: number }>
 
 export type State = Readonly<{
-  player: Vector
-  dot: Vector
-  score: number
-  stepsLeft: number
-  random: number
+  factory: Factory
+  /** What the player points at, whichever device they do it with. */
+  cursor: Vector
+  /** Where the mouse was last, to see whether it moves. */
+  pointer: Vector | null
+  /** The way that the cursor is pushed without a mouse, and for how long. */
+  push: Push
+  drag: Drag | null
+  /** Where the cursor was if it is removing things. */
+  sweep: Vector | null
+  /** How long it took so far, until the picture is painted. */
+  steps: number
 }>
 
-/** A new place for the dot, where the player can get to. */
-const placeDot = (random: number): Pick<State, "dot" | "random"> => {
-  const x = randomBelow(random, FIELD.width - 2 * REACH)
-  const y = randomBelow(x.random, FIELD.height - 2 * REACH)
-  return {
-    dot: { x: REACH + x.value, y: REACH + y.value },
-    random: y.random,
-  }
-}
+const NO_PUSH: Push = { x: 0, y: 0, steps: 0 }
 
-export const begin = (seed: number): State => ({
-  player: { x: FIELD.width / 2, y: FIELD.height / 2 },
-  score: 0,
-  stepsLeft: ROUND_STEPS,
-  ...placeDot(seedRandom(seed)),
+export const begin = (_seed: number): State => ({
+  factory: EMPTY,
+  cursor: centreOf(cellNear({ x: 420, y: 100 })),
+  pointer: null,
+  push: NO_PUSH,
+  drag: null,
+  sweep: null,
+  steps: 0,
 })
 
-const within = (value: number, size: number) =>
-  Math.max(REACH, Math.min(size - REACH, value))
+const isAllPainted = (factory: Factory) =>
+  PARTS.every((_, part) => isPainted(factory, part))
 
-export const step = (state: State, { move }: GameInput): State => {
-  if (state.stepsLeft === 0) return state
-  const player = {
-    x: within(state.player.x + move.x * SPEED, FIELD.width),
-    y: within(state.player.y + move.y * SPEED, FIELD.height),
+/** Moves the cursor from cell to cell, or to where the mouse has moved. */
+const point = (state: State, { pointer, move }: GameInput): State => {
+  const { cursor, push } = state
+  const hasMoved =
+    pointer !== null &&
+    (pointer.x !== state.pointer?.x || pointer.y !== state.pointer.y)
+  if (hasMoved) return { ...state, cursor: pointer, pointer, push: NO_PUSH }
+
+  const x = Math.abs(move.x) > 0.5 ? Math.sign(move.x) : 0
+  const y = Math.abs(move.y) > 0.5 ? Math.sign(move.y) : 0
+  if (x === 0 && y === 0) return { ...state, push: NO_PUSH }
+  const steps = x === push.x && y === push.y ? push.steps + 1 : 0
+  const isDue =
+    steps === 0 ||
+    (steps >= FIRST_REPEAT && (steps - FIRST_REPEAT) % NEXT_REPEAT === 0)
+  const here = centreOf(cellNear(cursor))
+  const size = 2 * centreOf(0).x
+  const there = cellNear({ x: here.x + x * size, y: here.y + y * size })
+  return {
+    ...state,
+    cursor: isDue ? centreOf(there) : cursor,
+    push: { x, y, steps },
   }
-  const next = { ...state, player, stepsLeft: state.stepsLeft - 1 }
-  const { dot } = state
-  return Math.hypot(player.x - dot.x, player.y - dot.y) < REACH
-    ? { ...next, ...placeDot(state.random), score: state.score + 1 }
-    : next
 }
 
-export const outcome = ({ stepsLeft, score }: State): string | null =>
-  stepsLeft === 0 ? `${score} dots` : null
+/** The cell that a line is pulled to. It takes a pull to leave its row or column. */
+const pulledTo = (drag: Drag, cursor: Vector): number => {
+  const end = centreOf(drag.path[drag.path.length - 1].cell)
+  const reach = centreOf(0).x * (1 + 2 * PULL)
+  const pull = (from: number, to: number) =>
+    Math.abs(to - from) < reach ? from : to
+  return cellNear({ x: pull(end.x, cursor.x), y: pull(end.y, cursor.y) })
+}
+
+const lay = (state: State, { primary }: GameInput): State => {
+  const cell = cellAt(state.cursor)
+  let { drag } = state
+  let { things } = state.factory
+  if (primary.isPressed && cell !== null) drag = beginDrag(cell)
+  if (!drag) return state
+
+  const laid = dragTo({ things, drag }, pulledTo(drag, state.cursor))
+  things = laid.things
+  drag = laid.drag
+  if (!primary.isDown) {
+    if (!drag.hasMoved) things = click(things, drag.path[0].cell)
+    drag = null
+  }
+  return { ...state, drag, factory: { ...state.factory, things } }
+}
+
+const sweep = (state: State, { secondary }: GameInput): State => {
+  const { cursor, drag } = state
+  if (drag || !(secondary.isDown || secondary.isPressed)) {
+    return { ...state, sweep: null }
+  }
+  const from = secondary.isPressed ? cursor : (state.sweep ?? cursor)
+  const far = Math.hypot(cursor.x - from.x, cursor.y - from.y)
+  const stops = Math.ceil(far / (centreOf(0).x / 2))
+  let { things } = state.factory
+  for (let stop = 0; stop <= stops; stop += 1) {
+    const share = stops === 0 ? 1 : stop / stops
+    const cell = cellAt({
+      x: from.x + (cursor.x - from.x) * share,
+      y: from.y + (cursor.y - from.y) * share,
+    })
+    if (cell !== null) things = clear(things, cell)
+  }
+  return { ...state, sweep: cursor, factory: { ...state.factory, things } }
+}
+
+export const step = (state: State, input: GameInput): State => {
+  const built = sweep(lay(point(state, input), input), input)
+  const isOver = isAllPainted(built.factory)
+  return {
+    ...built,
+    factory: flow(built.factory),
+    steps: isOver ? built.steps : built.steps + 1,
+  }
+}
+
+export const outcome = ({ factory, steps }: State): string | null => {
+  if (!isAllPainted(factory)) return null
+  const seconds = Math.floor(steps / STEPS_PER_SECOND)
+  const rest = `${seconds % 60}`.padStart(2, "0")
+  return `Painted in ${Math.floor(seconds / 60)}:${rest}`
+}

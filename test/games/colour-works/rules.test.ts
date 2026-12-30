@@ -1,52 +1,206 @@
 import { describe, expect, it } from "vitest"
-import {
-  begin,
-  outcome,
-  REACH,
-  ROUND_STEPS,
-  step,
-  type State,
-} from "@/src/games/colour-works/sim/rules"
-import { FIELD } from "@/src/sim/field"
-import { NO_INPUT, type GameInput } from "@/src/sim/input"
+import { isPainted, PUMP_STEPS } from "@/src/games/colour-works/sim/factory"
+import { CELLS } from "@/src/games/colour-works/sim/ground"
+import { PARTS } from "@/src/games/colour-works/sim/picture"
+import { begin, outcome, type State } from "@/src/games/colour-works/sim/rules"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { at, click, drag, play, remove } from "./hands"
 
-const right: GameInput = { ...NO_INPUT, move: { x: 1, y: 0 } }
+const painted = (state: State): State => ({
+  ...state,
+  factory: {
+    ...state.factory,
+    parts: PARTS.map(({ amount }) => ({ filled: amount, wrong: null })),
+  },
+})
 
-const after = (state: State, input: GameInput, steps: number) => {
-  let now = state
-  for (let i = 0; i < steps; i += 1) now = step(now, input)
-  return now
-}
-
-describe("Colour Works", () => {
-  it("moves the player the way they push", () => {
-    const start = begin(1)
-    const { player } = step(start, right)
-    expect(player.x).toBeGreaterThan(start.player.x)
-    expect(player.y).toBe(start.player.y)
+describe("the end", () => {
+  it("doesn't come before the whole picture is painted", () => {
+    const state = painted(begin(1))
+    const parts = [...state.factory.parts]
+    parts[1] = { ...parts[1], filled: PARTS[1].amount - 1 }
+    expect(
+      outcome({ ...state, factory: { ...state.factory, parts } }),
+    ).toBeNull()
+    expect(outcome(state)).not.toBeNull()
   })
 
-  it("keeps the player in the field", () => {
-    const { player } = after(begin(1), right, ROUND_STEPS)
-    expect(player.x).toBe(FIELD.width - REACH)
+  it("shows the time it took, which has stopped", () => {
+    const minuteAndABit = (60 + 5) * STEPS_PER_SECOND
+    const state = painted({ ...begin(1), steps: minuteAndABit })
+    expect(outcome(state)).toContain("1:05")
+    expect(outcome(play(state, ...Array(STEPS_PER_SECOND).fill({})))).toBe(
+      outcome(state),
+    )
   })
 
-  it("gives a point for a dot that is reached, and puts it elsewhere", () => {
-    const start = begin(1)
-    const there = { ...start, player: start.dot }
-    const next = step(there, NO_INPUT)
-    expect(next.score).toBe(start.score + 1)
-    expect(next.dot).not.toEqual(start.dot)
+  it("counts the steps until then", () => {
+    expect(play(begin(1), {}, {}).steps).toBe(2)
   })
+})
 
-  it("puts dots elsewhere for another seed", () => {
-    expect(begin(1).dot).toEqual(begin(1).dot)
-    expect(begin(1).dot).not.toEqual(begin(2).dot)
-  })
+describe("the whole picture", () => {
+  type Place = readonly [column: number, row: number]
+  /** Clicks in one place, or drags over more. */
+  const build = (state: State, ...lines: readonly (readonly Place[])[]) =>
+    lines.reduce((now, line) => {
+      const cells = line.map(([column, row]) => at(column, row))
+      return cells.length === 1 ? click(now, cells[0]) : drag(now, ...cells)
+    }, state)
+  const clearAll = (state: State) =>
+    Array.from({ length: CELLS }, (_, cell) => cell).reduce(remove, state)
+  /** Waits for some parts, for at most as long as they should need. */
+  const paint = (state: State, ...parts: readonly number[]) => {
+    const most = Math.max(...parts.map((part) => PARTS[part].amount))
+    let now = state
+    for (let i = 0; i < 2 * most * PUMP_STEPS; i += 1) {
+      if (parts.every((part) => isPainted(now.factory, part))) break
+      now = play(now, {})
+    }
+    return now
+  }
 
-  it("is over once its time is up", () => {
-    const start = begin(1)
-    expect(outcome(after(start, NO_INPUT, ROUND_STEPS - 1))).toBeNull()
-    expect(outcome(after(start, NO_INPUT, ROUND_STEPS))).toContain("0")
+  it("can be painted, by hand and from nothing", () => {
+    const firstFive = build(
+      begin(1),
+      // The sky, right out of the lake.
+      [
+        [4, 1],
+        [20, 1],
+      ],
+      // The leaves.
+      [[12, 4]],
+      [
+        [5, 2],
+        [12, 2],
+        [12, 4],
+      ],
+      [
+        [6, 7],
+        [12, 7],
+        [12, 4],
+      ],
+      [
+        [12, 4],
+        [20, 4],
+      ],
+      // The hill.
+      [[15, 7]],
+      [
+        [7, 8],
+        [15, 8],
+        [15, 7],
+      ],
+      [
+        [5, 7],
+        [5, 5],
+        [14, 5],
+        [14, 7],
+        [15, 7],
+      ],
+      [
+        [4, 3],
+        [15, 3],
+        [15, 7],
+      ],
+      [
+        [15, 7],
+        [20, 7],
+      ],
+      // The trunk.
+      [[16, 10]],
+      [
+        [7, 9],
+        [16, 9],
+        [16, 10],
+      ],
+      [
+        [4, 13],
+        [16, 13],
+        [16, 10],
+      ],
+      [
+        [2, 3],
+        [2, 11],
+        [15, 11],
+        [15, 10],
+        [16, 10],
+      ],
+      [
+        [16, 10],
+        [20, 10],
+      ],
+      // The walls: orange, and yellow once more.
+      [[9, 14]],
+      [
+        [6, 9],
+        [6, 12],
+        [9, 12],
+        [9, 14],
+      ],
+      [
+        [5, 14],
+        [9, 14],
+      ],
+      [[18, 13]],
+      [
+        [9, 14],
+        [18, 14],
+        [18, 13],
+      ],
+      [
+        [7, 9],
+        [7, 10],
+        [14, 10],
+        [14, 12],
+        [18, 12],
+        [18, 13],
+      ],
+      [
+        [18, 13],
+        [20, 13],
+      ],
+    )
+    const five = paint(firstFive, 0, 1, 2, 3, 4)
+    expect(
+      five.factory.parts.map((_, i) => isPainted(five.factory, i)),
+    ).toEqual(PARTS.map((_, part) => part < 5))
+    expect(outcome(five)).toBeNull()
+
+    const roof = build(
+      clearAll(five),
+      // Green, and then red from two sides.
+      [[10, 8]],
+      [
+        [5, 2],
+        [10, 2],
+        [10, 8],
+      ],
+      [
+        [7, 8],
+        [10, 8],
+      ],
+      [[10, 14]],
+      [
+        [10, 8],
+        [10, 14],
+      ],
+      [
+        [5, 14],
+        [10, 14],
+      ],
+      [
+        [4, 15],
+        [10, 15],
+        [10, 14],
+      ],
+      [
+        [10, 14],
+        [15, 14],
+        [15, 16],
+        [20, 16],
+      ],
+    )
+    expect(outcome(paint(roof, 5))).toContain("Painted")
   })
 })

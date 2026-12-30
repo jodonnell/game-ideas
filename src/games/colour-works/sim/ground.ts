@@ -2,7 +2,7 @@ import type { Vector } from "@/src/sim/input"
 import { BLUE, RED, YELLOW, type Colour } from "./colour"
 
 /** The size of a cell, in units of the field. */
-const CELL = 40
+export const CELL = 40
 
 /**
  * What the ground is made of: lakes of `r`ed, `y`ellow and `b`lue, land, and at
@@ -34,8 +34,8 @@ const PAINTS: ReadonlyMap<string, Colour> = new Map([
   ["b", BLUE],
 ])
 
-const COLUMNS = MAP[0].length
-const ROWS = MAP.length
+export const COLUMNS = MAP[0].length
+export const ROWS = MAP.length
 /** A cell is a number below this: they are counted row by row. */
 export const CELLS = COLUMNS * ROWS
 
@@ -50,20 +50,32 @@ const WAYS: Readonly<Record<Side, Vector>> = {
   left: { x: -1, y: 0 },
 }
 
-export const opposite = (side: Side): Side =>
-  SIDES[(SIDES.indexOf(side) + 2) % SIDES.length]
+/** The way to a side, 1 long. */
+export const wayTo = (side: Side): Vector => WAYS[side]
+
+const turn = (side: Side, quarters: number): Side =>
+  SIDES[(SIDES.indexOf(side) + quarters) % SIDES.length]
+export const clockwise = (side: Side): Side => turn(side, 1)
+export const opposite = (side: Side): Side => turn(side, 2)
 
 const cellIn = (column: number, row: number): number | null =>
   column < 0 || row < 0 || column >= COLUMNS || row >= ROWS
     ? null
     : row * COLUMNS + column
 
-const columnOf = (cell: number): number => cell % COLUMNS
-const rowOf = (cell: number): number => Math.floor(cell / COLUMNS)
+export const columnOf = (cell: number): number => cell % COLUMNS
+export const rowOf = (cell: number): number => Math.floor(cell / COLUMNS)
 
 /** The cell at a place in the field, if there is one. */
 export const cellAt = ({ x, y }: Vector): number | null =>
   cellIn(Math.floor(x / CELL), Math.floor(y / CELL))
+
+const within = (value: number, count: number) =>
+  Math.max(0, Math.min(count - 1, Math.floor(value / CELL)))
+
+/** The cell nearest to a place, which may be outside of the ground. */
+export const cellNear = ({ x, y }: Vector): number =>
+  within(y, ROWS) * COLUMNS + within(x, COLUMNS)
 
 export const centreOf = (cell: number): Vector => ({
   x: (columnOf(cell) + 0.5) * CELL,
@@ -91,3 +103,5 @@ export const lakeBeside = (cell: number): Colour | null => LAKES_BESIDE[cell]
 
 /** Where paint goes into a part of the picture. */
 export const inletOf = (part: number): number => KINDS.indexOf(`${part}`)
+
+export const isInlet = (cell: number): boolean => /\d/.test(KINDS[cell])

@@ -11,7 +11,7 @@ export const GAP = BELT_STEPS / 2
 export const PUMP_STEPS = (STEPS_PER_SECOND * 2) / 3
 export const MIX_STEPS = STEPS_PER_SECOND / 3
 
-type Blob = Readonly<{
+export type Blob = Readonly<{
   colour: Colour
   /** The side it came in by. */
   from: Side
@@ -20,7 +20,7 @@ type Blob = Readonly<{
   /** Whether it moved in the last step. */
   isMoving: boolean
 }>
-type Lane = Readonly<{
+export type Lane = Readonly<{
   to: Side
   /** The one furthest along is first. */
   blobs: readonly Blob[]
@@ -34,7 +34,7 @@ type Pump = Readonly<{
   wait: number
 }>
 /** With two lanes, they cross each other, and the second goes over the first. */
-type Belt = Readonly<{
+export type Belt = Readonly<{
   kind: "belt"
   lanes: readonly [Lane] | readonly [Lane, Lane]
 }>
@@ -157,7 +157,10 @@ const hasExit = (thing: Thing | null, side: Side): boolean =>
     : thing?.to === side
 
 /** The sides by which paint can come into a cell. */
-const feedsOf = (things: Factory["things"], cell: number): readonly Side[] =>
+export const feedsOf = (
+  things: Factory["things"],
+  cell: number,
+): readonly Side[] =>
   SIDES.filter((side) => hasExit(next(things, cell, side), opposite(side)))
 
 /** The paint that is ready to leave a thing by a side. */

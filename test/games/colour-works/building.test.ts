@@ -1,0 +1,313 @@
+import { describe, expect, it } from "vitest"
+import { BELT_STEPS } from "@/src/games/colour-works/sim/factory"
+import {
+  CELLS,
+  centreOf,
+  inletOf,
+  isLand,
+  lakeAt,
+  lakeBeside,
+  neighbour,
+  SIDES,
+  type Side,
+} from "@/src/games/colour-works/sim/ground"
+import { begin, type State } from "@/src/games/colour-works/sim/rules"
+import {
+  at,
+  click,
+  drag,
+  dragOver,
+  HOLD,
+  LET_GO,
+  play,
+  PRESS,
+  remove,
+} from "./hands"
+
+const START = begin(1)
+const cells = Array.from({ length: CELLS }, (_, cell) => cell)
+/** Open land, with room to the right and below. */
+const A = at(10, 5)
+const RIGHT = at(13, 5)
+const DOWN = at(13, 8)
+
+/** What is in a cell, in short: `belt right`, or `belt right+down` if they cross. */
+const read = ({ factory }: State, cell: number) => {
+  const thing = factory.things[cell]
+  if (!thing) return null
+  const to =
+    thing.kind === "belt" ? thing.lanes.map((lane) => lane.to) : [thing.to]
+  return `${thing.kind} ${to.join("+")}`
+}
+const count = ({ factory }: State) =>
+  factory.things.filter((thing) => thing !== null).length
+
+const wetSides = (cell: number) =>
+  SIDES.filter((side) => lakeAt(neighbour(cell, side) ?? cell))
+/** Land with a lake on its left, and on no other side. */
+const SHORE = cells.find(
+  (cell) => isLand(cell) && wetSides(cell).join() === "left",
+)!
+
+describe("a click", () => {
+  it("puts a mixer on open land", () => {
+    expect(read(click(START, A), A)).toBe("mixer right")
+  })
+
+  it("turns a mixer's exit away from what already feeds it", () => {
+    const fed = drag(START, RIGHT, at(11, 5))
+    expect(read(click(fed, A), A)).toBe("mixer down")
+  })
+
+  it("puts a pump beside a lake, facing away from it", () => {
+    expect(read(click(START, SHORE), SHORE)).toBe("pump right")
+  })
+
+  it("turns what is there", () => {
+    const mixer = click(START, A)
+    expect(read(click(mixer, A), A)).toBe("mixer down")
+    const belt = drag(START, A, RIGHT)
+    expect(read(click(belt, A), A)).toBe("belt down")
+  })
+
+  it("turns a pump to every side but the lake's", () => {
+    for (const shore of cells.filter(
+      (cell) => isLand(cell) && lakeBeside(cell),
+    )) {
+      const seen = new Set<string | null>()
+      let state = START
+      for (const _ of [...SIDES, "once more"]) {
+        state = click(state, shore)
+        seen.add(read(state, shore))
+      }
+      const dry = SIDES.filter((side) => !wetSides(shore).includes(side))
+      const open = dry.filter((side) => neighbour(shore, side) !== null)
+      expect(seen).toEqual(new Set(open.map((side) => `pump ${side}`)))
+    }
+  })
+
+  it("does its work even if it was shorter than a step", () => {
+    const tap = { isDown: false, isPressed: true, isReleased: true }
+    const state = play(START, { pointer: centreOf(A), primary: tap })
+    expect(read(state, A)).toBe("mixer right")
+  })
+
+  it("builds nothing on a lake, on the wall or outside of the ground", () => {
+    const lake = cells.find((cell) => lakeAt(cell))!
+    expect(count(click(START, lake))).toBe(0)
+    expect(count(click(START, inletOf(0)))).toBe(0)
+    const outside = { x: centreOf(inletOf(0)).x * 1.3, y: centreOf(A).y }
+    expect(count(dragOver(START, [outside]))).toBe(0)
+  })
+})
+
+describe("a drag", () => {
+  it("lays belts the way it goes, round corners too", () => {
+    const state = drag(START, A, RIGHT, DOWN)
+    expect(read(state, A)).toBe("belt right")
+    expect(read(state, at(12, 5))).toBe("belt right")
+    expect(read(state, RIGHT)).toBe("belt down")
+    expect(read(state, DOWN)).toBe("belt down")
+    expect(count(state)).toBe(7)
+  })
+
+  it("leaves no gaps, however fast it goes, and turns only once", () => {
+    const state = drag(START, A, DOWN)
+    expect(count(state)).toBe(7)
+    const ways = cells.flatMap((cell) => read(state, cell) ?? [])
+    expect(new Set(ways)).toEqual(new Set(["belt right", "belt down"]))
+  })
+
+  it("lays nothing before it leaves its first cell", () => {
+    const state = play(START, { pointer: centreOf(A), primary: PRESS })
+    expect(count(state)).toBe(0)
+  })
+
+  it("stays in its row when the hand trembles a little", () => {
+    const { x, y } = centreOf(at(12, 5))
+    const nearEdge = { x, y: y + (centreOf(at(12, 6)).y - y) * 0.6 }
+    const state = dragOver(START, [centreOf(A), nearEdge, centreOf(RIGHT)])
+    expect(read(state, at(12, 5))).toBe("belt right")
+    expect(count(state)).toBe(4)
+  })
+
+  it("takes back what it laid when it goes back", () => {
+    const state = drag(START, A, RIGHT, at(11, 5))
+    expect(count(state)).toBe(2)
+    expect(read(state, at(11, 5))).toBe("belt right")
+  })
+
+  it("is no click when it comes back to where it began", () => {
+    expect(count(drag(START, A, RIGHT, A))).toBe(0)
+  })
+
+  it("begins with a pump beside a lake", () => {
+    const state = drag(START, SHORE, at(12, 2))
+    expect(read(state, SHORE)).toBe("pump right")
+    expect(read(state, neighbour(SHORE, "right")!)).toBe("belt right")
+  })
+
+  it("begins with a pump when it is pulled out of a lake", () => {
+    const deep = neighbour(neighbour(SHORE, "left")!, "left")!
+    const state = drag(START, deep, neighbour(SHORE, "right")!)
+    expect(read(state, SHORE)).toBe("pump right")
+    expect(read(state, neighbour(SHORE, "right")!)).toBe("belt right")
+    expect(count(state)).toBe(2)
+  })
+
+  it("only aims a machine that it begins at", () => {
+    const state = drag(click(START, A), A, at(10, 7))
+    expect(read(state, A)).toBe("mixer down")
+    expect(count(state)).toBe(3)
+  })
+
+  it("leaves a machine as it is that it ends at", () => {
+    const state = drag(click(START, RIGHT), A, RIGHT)
+    expect(read(state, RIGHT)).toBe("mixer right")
+    expect(read(state, at(12, 5))).toBe("belt right")
+  })
+
+  it("turns a mixer's exit out of its way", () => {
+    const state = drag(click(START, A), RIGHT, A)
+    expect(read(state, at(11, 5))).toBe("belt left")
+    expect(read(state, A)).not.toBe("mixer right")
+  })
+
+  it("ends in an inlet, and doesn't go past it", () => {
+    const inlet = inletOf(1)
+    const before = neighbour(inlet, "left")!
+    const past = { x: centreOf(inlet).x * 1.2, y: centreOf(inlet).y }
+    const state = dragOver(START, [centreOf(before), past])
+    expect(read(state, before)).toBe("belt right")
+    expect(count(state)).toBe(1)
+  })
+
+  it("goes around no lake, but stops at it", () => {
+    const beforeLake = at(8, 5)
+    const state = drag(START, beforeLake, at(5, 8))
+    for (const cell of cells.filter((each) => lakeAt(each))) {
+      expect(read(state, cell)).toBeNull()
+    }
+  })
+})
+
+describe("a drag over other belts", () => {
+  const row = drag(START, at(9, 5), RIGHT)
+  const middle = at(11, 5)
+
+  it("crosses a belt that it goes straight over", () => {
+    const state = drag(row, at(11, 3), at(11, 7))
+    expect(read(state, middle)).toBe("belt right+down")
+  })
+
+  it("joins a belt that it stops at", () => {
+    const state = drag(row, at(11, 3), middle)
+    expect(read(state, at(11, 4))).toBe("belt down")
+    expect(read(state, middle)).toBe("belt right")
+  })
+
+  it("carries on from a belt that ends there, as that leads nowhere", () => {
+    const state = drag(row, at(13, 3), at(13, 7))
+    expect(read(state, RIGHT)).toBe("belt down")
+  })
+
+  it("turns belts round that it goes against", () => {
+    const state = drag(row, RIGHT, at(9, 5))
+    for (const column of [10, 11, 12, 13]) {
+      expect(read(state, at(column, 5))).toBe("belt left")
+    }
+  })
+
+  it("puts back what it crossed when it goes back", () => {
+    const state = drag(row, at(11, 3), at(11, 7), at(11, 4))
+    expect(read(state, middle)).toBe("belt right")
+    expect(read(state, at(11, 6))).toBeNull()
+  })
+
+  it("keeps the paint that is on a belt which it crosses", () => {
+    const line = drag(START, SHORE, at(12, 2))
+    const running = play(line, ...Array(6 * BELT_STEPS).fill({}))
+    const crossed = drag(running, at(9, 0), at(9, 4))
+    const blobs = ({ factory }: State) => {
+      const thing = factory.things[at(9, 2)]
+      return thing?.kind === "belt" ? thing.lanes[0].blobs.length : 0
+    }
+    const seen = [crossed]
+    for (let i = 0; i < 2 * BELT_STEPS; i += 1)
+      seen.push(play(seen.at(-1)!, {}))
+    expect(seen.some((state) => blobs(state) > 0)).toBe(true)
+  })
+})
+
+describe("removing", () => {
+  it("clears a cell", () => {
+    expect(count(remove(click(START, A), A))).toBe(0)
+  })
+
+  it("clears all that a hand sweeps over, however fast", () => {
+    const state = play(
+      drag(START, A, RIGHT),
+      { pointer: centreOf(A), secondary: PRESS },
+      { pointer: centreOf(RIGHT), secondary: HOLD },
+    )
+    expect(count(state)).toBe(0)
+  })
+})
+
+describe("without a mouse", () => {
+  const move = (side: Side) => ({
+    x: side === "right" ? 1 : side === "left" ? -1 : 0,
+    y: side === "down" ? 1 : side === "up" ? -1 : 0,
+  })
+  const pointed = play(START, { pointer: centreOf(A) }, { pointer: null })
+  const tap = { isDown: false, isPressed: true, isReleased: true }
+
+  it("moves the cursor by one cell for each push", () => {
+    const state = play(
+      pointed,
+      { move: move("right") },
+      { move: move("right") },
+      {},
+      { move: move("down") },
+      {},
+      { primary: tap },
+    )
+    expect(read(state, at(11, 6))).toBe("mixer right")
+  })
+
+  it("goes on while the push is held", () => {
+    const held = Array(60).fill({ move: move("right") })
+    const { cursor } = play(pointed, ...held)
+    expect(cursor.x).toBeGreaterThan(centreOf(RIGHT).x)
+  })
+
+  it("lays belts while the button is held", () => {
+    const state = play(
+      pointed,
+      { primary: PRESS },
+      { primary: HOLD, move: move("right") },
+      { primary: HOLD },
+      { primary: HOLD, move: move("down") },
+      { primary: LET_GO },
+    )
+    expect(read(state, A)).toBe("belt right")
+    expect(read(state, at(11, 5))).toBe("belt down")
+    expect(count(state)).toBe(3)
+  })
+
+  it("isn't pulled back by a mouse that lies still", () => {
+    const pointer = centreOf(A)
+    const state = play(
+      START,
+      { pointer },
+      { pointer, move: move("right") },
+      { pointer },
+    )
+    expect(state.cursor).toEqual(centreOf(at(11, 5)))
+  })
+
+  it("stays on the ground", () => {
+    const held = Array(600).fill({ move: move("left") })
+    expect(play(pointed, ...held).cursor.x).toBe(centreOf(0).x)
+  })
+})
