@@ -342,7 +342,7 @@ export const createMemory = (
   /** All that comes nearer and goes further away */
   const stage = new Container()
   const seen = { left: -MARGIN, right: RIGHT }
-  const glow = createLights()
+  const glow = createLights(false)
   const orchestra = createPlaying()
   /** Outside, and with all of the light there is. */
   const palette = paletteAt(BARS + 1, 1)
@@ -368,7 +368,16 @@ export const createMemory = (
   container.addChild(sky.container, glow.sky, stage, face, glow.air, company)
 
   const trail = new Graphics()
-  stage.addChild(choir, rock, lights, march, trail, band.container, figure)
+  stage.addChild(
+    choir,
+    rock,
+    lights,
+    march,
+    trail,
+    band.container,
+    figure,
+    band.front,
+  )
 
   /** When each stair was lit, or null. */
   const litAt = STAIRS.map(({ at, cue, order }) => {
@@ -463,7 +472,7 @@ export const createMemory = (
     } else outline.push(xAt(STAIRS[last].at), DEPTHS)
     for (const { deep, color } of ROCKS) {
       const down = deep * near
-      if (near === 0 && deep > 0 && color !== ROCK) continue
+      if (near === 0 && deep > 0) continue
       rock.poly(outline.map((each, i) => (i % 2 === 0 ? each : each + down)))
       rock.fill(mixColors(color, LIT_ROCK, 0.42 * playing.fullness * near))
     }
@@ -891,6 +900,8 @@ export const createMemory = (
       // From near, one sees who they are.
       band.container.visible = figure.visible && out > 0.3
       band.container.alpha = ramp(out, 0.3, 0.6)
+      band.front.visible = band.container.visible
+      band.front.alpha = band.container.alpha
       band.draw(
         members,
         { x: place.x, y: figure.y - height * size },

@@ -67,7 +67,10 @@ const createRow = <T>(
  * The light in the mountain. Each instrument has things that shine when it plays, and
  * they are dark when it doesn't, so that the music can be seen to fill the hall.
  */
-export const createLights = () => {
+export const createLights = (
+  /** Whether there are walls and a ridge, for all that stands there */
+  isInside = true,
+) => {
   const glowShape = createGlowShape()
   /** Behind everything that stands, on the walls, on the ridge, and in the air. */
   const sky = new Container()
@@ -201,6 +204,100 @@ export const createLights = () => {
     playing.energy[part] *
     ((((playing.count[part] + place) % 2) + 2) % 2 === 0 ? 1 : 0.35)
 
+  const drawInside = (
+    camera: number,
+    beat: number,
+    palette: Palette,
+    playing: Playing,
+    room: number,
+  ) => {
+    const { share, energy } = playing
+    const asleep = mixColors(palette.middle, palette.far, 0.6)
+    crystals.each(camera, (slot, place) => {
+      const now = inTurn(playing, "plucks", place)
+      const isHanging = scatter(place, 12) > 0.6
+      slot.container.y = isHanging
+        ? 44 + 30 * scatter(place, 13)
+        : // Or out of the hills, where they stand on something
+          GROUND - 92 + 26 * scatter(place, 14)
+      slot.container.rotation = isHanging
+        ? Math.PI
+        : (scatter(place, 15) - 0.5) * 0.7
+      slot.container.scale.set(0.7 + 0.6 * scatter(place, 16) + 0.08 * now)
+      // They grow out of the walls as the strings join in.
+      slot.container.visible = share.plucks > 0.01
+      slot.container.alpha = clamp(2 * share.plucks)
+      const lit = share.plucks * (0.5 + 0.5 * now)
+      slot.stone.tint = mixColors(asleep, PART_COLORS.plucks, 0.8 * lit)
+      slot.shine.tint = mixColors(asleep, 0xf2ffe0, lit)
+      slot.shine.alpha = 0.3 + 0.7 * lit
+      slot.glow.alpha = share.plucks * (0.26 + 0.5 * now)
+      slot.glow.scale.set(1 + 0.45 * now)
+      slot.glow.y = -30
+    })
+
+    const dark = mixColors(palette.near, palette.middle, 0.7)
+    mushrooms.each(camera, (slot, place) => {
+      const now = energy.bassoon
+      slot.container.y = GROUND - 58 + 22 * scatter(place, 22) + 46 * room
+      slot.container.scale.set(0.8 + 0.5 * scatter(place, 23))
+      const lit = share.bassoon * (0.55 + 0.45 * now)
+      slot.caps.forEach(({ cap, stem, hat, spots }, i) => {
+        cap.scale.set(
+          1 + 0.16 * now * share.bassoon,
+          1 +
+            0.03 * Math.sin(beat * Math.PI + i + place) -
+            0.14 * now * share.bassoon * (i % 2 === 0 ? 1 : -1),
+        )
+        stem.tint = mixColors(dark, 0xffd9a8, 0.55 * lit)
+        hat.tint = mixColors(dark, PART_COLORS.bassoon, lit)
+        spots.tint = mixColors(dark, 0xfff0cf, clamp(1.2 * lit))
+      })
+      slot.glow.position.set(0, -50)
+      slot.glow.alpha = share.bassoon * (0.3 + 0.4 * now)
+      slot.glow.scale.set(1.5 + 0.4 * now)
+    })
+
+    fires.each(camera, (slot, place) => {
+      const now = energy.drums
+      slot.container.y = GROUND - 108 + 20 * scatter(place, 31) + 54 * room
+      slot.bowl.tint = mixColors(dark, palette.rim, 0.12)
+      slot.glow.alpha = share.drums * (0.34 + 0.36 * now)
+      slot.glow.scale.set(1.9 + 0.7 * now)
+      slot.glow.y = -60
+      slot.flame.clear()
+      if (share.drums < 0.02) return
+      const tall = share.drums * (52 + 78 * now)
+      for (const [size, color] of [
+        [1, PART_COLORS.drums],
+        [0.68, 0xff9a4d],
+        [0.38, 0xffe9a0],
+      ]) {
+        const flicker = (k: number) =>
+          7 * Math.sin(beat * 9 + k * 2.1 + place * 1.3)
+        slot.flame
+          .moveTo(-30 * size, -24)
+          .bezierCurveTo(
+            -34 * size,
+            -24 - tall * 0.5 * size,
+            -6 + flicker(1),
+            -24 - tall * 0.55 * size,
+            flicker(2) * size,
+            -24 - tall * size,
+          )
+          .bezierCurveTo(
+            10 + flicker(3),
+            -24 - tall * 0.5 * size,
+            36 * size,
+            -24 - tall * 0.45 * size,
+            30 * size,
+            -24,
+          )
+          .fill(color)
+      }
+    })
+  }
+
   return {
     sky,
     wall,
@@ -247,90 +344,7 @@ export const createLights = () => {
         beam.scale.x = 0.8 + 0.5 * share.horns
       })
 
-      const asleep = mixColors(palette.middle, palette.far, 0.6)
-      crystals.each(camera, (slot, place) => {
-        const now = inTurn(playing, "plucks", place)
-        const isHanging = scatter(place, 12) > 0.6
-        slot.container.y = isHanging
-          ? 44 + 30 * scatter(place, 13)
-          : // Or out of the hills, where they stand on something
-            GROUND - 92 + 26 * scatter(place, 14)
-        slot.container.rotation = isHanging
-          ? Math.PI
-          : (scatter(place, 15) - 0.5) * 0.7
-        slot.container.scale.set(0.7 + 0.6 * scatter(place, 16) + 0.08 * now)
-        // They grow out of the walls as the strings join in.
-        slot.container.visible = share.plucks > 0.01
-        slot.container.alpha = clamp(2 * share.plucks)
-        const lit = share.plucks * (0.5 + 0.5 * now)
-        slot.stone.tint = mixColors(asleep, PART_COLORS.plucks, 0.8 * lit)
-        slot.shine.tint = mixColors(asleep, 0xf2ffe0, lit)
-        slot.shine.alpha = 0.3 + 0.7 * lit
-        slot.glow.alpha = share.plucks * (0.26 + 0.5 * now)
-        slot.glow.scale.set(1 + 0.45 * now)
-        slot.glow.y = -30
-      })
-
-      const dark = mixColors(palette.near, palette.middle, 0.7)
-      mushrooms.each(camera, (slot, place) => {
-        const now = energy.bassoon
-        slot.container.y = GROUND - 58 + 22 * scatter(place, 22) + 46 * room
-        slot.container.scale.set(0.8 + 0.5 * scatter(place, 23))
-        const lit = share.bassoon * (0.55 + 0.45 * now)
-        slot.caps.forEach(({ cap, stem, hat, spots }, i) => {
-          cap.scale.set(
-            1 + 0.16 * now * share.bassoon,
-            1 +
-              0.03 * Math.sin(beat * Math.PI + i + place) -
-              0.14 * now * share.bassoon * (i % 2 === 0 ? 1 : -1),
-          )
-          stem.tint = mixColors(dark, 0xffd9a8, 0.55 * lit)
-          hat.tint = mixColors(dark, PART_COLORS.bassoon, lit)
-          spots.tint = mixColors(dark, 0xfff0cf, clamp(1.2 * lit))
-        })
-        slot.glow.position.set(0, -50)
-        slot.glow.alpha = share.bassoon * (0.3 + 0.4 * now)
-        slot.glow.scale.set(1.5 + 0.4 * now)
-      })
-
-      fires.each(camera, (slot, place) => {
-        const now = energy.drums
-        slot.container.y = GROUND - 108 + 20 * scatter(place, 31) + 54 * room
-        slot.bowl.tint = mixColors(dark, palette.rim, 0.12)
-        slot.glow.alpha = share.drums * (0.34 + 0.36 * now)
-        slot.glow.scale.set(1.9 + 0.7 * now)
-        slot.glow.y = -60
-        slot.flame.clear()
-        if (share.drums < 0.02) return
-        const tall = share.drums * (52 + 78 * now)
-        for (const [size, color] of [
-          [1, PART_COLORS.drums],
-          [0.68, 0xff9a4d],
-          [0.38, 0xffe9a0],
-        ]) {
-          const flicker = (k: number) =>
-            7 * Math.sin(beat * 9 + k * 2.1 + place * 1.3)
-          slot.flame
-            .moveTo(-30 * size, -24)
-            .bezierCurveTo(
-              -34 * size,
-              -24 - tall * 0.5 * size,
-              -6 + flicker(1),
-              -24 - tall * 0.55 * size,
-              flicker(2) * size,
-              -24 - tall * size,
-            )
-            .bezierCurveTo(
-              10 + flicker(3),
-              -24 - tall * 0.5 * size,
-              36 * size,
-              -24 - tall * 0.45 * size,
-              30 * size,
-              -24,
-            )
-            .fill(color)
-        }
-      })
+      if (isInside) drawInside(camera, beat, palette, playing, room)
 
       glitter.clear()
       glitter.visible = share.cymbal > 0.01
