@@ -27,8 +27,8 @@ const arc = (from: number, to: number): readonly number[] =>
 const allBut = (open: readonly number[]): readonly number[] =>
   arc(0, SECTORS - 1).filter((sector) => !open.includes(sector))
 
-/** For the first bars with a reflection. */
-const GENTLE: readonly Pattern[] = [
+/** For the first bar with a reflection: both selves are in the same danger. */
+const FIRST: readonly Pattern[] = [
   {
     name: "one end, then the other",
     rows: [
@@ -37,18 +37,22 @@ const GENTLE: readonly Pattern[] = [
     ],
   },
   {
+    name: "both ends, then both sides",
+    rows: [
+      { beat: 0, blocked: [0, 6] },
+      { beat: 2, blocked: [3, 9] },
+    ],
+  },
+]
+/** For the next ones, in which it may also be only one of the two. */
+const GENTLE: readonly Pattern[] = [
+  ...FIRST,
+  {
     // Only one of the two would be hit
     name: "a side, then an end",
     rows: [
       { beat: 0, blocked: arc(2, 4) },
       { beat: 2, blocked: arc(-1, 1) },
-    ],
-  },
-  {
-    name: "both ends, then both sides",
-    rows: [
-      { beat: 0, blocked: [0, 6] },
-      { beat: 2, blocked: [3, 9] },
     ],
   },
 ]
@@ -168,6 +172,7 @@ const KEYS_FROM = 4
 
 /** What can come in a bar of a stage. Its first bar is 1, after the empty one. */
 export const patternsIn = (stage: number, bar: number): readonly Pattern[] => {
+  if (stage === 1 && bar === 1) return FIRST
   if (stage === 1) return bar <= GENTLE_BARS ? GENTLE : FOR_TWO
   return stage < KEYS_FROM ? FOR_THREE : [...FOR_THREE, ...KEYS]
 }

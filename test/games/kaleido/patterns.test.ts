@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { TURN } from "@/src/games/kaleido/sim/circle"
+import { placeAt, TURN } from "@/src/games/kaleido/sim/circle"
 import { patternsIn, shapesOf, TURNS } from "@/src/games/kaleido/sim/patterns"
 import { isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
 import { BAR_BEATS, stageAt } from "@/src/games/kaleido/sim/stages"
@@ -87,4 +87,17 @@ describe.each(STAGES)("the patterns of stage %i", (stage) => {
     )
     expect(harmless.map(({ name }) => name)).toEqual([])
   })
+})
+
+it("begins with a bar in which both selves are in the same danger", () => {
+  for (const { shapes } of allIn(1, [1])) {
+    const places = (sign: 1 | -1) =>
+      shapes
+        .map(
+          ({ place, stones, arrives }) =>
+            `${placeAt(sign * place)} ${stones} ${arrives}`,
+        )
+        .toSorted()
+    expect(places(-1)).toEqual(places(1))
+  }
 })
