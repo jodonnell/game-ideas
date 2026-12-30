@@ -5,7 +5,7 @@ import { BOSS, type Boss } from "./boss"
 
 export const WAVE = { reach: 18 } as const
 
-const SPEED = 520 / STEPS_PER_SECOND
+const SPEED = 640 / STEPS_PER_SECOND
 
 /** It runs along the floor to a wall. */
 export type Wave = Vector & Readonly<{ direction: 1 | -1 }>
