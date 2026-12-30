@@ -1,5 +1,5 @@
 import { defineGame } from "@/src/session/game"
-import { begin, outcome, step } from "./sim/rules"
+import { begin, step } from "./sim/rules"
 import { createView } from "./view"
 
 /** The boss comes in with more to-do the first time. */
@@ -17,6 +17,7 @@ export default defineGame({
     return state
   },
   step,
-  outcome,
+  // The view writes it, where it covers nothing.
+  outcome: () => null,
   createView,
 })

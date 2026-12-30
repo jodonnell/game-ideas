@@ -21,6 +21,7 @@ import {
   isTouching,
   listen,
   newPlayer,
+  PLAYER,
   stepPlayer,
   type Player,
 } from "./player"
@@ -168,11 +169,18 @@ const rest = (state: State): State => {
 export const step = (state: State, input: GameInput): State =>
   isOver(state) ? rest(state) : fight(state, input)
 
+const hurtSoOften = ({ player }: State) => {
+  const times = PLAYER.health - player.health
+  if (times === 0) return "unhurt"
+  return times === 1 ? "hurt once" : `hurt ${times} times`
+}
+
 export const outcome = (state: State): string | null => {
   const hasWon = state.boss.health === 0
   if (state.stepsOver < (hasWon ? END_STEPS.won : END_STEPS.lost)) return null
   const seconds = (state.steps / STEPS_PER_SECOND).toFixed(1)
+  const left = Math.ceil((100 * state.boss.health) / BOSS.health)
   return hasWon
-    ? `You broke the Millstone in ${seconds} seconds`
-    : `The Millstone won after ${seconds} seconds. R: again`
+    ? `You broke the Millstone in ${seconds} seconds, ${hurtSoOften(state)}`
+    : `The Millstone won after ${seconds} seconds, with ${left}% of it left`
 }

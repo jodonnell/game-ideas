@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { FIRE_STEPS } from "@/src/games/boss-order/sim/player"
+import { FIRE_STEPS, PLAYER } from "@/src/games/boss-order/sim/player"
 import { BOSS } from "@/src/games/boss-order/sim/boss"
 import {
   END_STEPS,
@@ -41,6 +41,34 @@ describe("the end", () => {
     expect(words).toContain(word)
     expect(words).toContain((over.steps / STEPS_PER_SECOND).toFixed(1))
     expect(outcome(after(over, NO_INPUT, 3 * END_STEPS.won))).toBe(words)
+  })
+
+  const wordsAfter = (start: State) =>
+    outcome(
+      after(untilOver(start, shoot), NO_INPUT, STOP_STEPS.end + END_STEPS.won),
+    )
+
+  it("says how much better one could do", () => {
+    const start = nearlyWon()
+    const hurtBy = (count: number) => {
+      const health = PLAYER.health - count
+      return wordsAfter({ ...start, player: { ...start.player, health } })
+    }
+    expect(hurtBy(0)).toContain("unhurt")
+    expect(hurtBy(1)).toContain("hurt once")
+    expect(hurtBy(3)).toContain("hurt 3 times")
+  })
+
+  it("says how much of the boss was left, and never that none was", () => {
+    const start = nearlyLost()
+    const leaving = (health: number) =>
+      wordsAfter({
+        ...start,
+        player: { ...start.player, untilShot: Infinity },
+        boss: { ...start.boss, health },
+      })
+    expect(leaving(BOSS.health / 2)).toContain("50%")
+    expect(leaving(BOSS.health / 1000)).toContain("1%")
   })
 
   it("is seen before it is told", () => {

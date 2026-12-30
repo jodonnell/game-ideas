@@ -43,13 +43,20 @@ export const createHud = () => {
   show(card, 0)
   card.anchor.x = 0.5
   card.position.set(FIELD.width / 2, 366)
-  // The page writes the outcome over this.
-  const band = new Graphics().rect(0, 198, FIELD.width, 96).fill(COLORS.outline)
-  show(band, 0)
+  const words = new Text({
+    anchor: 0.5,
+    style: {
+      fontFamily: "Open Sans",
+      fontSize: 32,
+      fill: COLORS.white,
+      stroke: { color: COLORS.outline, width: 8, join: "round" },
+    },
+  })
+  show(words, 0)
   const status = new Container()
   status.addChild(bars, name)
   name.position.set(NAME.x, NAME.y)
-  view.addChild(band, status, card)
+  view.addChild(status, card, words)
   /** What was just lost is seen for a moment. */
   let lost: number = BOSS.health
   let shownHealth = 0
@@ -65,7 +72,13 @@ export const createHud = () => {
     onStep(state: State) {
       const { boss, stepsOver } = state
       isNew ||= peeksFor(boss) > 0
-      if (outcome(state) !== null) show(band, Math.min(0.85, band.alpha + 0.08))
+      const told = outcome(state)
+      if (told !== null) {
+        words.text = told
+        // Once it is won, there is room where the bars were.
+        words.position.set(FIELD.width / 2, boss.health === 0 ? 670 : 236)
+        show(words, Math.min(1, words.alpha + 0.08))
+      }
       if (boss.health === 0) show(status, Math.max(0, 1 - stepsOver / 60))
       struck = healthBefore - boss.health > 1 ? 1 : Math.max(0, struck - 0.05)
       healthBefore = boss.health
