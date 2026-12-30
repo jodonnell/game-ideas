@@ -15,7 +15,7 @@ export const slimePose = (slime: Fighter, mood: Mood): Pose => {
   if (act === "lunge") {
     const { windUp, active } = ATTACKS.lunge
     if (since < windUp) {
-      const share = Math.min(1, since / (windUp * 0.7))
+      const share = Math.min(1, Math.max(0, since / (windUp * 0.7)))
       const tremble = share === 1 ? Math.sin(since * 2.6) * 0.04 : 0
       return {
         ...STAND,

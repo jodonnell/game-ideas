@@ -57,6 +57,15 @@ describe("the three fights", () => {
     expect(after(ready, NO_INPUT, calm + 1).enemies[0].act).toBe("lunge")
   })
 
+  it("begin with a slime that gives more time than the next one", () => {
+    const winding = (from: State) =>
+      until(from, ({ enemies }) => enemies[0].act === "lunge").enemies[0].since
+    const start = begin(1)
+    const won = { ...start, enemies: [{ ...start.enemies[0], health: 0 }] }
+    const next = until(won, ({ fight }) => fight === 1)
+    expect(winding(start)).toBeLessThan(winding(next))
+  })
+
   it("give no more health back than there was", () => {
     const start = begin(1)
     const won = { ...start, enemies: [{ ...start.enemies[0], health: 0 }] }

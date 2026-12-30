@@ -50,6 +50,8 @@ export type Fighter = Readonly<{
   grace: number
   /** How long an enemy waits until their next attack. */
   rest: number
+  /** How much longer than others an enemy winds up. */
+  slow: number
 }>
 
 export const BODIES: Readonly<
@@ -98,6 +100,7 @@ export const newFighter = (
   hasShield: kind === "knight",
   grace: 0,
   rest: 0,
+  slow: 0,
 })
 
 export const beginAct = (fighter: Fighter, act: Act): Fighter => ({

@@ -30,7 +30,8 @@ export const drawSigns = (
     const attack = attackOf(enemy)
     if (!attack || !isEnemyWinding(enemy)) continue
     const { x, facing, since, height, kind } = enemy
-    const share = Math.min(1, (since + alpha) / attack.windUp)
+    const { slow } = enemy
+    const share = Math.min(1, (since + alpha + slow) / (attack.windUp + slow))
     if (enemy.act !== "cast") {
       // As far as somebody can stand and still be hit
       const { half } = BODIES.player
@@ -54,7 +55,9 @@ export const drawSigns = (
         alpha: 0.85,
       })
     }
-    const jumped = isSteady(enemy) ? since - (attack.windUp - STEADY) : since
+    const jumped = isSteady(enemy)
+      ? since - (attack.windUp - STEADY)
+      : since + slow
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9
     const above = kind === "mage" ? 96 : 62
     const y = -height - BODIES[kind].tall - above + Math.sin(clock * 0.5) * 2

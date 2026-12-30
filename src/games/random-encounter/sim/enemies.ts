@@ -84,6 +84,7 @@ export const decide = (
   const attacker = {
     ...beginAct({ ...next, vx: 0 }, attack),
     rest: rest + extra.value,
+    since: -next.slow,
   }
   return {
     enemies: moving.map((each) => (each === next ? attacker : each)),
