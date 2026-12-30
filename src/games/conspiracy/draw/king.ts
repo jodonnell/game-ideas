@@ -82,6 +82,14 @@ const placeAt = (beat: number) => {
   }
 }
 
+/** How far he goes down behind the hills, and in how many beats he is back */
+const DIVE = { deep: 780, sinks: 1.7, rises: 3.2 }
+/** He is gone for a moment, and then comes up out of the pit, right under them. */
+const diveAt = (beat: number) =>
+  beat < LEAP.at
+    ? DIVE.deep * ramp(beat, LEAP.at - DIVE.sinks, LEAP.at - 0.1) ** 2
+    : DIVE.deep * (1 - ramp(beat, LEAP.at, LEAP.at + DIVE.rises)) ** 3
+
 type Spot = Readonly<{ x: number; y: number }>
 const onFace = (beat: number, { x, y }: Spot): Spot => {
   const place = placeAt(beat)
@@ -334,6 +342,21 @@ export const createKing = () => {
       })
     }).flat(),
   )
+  const rays = new Graphics()
+  for (let i = 0; i < 14; i += 1) {
+    const angle = ((i + 0.5 * scatter(i, 61)) / 14) * 2 * Math.PI
+    const wide = 0.09 + 0.1 * scatter(i, 62)
+    rays.poly([
+      0,
+      0,
+      900 * Math.cos(angle - wide),
+      900 * Math.sin(angle - wide),
+      900 * Math.cos(angle + wide),
+      900 * Math.sin(angle + wide),
+    ])
+  }
+  rays.fill({ color: DAY, alpha: 0.75 }).circle(0, 0, 210).fill(DAY)
+  rays.position.set(-10, 60)
   const ruins = new Container()
   ruins.addChild(...pieces.map(({ graphics }) => graphics))
   ruins.visible = false
@@ -357,6 +380,7 @@ export const createKing = () => {
     .fill(DARK)
   lump.position.set(-142, -42)
   container.addChild(
+    rays,
     ruins,
     rock,
     light,
@@ -384,8 +408,8 @@ export const createKing = () => {
       const bar = beat / 4 + 1
       // One eye first: a crack of light that wasn't there a moment ago
       const awake = [
-        mix(ramp(bar, 8, 10) * 0.3, 1, smooth(ramp(bar, 36, 50))),
-        mix(ramp(bar, 21, 23) * 0.3, 1, smooth(ramp(bar, 36, 50))),
+        mix(ramp(bar, 8, 10) * 0.42, 1, smooth(ramp(bar, 36, 50))),
+        mix(ramp(bar, 21, 23) * 0.42, 1, smooth(ramp(bar, 36, 50))),
       ]
       const rage = ramp(bar, 42, 52)
       const beating = pulse(beat, 3)
@@ -415,10 +439,16 @@ export const createKing = () => {
         )
         container.rotation *= 1 - comes
       }
+      container.y += diveAt(beat)
       // The day bursts through him, and he goes to pieces.
       const bursts = Math.max(0, falls - 0.35)
       const isBroken = bursts > 0
       ruins.visible = isBroken
+      // Once only, and then it is simply day.
+      rays.visible = falls > 0 && falls < 3
+      rays.scale.set(0.3 + 1.1 * ramp(falls, 0.2, 1.4))
+      rays.rotation = 0.12 * falls
+      rays.alpha = 0.9 * (1 - ramp(falls, 0.9, 3))
       container.visible = bursts < 5
       for (const part of [rock, light, jaw, nose, wounds]) {
         part.visible = !isBroken
@@ -466,7 +496,7 @@ export const createKing = () => {
         graphics.rotation = (scatter(salt, 5) - 0.5) * 2.6 * bursts
         graphics.tint = mixColors(color, palette.low, 0.4 * scatter(salt, 6))
       }
-      weak.visible = comes > 0 && struck === null
+      weak.visible = comes > 0 && struck === null && !isBroken
       weak.scale.set(1.25 + 0.3 * pulse(beat, 2))
       // It swells, and gets red.
       nose.tint = mixColors(
