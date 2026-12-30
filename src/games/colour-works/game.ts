@@ -10,5 +10,6 @@ export default defineGame({
   begin,
   step,
   outcome,
+  staysOpen: true,
   createView,
 })

@@ -1,4 +1,5 @@
 import type { GameInput, Vector } from "@/src/sim/input"
+import { FIELD } from "@/src/sim/field"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { click, isSameFactory, restore } from "./building"
 import { beginDrag, dragTo, endDrag, joinOf } from "./laying"
@@ -28,6 +29,8 @@ const PULL = 0.2
 /** How far a hand may tremble in a click. */
 const TREMBLE = 0.3
 const MOST_UNDONE = 50
+/** How far the cursor is pushed in a step, once there are no cells any more. */
+const GLIDE = 7
 
 type Push = Readonly<{ x: number; y: number; steps: number }>
 
@@ -52,6 +55,8 @@ export type State = Readonly<{
   steps: number
   /** The most mixers that held paint at once: fewer is cleverer. */
   mixers: number
+  /** How often the painted world was poked, last where the cursor is. */
+  pokes: number
 }>
 
 const NO_PUSH: Push = { x: 0, y: 0, steps: 0 }
@@ -74,6 +79,7 @@ export const begin = (_seed: number): State => ({
   isKept: false,
   steps: 0,
   mixers: 0,
+  pokes: 0,
 })
 
 /** Moves the cursor from cell to cell, or to where the mouse has moved. */
@@ -214,10 +220,32 @@ const undo = (state: State, { use }: GameInput): State => {
   }
 }
 
+/** Once all is painted, a hand builds nothing any more, but can poke at it. */
+const poke = (state: State, { pointer, move, primary }: GameInput): State => {
+  const { x, y } = state.cursor
+  const within = (place: number, end: number) =>
+    Math.max(0, Math.min(end, place))
+  const pushed = {
+    x: within(x + move.x * GLIDE, FIELD.width),
+    y: within(y + move.y * GLIDE, FIELD.height),
+  }
+  const isStill =
+    pointer?.x === state.pointer?.x && pointer?.y === state.pointer?.y
+  return {
+    ...state,
+    factory: flow(state.factory),
+    cursor: pointer && !isStill ? pointer : pushed,
+    pointer,
+    drag: null,
+    sweep: null,
+    pokes: state.pokes + (primary.isPressed ? 1 : 0),
+  }
+}
+
 export const step = (state: State, input: GameInput): State => {
+  if (isAllPainted(state.factory)) return poke(state, input)
   const pointed = undo(point(state, input), input)
   const built = keep(pointed, sweep(lay(pointed, input), input))
-  const isOver = isAllPainted(built.factory)
   const mixers = built.factory.things.filter(
     (thing) => thing?.kind === "mixer" && thing.colour,
   )
@@ -225,7 +253,7 @@ export const step = (state: State, input: GameInput): State => {
     ...built,
     factory: flow(built.factory, built.drag && joinOf(built.drag)),
     mixers: Math.max(built.mixers, mixers.length),
-    steps: isOver ? built.steps : built.steps + 1,
+    steps: built.steps + 1,
   }
 }
 

@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js"
+import type { Vector } from "@/src/sim/input"
 import { BLUE, blend, RED, YELLOW } from "../sim/colour"
-import type { Moment } from "./moment"
+import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
 import { PLACE, WIDTH } from "./shapes"
 
@@ -8,6 +9,24 @@ import { PLACE, WIDTH } from "./shapes"
  * What comes alive in the picture once parts of it are painted. An age is how many
  * steps ago that was, or null until then.
  */
+
+const isNear = (a: Vector, b: Vector, reach: number) =>
+  Math.hypot(a.x - b.x, a.y - b.y) < reach
+
+/** What a poke sets off: a swing from side to side that dies down. */
+const createJolt = (length: number) => {
+  let since = -Infinity
+  return {
+    start(time: number) {
+      since = time
+      return true
+    },
+    at(time: number) {
+      const share = Math.max(0, (time - since) / length)
+      return share < 1 ? Math.sin(share * Math.PI * 3) * (1 - share) : 0
+    },
+  }
+}
 
 /** In units a step. */
 const CLOUD_SPEED = 0.15
@@ -28,13 +47,18 @@ export const createCloud = (x: number, y: number, size: number) => {
   cloud.scale.set(size)
   cloud.y = y
   cloud.x = x
+  const jolt = createJolt(30)
   return {
     cloud,
+    poke: (at: Vector, time: number) =>
+      isNear(at, cloud, 48 * size) && jolt.start(time),
     /** Once the sky is painted there is wind, and light on them. */
-    draw(age: number | null, isOpen: boolean, { elapsed }: Moment) {
+    draw(age: number | null, isOpen: boolean, { elapsed, time }: Moment) {
       if (age !== null) cloud.x += CLOUD_SPEED * elapsed
       // In the wide picture they come from further away.
       if (cloud.x > WIDTH + 80) cloud.x = isOpen ? -PLACE.x - 80 : -80
+      const squash = jolt.at(time) * 0.22
+      cloud.scale.set(size * (1 + squash), size * (1 - squash))
       cloud.tint = fade(0xb2bacb, 0xffffff, Math.min(1, (age ?? 0) / 60))
     },
   }
@@ -116,6 +140,10 @@ export const createBirds = () => {
   }
 }
 
+/** Where the sheep goes, and where it goes once the frame is gone. */
+const TUFTS = [182, 236, 208]
+const WIDE_TUFTS = [-60, 190, 40, 330, 120, -20, 262]
+
 /** One that grazes on the hill, once that is green. */
 export const createSheep = () => {
   const sheep = new Container()
@@ -143,25 +171,52 @@ export const createSheep = () => {
     .circle(1, -2, 1.1)
     .fill(0xffffff)
   sheep.addChild(legs, wool, head)
+  /** Where it is, once it has come. */
+  let x = 210
+  let goal = 0
+  let grazesUntil = 0
+  let runsUntil = 0
   return {
     sheep,
-    draw(age: number | null) {
+    poke(at: Vector, time: number) {
+      if (!isNear(at, sheep, 30)) return false
+      runsUntil = time + 90
+      grazesUntil = 0
+      goal += 1
+      return true
+    },
+    draw(age: number | null, isOpen: boolean, { time, elapsed }: Moment) {
       sheep.visible = age !== null
       if (age === null) return
-      // It hops in from the left, and then goes from tuft to tuft.
       const seconds = age / 60
-      const walk = Math.max(0, seconds - 1.6) * 0.16
-      const hop = seconds < 1.6 ? Math.abs(Math.sin(seconds * 5.9)) * 16 : 0
-      const x =
-        seconds < 1.6
-          ? -30 + (seconds / 1.6) * 240
-          : 210 - Math.sin(walk * Math.PI) * 28
-      const isLeft = seconds > 1.6 && Math.cos(walk * Math.PI) > 0
-      sheep.position.set(x, 596 - hop)
-      sheep.scale.x = isLeft ? -1 : 1
-      const graze = Math.max(0, Math.sin(seconds * 0.9)) * (hop > 0 ? 0 : 1)
-      head.position.set(15, -3 + graze * 11)
-      head.rotation = graze * 0.5
+      if (seconds < 1.6) {
+        // It hops in from the left.
+        const hop = Math.abs(Math.sin(seconds * 5.9)) * 16
+        sheep.position.set(-30 + (seconds / 1.6) * 240, 596 - hop)
+        return
+      }
+      // And then it goes from tuft to tuft.
+      const tufts = isOpen ? WIDE_TUFTS : TUFTS
+      const to = tufts[goal % tufts.length]
+      const isRunning = time < runsUntil
+      const isGrazing = time < grazesUntil
+      const pace = isRunning ? 1.9 : 0.35
+      if (!isGrazing) {
+        sheep.scale.x = to < x ? -1 : 1
+        x += Math.sign(to - x) * Math.min(Math.abs(to - x), pace * elapsed)
+        if (x === to) {
+          goal += 1
+          grazesUntil = isRunning ? 0 : time + 200
+        }
+      }
+      const hop = isRunning ? Math.abs(Math.sin(time * 0.16)) * 17 : 0
+      const step = isGrazing ? 0 : Math.abs(Math.sin(time * 0.12)) * 1.6
+      sheep.position.set(x, 596 - hop - step)
+      const graze = isGrazing ? 0.6 + 0.4 * Math.sin(time * 0.12) : 0
+      head.position.y =
+        -3 + ease(head.position.y + 3, graze * 11, 0.1, { elapsed })
+      head.position.x = 15
+      head.rotation = (head.position.y + 3) * 0.045
     },
   }
 }
@@ -180,13 +235,17 @@ export const createOwl = () => {
   })
   const beak = new Graphics().poly([-1.5, 2.5, 1.5, 2.5, 0, 6]).fill(0xe08a2c)
   owl.addChild(...eyes, beak)
+  const jolt = createJolt(70)
   return {
     owl,
-    draw(age: number | null) {
+    poke: (at: Vector, time: number) => isNear(at, owl, 14) && jolt.start(time),
+    draw(age: number | null, { time }: Moment) {
       const seconds = (age ?? 0) / 60
       owl.visible = seconds > 0.8
       const out = Math.min(1, Math.max(0, (seconds - 0.8) * 3))
       owl.position.set(121 + Math.sin(seconds * 0.8) * 1.2, 490 - out * 5)
+      owl.rotation = jolt.at(time) * 0.6
+      owl.scale.set(1 + Math.abs(jolt.at(time)) * 0.5)
       const isBlinking = seconds % 3.7 < 0.13 || seconds % 5.3 < 0.13
       for (const eye of eyes) eye.scale.y = isBlinking ? 0.12 : 1
     },
@@ -205,12 +264,20 @@ export const createLights = () => {
       .rect(x + 14.5, 451.5, 11.5, 12.5)
       .fill(0xffdf6b),
   )
+  const isOut = [false, false]
   return {
     lights,
+    /** Switches the lamp behind a window. */
+    poke({ x, y }: Vector) {
+      const i = [240, 311].findIndex((middle) => Math.abs(x - middle) < 22)
+      if (i < 0 || Math.abs(y - 450) > 24) return false
+      isOut[i] = !isOut[i]
+      return true
+    },
     draw(age: number | null) {
       lights.forEach((light, i) => {
         const on = (age ?? 0) - 50 - i * 25
-        light.visible = on > 0
+        light.visible = on > 0 && !isOut[i]
         // It flickers as it comes on.
         light.alpha = on > 14 || on % 6 < 3 ? 1 : 0.3
       })
@@ -240,13 +307,18 @@ export const createSun = () => {
     .fill({ color: 0xffffff, alpha: 0.25 })
   sun.addChild(disc, rays)
   sun.position.set(74, 78)
+  const jolt = createJolt(80)
+  let turned = 0
   return {
     sun,
-    draw(age: number | null, seconds: number) {
+    poke: (at: Vector, time: number) => isNear(at, sun, 60) && jolt.start(time),
+    draw(age: number | null, { time, elapsed }: Moment) {
       sun.visible = age !== null
       const share = Math.min(1, (age ?? 0) / 50)
-      sun.scale.set(share + Math.sin(share * Math.PI) * 0.35)
-      rays.rotation = seconds * 0.15
+      const swing = jolt.at(time)
+      sun.scale.set(share + Math.sin(share * Math.PI) * 0.35 + swing * 0.2)
+      turned += (0.0025 + Math.abs(swing) * 0.12) * elapsed
+      rays.rotation = turned
     },
   }
 }
@@ -260,6 +332,11 @@ const APPLES = [
   [196, 292],
   [48, 322],
 ] as const
+/** How long one that fell lies there, and until it has grown again, in steps. */
+const LIES = 170
+const REGROWN = LIES + 40
+const GRAVITY = 0.28
+
 /** They ripen one after another when all is painted. */
 export const createApples = () =>
   APPLES.map(([x, y], i) => {
@@ -274,12 +351,45 @@ export const createApples = () =>
       .lineTo(1.5, -10)
       .stroke({ width: 2, color: 0x4a2a12, cap: "round" })
     apple.position.set(x, y)
+    /** When it fell, until it has grown again. */
+    let fell = -Infinity
     return {
       apple,
-      draw(age: number | null) {
-        const share = Math.max(0, Math.min(1, ((age ?? 0) - 60 - i * 9) / 16))
+      hangs: (time: number) => time - fell > REGROWN,
+      fall(time: number) {
+        fell = time
+      },
+      draw(age: number | null, time: number) {
+        const since = time - fell
+        const isDown = since < LIES
+        const grown = isDown ? 1 : (since - LIES) / 40
+        const ripe = ((age ?? 0) - 60 - i * 9) / 16
+        const share = Math.max(0, Math.min(1, ripe, grown))
         apple.visible = share > 0
         apple.scale.set(share + Math.sin(share * Math.PI) * 0.6)
+        apple.position.set(x, y)
+        apple.alpha = isDown ? Math.min(1, (LIES - since) / 20) : 1
+        if (!isDown) return
+        // Down to the ground, where it jumps twice and rolls off a little.
+        const ground = 566 + (i % 3) * 9
+        const falls = Math.sqrt((2 * (ground - y)) / GRAVITY)
+        const later = since - falls
+        const jumps = [30, 16].reduce(
+          ({ height, left }, length) => ({
+            height:
+              left >= 0 && left < length
+                ? (GRAVITY / 2) * left * (length - left)
+                : height,
+            left: left - length,
+          }),
+          { height: 0, left: later },
+        )
+        apple.y =
+          later < 0 ? y + (GRAVITY / 2) * since ** 2 : ground - jumps.height
+        const roll =
+          Math.max(0, Math.min(46, later)) * (i % 2 === 0 ? -0.5 : 0.5)
+        apple.x = x + roll
+        apple.rotation = roll * 0.13
       },
     }
   })

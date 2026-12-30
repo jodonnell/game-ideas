@@ -86,7 +86,7 @@ const HOUSES: readonly Spot[] = [
   [-356, 446, 0.6],
 ]
 /** The lakes, as they lie in the land. */
-const PONDS = [
+export const PONDS = [
   { paint: BLUE, x: -700, y: 590, wide: 96 },
   { paint: YELLOW, x: -430, y: 612, wide: 104 },
   { paint: RED, x: -196, y: 628, wide: 86 },

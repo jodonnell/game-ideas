@@ -68,7 +68,14 @@ export const createCursor = () => {
     draw(state: State, time: number) {
       const { cursor: place, factory, drag, sweep } = state
       const cell = cellAt(place)
-      cursor.visible = !isAllPainted(factory)
+      if (isAllPainted(factory)) {
+        // It only pokes then, and a mouse has a pointer of its own.
+        for (const each of cursor.children) each.visible = each === box
+        const { pointer } = state
+        box.visible = pointer?.x !== place.x || pointer.y !== place.y
+        box.position.copyFrom(place)
+        return
+      }
       box.visible = cell !== null
       if (cell !== null) box.position.copyFrom(centreOf(cell))
       join.label.visible = isJoining(state)

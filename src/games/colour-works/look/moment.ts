@@ -18,7 +18,7 @@ export const ease = (
   from: number,
   to: number,
   share: number,
-  { elapsed }: Moment,
+  { elapsed }: Pick<Moment, "elapsed">,
 ): number => to + (from - to) * (1 - share) ** elapsed
 
 /** How much of the land sleeps still, from 1 down to 0. */

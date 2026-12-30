@@ -47,6 +47,19 @@ export const createSparks = () => {
       })
       drops = [...drops, ...fresh]
     },
+    /** Drops that fall from a cloud. */
+    rain(from: Vector, colour: number, since: number) {
+      const fresh = Array.from({ length: 22 }, () => ({
+        from: { x: from.x + (draw() - 0.5) * 80, y: from.y + 8 },
+        speed: { x: 0, y: 0.5 + draw() * 2.5 },
+        since,
+        life: 90,
+        fall: 0.09,
+        colour,
+        size: 0.35 + draw() * 0.3,
+      }))
+      drops = [...drops, ...fresh]
+    },
     /** A little dust, where something was taken away. */
     puff(from: Vector, since: number) {
       const dust = [0, 1, 2, 3, 4].map((i) => ({

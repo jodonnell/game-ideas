@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { isPainted, PUMP_STEPS } from "@/src/games/colour-works/sim/factory"
-import { CELLS } from "@/src/games/colour-works/sim/ground"
+import { CELLS, centreOf, inletOf } from "@/src/games/colour-works/sim/ground"
 import { PARTS } from "@/src/games/colour-works/sim/picture"
 import { begin, outcome, type State } from "@/src/games/colour-works/sim/rules"
+import { FIELD } from "@/src/sim/field"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { at, click, drag, play, remove } from "./hands"
 
@@ -63,6 +64,25 @@ describe("the end", () => {
 
   it("counts the steps until then", () => {
     expect(play(begin(1), {}, {}).steps).toBe(2)
+  })
+})
+
+describe("after the end", () => {
+  const over = painted(begin(1))
+  it("is only poked by a press, which builds and removes nothing", () => {
+    const line = painted(drag(begin(1), at(10, 5), at(14, 5)))
+    const poked = remove(click(line, at(10, 8)), at(12, 5))
+    expect(poked.pokes).toBe(1)
+    expect(poked.cursor).toEqual(centreOf(at(12, 5)))
+    const isThere = ({ factory }: State) => factory.things.map(Boolean)
+    expect(isThere(poked)).toEqual(isThere(line))
+  })
+
+  it("lets the cursor be pushed all over the picture, but not out of the field", () => {
+    const right = { move: { x: 1, y: 0 } }
+    const { cursor } = play(over, ...Array(10 * STEPS_PER_SECOND).fill(right))
+    expect(cursor.x).toBeGreaterThan(centreOf(inletOf(0)).x)
+    expect(cursor.x).toBeLessThanOrEqual(FIELD.width)
   })
 })
 

@@ -125,6 +125,9 @@ const createPart = (id: PartId) => {
   }
 }
 
+/** What in the painted picture answers when it is poked. */
+export type Poked = "sheep" | "owl" | "lamp" | "tree" | "cloud" | "sun"
+
 export const createPicture = () => {
   const picture = new Container()
   picture.position.copyFrom(PLACE)
@@ -177,20 +180,35 @@ export const createPicture = () => {
   const vines = createVines()
   picture.addChild(frame, clip, canvas, vines.vines)
 
+  let shaken = -Infinity
   const ageOf = (id: PartId, ages: readonly (number | null)[]) =>
     ages[PARTS.findIndex((part) => part.id === id)]
   return {
     picture,
+    /** Pokes what is at a place in the field, if anything is, and says what. */
+    poke({ x, y }: Vector, time: number): Poked | null {
+      const at = { x: x - PLACE.x, y: y - PLACE.y }
+      if (sheep.poke(at, time)) return "sheep"
+      if (owl.poke(at, time)) return "owl"
+      if (lights.poke(at)) return "lamp"
+      if (Math.hypot(at.x - 118, at.y - 278) < 112) {
+        apples.find(({ hangs }) => hangs(time))?.fall(time)
+        shaken = time
+        return "tree"
+      }
+      if (clouds.some(({ poke }) => poke(at, time))) return "cloud"
+      return sun.poke(at, time) ? "sun" : null
+    },
     draw({ factory }: State, moment: Moment) {
-      const { ages, seconds, sinceEnd } = moment
+      const { ages, seconds, sinceEnd, time } = moment
       for (const part of parts) part.draw(factory, moment)
       const left = frameLeft(moment)
       const isOpen = left === 0
       for (const { draw } of clouds) draw(ageOf("sky", ages), isOpen, moment)
       smoke.draw(ageOf("roof", ages) !== null, seconds)
       birds.draw(ageOf("sky", ages))
-      sheep.draw(ageOf("hill", ages))
-      owl.draw(ageOf("trunk", ages))
+      sheep.draw(ageOf("hill", ages), isOpen, moment)
+      owl.draw(ageOf("trunk", ages), moment)
       lights.draw(ageOf("walls", ages))
       haze.draw(moment)
       frame.alpha = left
@@ -201,8 +219,10 @@ export const createPicture = () => {
         canvas.mask = null
         hill.part.mask = clip
       }
-      sun.draw(sinceEnd, seconds)
-      for (const apple of apples) apple.draw(sinceEnd)
+      sun.draw(sinceEnd, moment)
+      for (const apple of apples) apple.draw(sinceEnd, time)
+      const shaking = Math.max(0, 1 - (time - shaken) / 30)
+      leaves.part.rotation += Math.sin(time * 0.9) * shaking * 0.02
       rainbow.draw(sinceEnd)
     },
   }

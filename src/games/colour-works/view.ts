@@ -14,6 +14,7 @@ import { createPicture, middleOf } from "./look/picture"
 import { createSign } from "./look/sign"
 import { createSparks } from "./look/sparks"
 import { createSounds } from "./look/sounds"
+import { createToys } from "./look/toys"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { cellAt, centreOf } from "./sim/ground"
 import { isPainted, reached } from "./sim/factory"
@@ -31,6 +32,7 @@ export const createView = (field: Container): View<State> => {
   const cursor = createCursor()
   const sparks = createSparks()
   const sign = createSign()
+  const toys = createToys({ sparks, pokePicture: picture.poke })
   const playSounds = createSounds()
   field.addChild(
     ground.ground,
@@ -38,6 +40,7 @@ export const createView = (field: Container): View<State> => {
     machines.machines,
     panorama.panorama,
     picture.picture,
+    toys.toys,
     inlets.inlets,
     hints.hints,
     sparks.sparks,
@@ -83,6 +86,7 @@ export const createView = (field: Container): View<State> => {
       picture.draw(now, moment)
       sparks.draw(time)
       sign.draw(now.mixers, moment)
+      toys.draw(moment)
       inlets.draw(now.factory, moment)
       inlets.inlets.alpha = frameLeft(moment)
       hints.draw(now, moment)
@@ -105,6 +109,7 @@ export const createView = (field: Container): View<State> => {
       })
       // When all is painted, each part splashes once more, one after another.
       const last = Math.max(...finished.map((step) => step ?? Infinity))
+      toys.onStep(before, now, steps - last, steps)
       PARTS.forEach((_, part) => {
         if (steps === last + 30 + part * 12) splash(part, 40)
       })
