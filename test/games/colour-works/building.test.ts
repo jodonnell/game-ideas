@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BELT_STEPS } from "@/src/games/colour-works/sim/factory"
 import {
+  cellAt,
   CELLS,
   centreOf,
   inletOf,
@@ -8,6 +9,7 @@ import {
   lakeAt,
   lakeBeside,
   neighbour,
+  rowOf,
   SIDES,
   type Side,
 } from "@/src/games/colour-works/sim/ground"
@@ -293,6 +295,14 @@ describe("without a mouse", () => {
     expect(read(state, A)).toBe("belt right")
     expect(read(state, at(11, 5))).toBe("belt down")
     expect(count(state)).toBe(3)
+  })
+
+  it("begins where a line to the first inlet can begin", () => {
+    const first = inletOf(0)
+    const way = Array(60).fill({ primary: HOLD, move: move("right") })
+    const state = play(START, { primary: PRESS }, ...way, { primary: LET_GO })
+    expect(read(state, cellAt(START.cursor)!)).toBe("pump right")
+    expect(rowOf(cellAt(START.cursor)!)).toBe(rowOf(first))
   })
 
   it("isn't pulled back by a mouse that lies still", () => {

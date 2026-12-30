@@ -2,7 +2,16 @@ import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { beginDrag, clear, click, dragTo, type Drag } from "./building"
 import { EMPTY, flow, isPainted, type Factory } from "./factory"
-import { cellAt, cellNear, centreOf } from "./ground"
+import {
+  cellAt,
+  cellNear,
+  CELLS,
+  centreOf,
+  inletOf,
+  isLand,
+  lakeBeside,
+  rowOf,
+} from "./ground"
 import { PARTS } from "./picture"
 
 /** A key that is held moves the cursor again after this, and then ever again. */
@@ -30,9 +39,15 @@ export type State = Readonly<{
 
 const NO_PUSH: Push = { x: 0, y: 0, steps: 0 }
 
+/** The best place to begin: beside a lake, and in the row of the first inlet. */
+const FIRST_SHORE = Array.from({ length: CELLS }, (_, cell) => cell).findLast(
+  (cell) =>
+    isLand(cell) && lakeBeside(cell) && rowOf(cell) === rowOf(inletOf(0)),
+)
+
 export const begin = (_seed: number): State => ({
   factory: EMPTY,
-  cursor: centreOf(cellNear({ x: 420, y: 100 })),
+  cursor: centreOf(FIRST_SHORE ?? 0),
   pointer: null,
   push: NO_PUSH,
   drag: null,
