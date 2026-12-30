@@ -24,38 +24,40 @@ const TURN = Math.PI * 2
 /** How long it bursts at the seams, once beaten, before it breaks. */
 export const BREAK_STEPS = 62
 const TEETH = 4
+/** As far out as nothing ever breaks off. */
+const SHADED = BOSS.reach - 14
 const MOUTH = { y: 34, width: 62 } as const
 
 const CRACKS: readonly (readonly (readonly [number, number])[])[] = [
   [
-    [-66, -18],
+    [-53, -14],
     [-48, -26],
-    [-40, -44],
+    [-37, -41],
     [-22, -50],
   ],
   [
-    [62, 26],
+    [51, 21],
     [46, 18],
     [44, 2],
     [30, -4],
   ],
   [
-    [18, -66],
+    [14, -53],
     [24, -48],
-    [40, -40],
-    [52, -46],
+    [39, -39],
+    [41, -36],
   ],
   [
-    [-60, 34],
+    [-48, 27],
     [-44, 26],
     [-42, 8],
     [-30, 2],
   ],
   [
-    [8, 69],
-    [2, 56],
+    [6, 55],
+    [2, 55],
     [16, 50],
-    [32, 54],
+    [28, 47],
   ],
 ]
 
@@ -187,8 +189,8 @@ export const createBossLook = () => {
   const cracks = new Graphics()
   const face = new Graphics()
   const shade = new Graphics()
-    .arc(0, 0, BOSS.reach, 0.2, Math.PI - 0.2)
-    .quadraticCurveTo(0, BOSS.reach * 0.95, Math.cos(0.2) * BOSS.reach, 14)
+    .arc(0, 0, SHADED, 0.2, Math.PI - 0.2)
+    .quadraticCurveTo(0, SHADED * 0.95, Math.cos(0.2) * SHADED, 14)
     .fill({ color: COLORS.outline, alpha: 0.28 })
   const rays = new Graphics()
   wheel.addChild(stone.view, cracks)

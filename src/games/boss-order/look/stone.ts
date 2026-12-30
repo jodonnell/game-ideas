@@ -4,8 +4,9 @@ import { COLORS } from "./colors"
 
 const TURN = Math.PI * 2
 const CORNERS = 60
+const PARTS = 8
 /** How far each corner of a broken place is in from the rim. */
-const BITE = [5, 15, 19, 13, 17, 4] as const
+const BITE = [3, 14, 11, 13] as const
 
 const cornerOf = (angle: number) =>
   ((Math.round((angle / TURN) * CORNERS) % CORNERS) + CORNERS) % CORNERS
@@ -15,15 +16,21 @@ export const createStone = () => {
   const view = new Container()
   const disc = new Graphics()
   const furrows = new Graphics()
-  // Curved from the middle to the rim, as a millstone has them.
-  for (let i = 0; i < 9; i += 1) {
-    const angle = (i / 9) * TURN
+  // As a millstone is cut: a long furrow in each part, and shorter ones that
+  // run into it.
+  for (let i = 0; i < PARTS; i += 1) {
+    const angle = (i / PARTS) * TURN
     const at = (out: number, turn: number) =>
       [Math.cos(angle + turn) * out, Math.sin(angle + turn) * out] as const
-    furrows
-      .moveTo(...at(38, 0))
-      .quadraticCurveTo(...at(46, 0.12), ...at(BOSS.reach - 20, 0.4))
-      .stroke({ color: COLORS.stoneDark, width: 5, cap: "round" })
+    for (const [from, to, turn] of [
+      [34, 54, 0],
+      [44, 54, 0.36],
+    ] as const) {
+      furrows
+        .moveTo(...at(from, turn))
+        .lineTo(...at(to, turn + 0.2))
+        .stroke({ color: COLORS.stoneDark, width: 5, cap: "round" })
+    }
   }
   view.addChild(disc, furrows)
   /** The same in white, to flash as it is hit. */
@@ -43,7 +50,9 @@ export const createStone = () => {
       .fill(COLORS.outline)
       .poly(shape(0))
       .fill(COLORS.stoneDark)
-      .poly(shape(8))
+      .poly(shape(5))
+      .fill(COLORS.stoneLight)
+      .poly(shape(11))
       .fill(COLORS.stone)
     flash.clear().poly(shape(-4)).fill(COLORS.white)
   }
