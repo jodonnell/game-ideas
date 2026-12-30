@@ -15,6 +15,8 @@ export const REACH = 95 * RUNNER_SIZE
 export const CHEST = GROUND - 70 * RUNNER_SIZE
 /** The only things in this colour are those to look out for. */
 export const DANGER = 0xfff3d8
+/** And the only cracks in this one are in what the spoon can break. */
+export const WEAK = 0xffb52e
 /** What the crockery of the mountain is made of. */
 export const POTS = [0xc8643c, 0x4f8f8a, 0xa98bd0]
 export const FIELD_MIDDLE = { x: FIELD.width / 2, y: FIELD.height / 2 }

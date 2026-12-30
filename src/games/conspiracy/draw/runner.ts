@@ -4,7 +4,7 @@ import { CUES } from "../sim/course"
 import type { State } from "../sim/rules"
 import { drawBat } from "./bats"
 import { mishapAt } from "./mishaps"
-import { DANGER, POTS } from "./place"
+import { POTS, WEAK } from "./place"
 import { clamp, jointBetween, mix, ramp, smooth } from "./shapes"
 
 const HAT = 0xe8412f
@@ -508,7 +508,7 @@ export const createRunner = (): RunnerView => {
       .lineTo(...at(0, -9))
       .lineTo(...at(13, -15))
       .lineTo(...at(27, -9))
-      .stroke({ width: 3, color: DANGER, join: "round" })
+      .stroke({ width: 3, color: WEAK, join: "round" })
       .ellipse(...at(12, 3), 11, 7)
       .fill(OUTLINE)
       .circle(...at(13, 3), 4)

@@ -28,6 +28,7 @@ import {
   POTS,
   REACH,
   RUNNER_X,
+  WEAK,
 } from "./place"
 import {
   clamp,
@@ -38,6 +39,7 @@ import {
   ramp,
   scatter,
   smooth,
+  taper,
 } from "./shapes"
 import { createTroll } from "./troll"
 
@@ -296,7 +298,7 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         26 * press -
         420 * leave -
         5 * pulse(beat)
-      const skin = mixColors(palette.near, palette.rim, 0.2)
+      const skin = mixColors(palette.near, palette.rim, 0.34)
       rock.tint = skin
 
       const isAngry = beat < cue.until
@@ -330,6 +332,34 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
   }
 }
 
+const POT_CRACKS = [
+  [-0.95, -0.1, -0.4, 0.12, -0.12, -0.2, 0.3, 0.04, 0.62, -0.3],
+  [-0.12, -0.2, 0.02, -0.55, -0.12, -0.8],
+  [0.3, 0.04, 0.34, 0.42, 0.62, 0.6],
+  [-0.4, 0.12, -0.36, 0.5, -0.56, 0.7],
+]
+/** From the edges in, so that its face can still be seen */
+const ROCK_CRACKS = [
+  [0.1, -1, 0.02, -0.72, 0.14, -0.6, 0.02, -0.38],
+  [0.02, -0.72, -0.2, -0.6, -0.3, -0.5],
+  [-0.98, 0.2, -0.76, 0.12, -0.66, 0.28],
+  [0.96, 0.24, 0.78, 0.2, 0.66, 0.36],
+  [0.1, 1, 0.04, 0.86, 0.16, 0.74],
+]
+
+/** A crack through something round, that shines */
+const drawCrack = (
+  graphics: Graphics,
+  radius: number,
+  cracks: readonly (readonly number[])[],
+) => {
+  const lines = cracks.map((line) => line.map((at) => at * radius))
+  for (const line of lines) graphics.poly(taper(line, radius * 0.34))
+  graphics.fill(DARK)
+  for (const line of lines) graphics.poly(taper(line, radius * 0.19))
+  return graphics.fill(WEAK)
+}
+
 /** What is thrown: crockery, and small things that would rather not be. */
 const drawMissile = (index: number, radius: number, isRock: boolean) => {
   const graphics = new Graphics()
@@ -343,6 +373,7 @@ const drawMissile = (index: number, radius: number, isRock: boolean) => {
       .poly(cut(around, 4, index, 60))
       .fill(0x6a5d78)
       .stroke({ width: 4, color: DARK, join: "round" })
+    drawCrack(graphics, radius, ROCK_CRACKS)
     for (const side of [-1, 1]) {
       const x = side * radius * 0.36
       graphics
@@ -369,19 +400,14 @@ const drawMissile = (index: number, radius: number, isRock: boolean) => {
     return graphics
   }
   const color = POTS[index % POTS.length]
-  return graphics
+  graphics
     .ellipse(0, 0, radius, radius * 0.92)
     .fill(color)
     .stroke({ width: 4, color: DARK })
     .rect(-radius * 0.62, -radius * 1.14, radius * 1.24, radius * 0.36)
     .fill(color)
     .stroke({ width: 4, color: DARK, join: "round" })
-    .moveTo(-radius * 0.86, radius * 0.1)
-    .lineTo(-radius * 0.43, -radius * 0.14)
-    .lineTo(0, radius * 0.1)
-    .lineTo(radius * 0.43, -radius * 0.14)
-    .lineTo(radius * 0.86, radius * 0.1)
-    .stroke({ width: 4, color: 0xfff3d8, join: "round" })
+  return drawCrack(graphics, radius, POT_CRACKS)
 }
 
 type Place = Readonly<{ x: number; y: number }>
@@ -410,7 +436,7 @@ const createMissile = (
   const pieces = Array.from({ length: 7 }, (_, i) =>
     new Graphics()
       .poly([-radius * 0.5, 0, radius * 0.1, -radius * 0.45, radius * 0.4, 8])
-      .fill(i % 3 === 0 ? DANGER : color)
+      .fill(i % 3 === 0 ? WEAK : color)
       .stroke({ width: 3, color: DARK, join: "round" }),
   )
   container.addChild(trail, body, ...pieces)
@@ -430,7 +456,7 @@ const createMissile = (
       for (let i = 1; i <= 7; i += 1) {
         const place = placeAt(beat - i * 0.07)
         trail.circle(place.x, place.y, radius * (0.8 - i * 0.1))
-        trail.fill({ color: DANGER, alpha: 0.3 - i * 0.035 })
+        trail.fill({ color: WEAK, alpha: 0.3 - i * 0.035 })
       }
     },
     breakAt({ x, y }, after) {

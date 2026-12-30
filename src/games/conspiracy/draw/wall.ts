@@ -2,8 +2,25 @@ import { Container, Graphics } from "pixi.js"
 import type { Cue } from "../sim/course"
 import { answeredAt, DARK, hitAt, type Obstacle, OUTLINE } from "./obstacle"
 import { mixColors } from "./palette"
-import { BEAT_WIDTH, DANGER, GROUND, REACH, RUNNER_SIZE } from "./place"
-import { clamp, cut, mix, overshoot, pulse, ramp, scatter } from "./shapes"
+import {
+  BEAT_WIDTH,
+  CHEST,
+  DANGER,
+  GROUND,
+  REACH,
+  RUNNER_SIZE,
+  WEAK,
+} from "./place"
+import {
+  clamp,
+  cut,
+  mix,
+  overshoot,
+  pulse,
+  ramp,
+  scatter,
+  taper,
+} from "./shapes"
 
 const WIDTH = 124
 const ROWS = 5
@@ -46,19 +63,25 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
     }
   })
   const face = new Graphics()
-  // Sharp stones on its front, as on all that hurts
-  const spikes = new Graphics()
-  for (let i = 0; i < 6; i += 1) {
-    const y = -34 - i * 52
-    spikes.poly([4, y - 15, -22 - 8 * scatter(index, i), y, 4, y + 15])
-  }
-  spikes.fill(DANGER).stroke({ width: 4, color: DARK, join: "round" })
+  // It is cracked right where the spoon comes, and light shines through.
+  const cracks = new Graphics()
+  const lines = [
+    [18, 0, 46, -16, 60, -50, 92, -66, 100, -96],
+    [18, 0, 52, 8, 78, -8, 116, 2],
+    [18, 0, 34, 30, 66, 44, 74, 84],
+    [18, 0, 10, -34, 22, -58],
+    [18, 0, 8, 30, 14, 58],
+  ]
+  for (const line of lines) cracks.poly(taper(line, 24))
+  cracks.fill(DARK)
+  for (const line of lines) cracks.poly(taper(line, 14))
+  cracks.fill(WEAK)
   const hole = new Graphics()
   /** Hides what of it is still in the ground, or again. */
   const above = new Graphics().rect(-300, -900, 700, 900).fill(0xffffff)
   container.addChild(
-    spikes,
     ...blocks.map(({ block }) => block),
+    cracks,
     hole,
     face,
     above,
@@ -86,7 +109,8 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
       above.visible = isRising
       above.y = GROUND + 2 - container.y
       container.mask = isRising ? above : null
-      spikes.visible = isWhole && missed === null
+      cracks.visible = isWhole && missed === null
+      cracks.position.set(0, CHEST - GROUND + 3 * pulse(beat))
       const stone = mixColors(palette.middle, palette.rim, 0.42)
       for (const { block, x, y, row, shade } of blocks) {
         block.tint = mixColors(stone, palette.near, shade)
