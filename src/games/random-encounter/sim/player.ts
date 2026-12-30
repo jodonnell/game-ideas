@@ -1,6 +1,6 @@
 import type { GameInput } from "@/src/sim/input"
 import { ATTACKS, MOST_LIGHTS, type AttackName } from "./attacks"
-import { beginAct, type Fighter, type Side } from "./fighter"
+import { beginAct, staysUp, type Fighter, type Side } from "./fighter"
 import type { Shot } from "./shots"
 import { isThreatened } from "./threat"
 
@@ -78,7 +78,11 @@ const attackFor = (
   { wish, lights }: Hands,
 ): AttackName | null => {
   if (!wish || wish.what === "jump") return null
-  if (isFree(player)) return player.height > 0 ? "kick" : wish.what
+  if (isFree(player) && player.height > 0) {
+    // Too near the floor for a kick to hit, it is a blow as they are down.
+    return staysUp(player, ATTACKS.kick.windUp) ? "kick" : null
+  }
+  if (isFree(player)) return wish.what
   if (!canLeadOn(player) || wish.what === "throw") return null
   return wish.what === "light" && lights >= MOST_LIGHTS ? null : wish.what
 }

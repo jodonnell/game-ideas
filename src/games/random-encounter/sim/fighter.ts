@@ -159,6 +159,10 @@ const leaping = (fighter: Fighter): Fighter => {
     : fighter
 }
 
+/** Whether they are still in the air so many steps from now. */
+export const staysUp = ({ height, rise }: Fighter, steps: number): boolean =>
+  height + steps * rise - (GRAVITY * steps * (steps - 1)) / 2 > 0
+
 /** Goes on for a step with what they were doing, and the way they were going. */
 export const moveOn = (current: Fighter): Fighter => {
   const fighter = leaping(current)
