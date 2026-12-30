@@ -58,20 +58,20 @@ export const createAdvice = () => {
       ({ act, hasShield }) => act === "held" && hasShield,
     )
 
-    if (reading > 0) return "Nothing stops blue: block!"
+    if (reading > 0) return "Only a block stops blue!"
     const [attacker] = enemies
       .filter((each) => isComing(each, player))
       .toSorted((one, other) => comesIn(one) - comesIn(other))
     if (attacker && isAdvised) {
-      const blue = `Blue: hold ${attacker.facing < 0 ? "left" : "right"} to block!`
-      return attacker.hasShield ? blue : `Yellow: hit! ${blue}`
+      const blue = `Block blue: hold ${attacker.facing < 0 ? "left" : "right"}!`
+      return attacker.hasShield ? blue : `Hit yellow! ${blue}`
     }
     const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
     // A shot is there too soon to read it only then.
     const mage = enemies.find((each) => each.act === "cast" && isSteady(each))
     const way = shot?.way ?? mage?.facing
     if (way && !hasStoppedShot) {
-      return `Hold ${way < 0 ? "left" : "right"} until it hits!`
+      return `Block the shot: hold ${way < 0 ? "left" : "right"}!`
     }
     if (attacker || player.act === "hold") return null
     // There is time to read it while the first one is away.

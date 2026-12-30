@@ -29,6 +29,7 @@ export const STARTLED = AFTERWARDS - INTO - 16
 export const createSaying = () => {
   const adviceFor = createAdvice()
   let beatenBy: number | undefined
+  let lesson = ""
   let sorry = { words: "", until: 0, isSaid: false }
   let mishaps = 0
 
@@ -58,14 +59,16 @@ export const createSaying = () => {
     }
     // The picture stands still in this step, but the blow lands only once.
     if (decided === 1 && landed.length > 0) {
-      beatenBy = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)?.by
+      const last = landed.find(({ on, isBlocked }) => on === 0 && !isBlocked)
+      beatenBy = last?.by
+      lesson = last?.how === "cast" ? "a shot" : "blue"
     }
     if (player.health === 0) {
       if (decided <= LATER) return null
       // Nobody who has been beaten since then, by a friend or a last blow
       const standing = enemies.filter(({ health }) => health > 0)
       const winner = standing.find(({ id }) => id === beatenBy) ?? standing[0]
-      return `The ${winner?.kind ?? "dungeon"} is now level 2!\nTry again? Press R`
+      return `The ${winner?.kind ?? "dungeon"} is now level 2!\nHold away from ${lesson} to block it! R: again`
     }
     // After the last one, the words of the outcome say the rest.
     const until = fight === LAST_FIGHT ? AFTERWARDS / 2 : STARTLED
