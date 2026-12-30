@@ -17,6 +17,8 @@ export const LANDED_STEPS = 58
 const ENTER_SPEED = 2800 / STEPS_PER_SECOND
 const REST_STEPS = 55
 const ANGRY_REST_STEPS = 34
+/** For how long it roars as it gets angry. */
+export const ROAR_STEPS = 58
 const SIGN_STEPS = 46
 /** The second sign is shorter if the same comes again: one knows it by then. */
 const SIGN_AGAIN_STEPS = 32
@@ -138,6 +140,16 @@ const rest = (boss: Boss): Boss => ({
   isAgain: false,
   stepsLeft: isAngry(boss) ? ANGRY_REST_STEPS : REST_STEPS,
 })
+
+/** As it gets angry it roars, unless it is rolling or leaping. */
+export const loseHealth = (boss: Boss, damage: number): Boss => {
+  const struck = { ...boss, health: Math.max(0, boss.health - damage) }
+  const turnsAngry = isAngry(struck) && !isAngry(boss)
+  const isMoving = boss.act === "attack" && boss.attack !== "stones"
+  return turnsAngry && !isMoving
+    ? { ...rest(struck), stepsLeft: ROAR_STEPS }
+    : struck
+}
 
 const endAttack = (boss: Boss): Boss =>
   isAngry(boss) && !boss.isAgain ? beginAgain(boss) : rest(boss)

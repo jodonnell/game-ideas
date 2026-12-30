@@ -8,6 +8,7 @@ import {
   hasSlammed,
   isAngry,
   isInBoss,
+  loseHealth,
   newBoss,
   stepBoss,
   type Boss,
@@ -70,7 +71,7 @@ const shootOn = (state: State): State => {
     .map((bullet) => damageOf(bullet, boss))
     .reduce((sum, each) => sum + each, 0)
   const missed = flyOn(state.bullets).filter((each) => !isInBoss(each, boss))
-  const struck = { ...boss, health: Math.max(0, boss.health - damage) }
+  const struck = loseHealth(boss, damage)
   const turnsAngry = isAngry(struck) && !isAngry(boss)
   return {
     ...state,

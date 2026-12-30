@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
+import type { Vector } from "@/src/sim/input"
 import { createArena } from "./look/arena"
 import { BREAK_STEPS, createBossLook } from "./look/boss"
 import { COLORS } from "./look/colors"
@@ -31,6 +32,17 @@ import { STONE } from "./sim/stones"
 const CHIP_HEALTH = 15
 
 const UP = -Math.PI / 2
+const PLAYER_MIDDLE = 26
+
+/** What the boss looks at: the player, or the next of its stones to land. */
+const lookedAt = ({ boss, player, stones }: State): Vector => {
+  const isWaiting = boss.attack === "stones" && boss.act === "attack"
+  const [lowest] = stones.toSorted((a, b) => b.y - a.y)
+  if (isWaiting && lowest) return lowest
+  return player.health > 0
+    ? { x: player.x, y: player.y - PLAYER_MIDDLE }
+    : { x: boss.x, y: boss.y - BOSS.reach }
+}
 
 export const createView = (field: Container): View<State> => {
   const world = new Container()
@@ -277,10 +289,10 @@ export const createView = (field: Container): View<State> => {
       sparks.ring({
         x,
         y,
-        life: 40,
+        life: 24,
         size: 420,
-        color: COLORS.eye,
-        width: 26,
+        color: COLORS.danger,
+        width: 10,
       })
     }
     if (hasCrashed(last, next)) {
@@ -375,6 +387,7 @@ export const createView = (field: Container): View<State> => {
       dust(x, FLOOR, 5, UP, 5)
     }
     sounds.play("stoneBreaks")
+    boss.jolt()
     shakeBy(0.4)
   }
 
@@ -398,7 +411,8 @@ export const createView = (field: Container): View<State> => {
       boss.onStep(
         before.boss,
         now.boss,
-        now.player.health > 0 ? now.player : null,
+        lookedAt(now),
+        now.player.health === 0,
         time,
       )
       arena.onStep(isAngry(now.boss), now.boss.health === 0, hasBroken)

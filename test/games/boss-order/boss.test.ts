@@ -7,6 +7,7 @@ import {
   eyeHeight,
   isAngry,
   LEAP_HANG_STEPS,
+  ROAR_STEPS,
   signSteps,
   stepBoss,
   type Attack,
@@ -478,6 +479,35 @@ describe("coming in", () => {
     let steps = 0
     for (; boss.act !== "sign"; steps += 1) boss = stepBoss(boss, 0)
     expect(steps).toBeGreaterThan(STEPS_PER_SECOND / 2)
+  })
+})
+
+describe("getting angry", () => {
+  /** One shot before half of its health, with the shot about to hit. */
+  const almost = (act: Boss["act"], attack: Attack): State => {
+    const { boss } = about(attack)
+    const shot = { x: boss.x - BOSS.reach, y: boss.y, direction: 1 as const }
+    const health = BOSS.health / 2 + 1
+    return {
+      ...begun(),
+      boss: { ...boss, act, health, stepsLeft: 5 },
+      bullets: [shot],
+    }
+  }
+
+  it("breaks off what it does, and gives a moment to see it", () => {
+    for (const act of ["sign", "rest", "attack"] as const) {
+      const { boss } = step(almost(act, "stones"), NO_INPUT)
+      expect(isAngry(boss)).toBe(true)
+      expect(boss.act).toBe("rest")
+      expect(boss.stepsLeft).toBe(ROAR_STEPS)
+    }
+  })
+
+  it("doesn't break off a roll that is on its way", () => {
+    const { boss } = step(almost("attack", "roll"), NO_INPUT)
+    expect(isAngry(boss)).toBe(true)
+    expect(boss.act).toBe("attack")
   })
 })
 

@@ -12,6 +12,7 @@ import {
   isBounding,
   LANDED_STEPS,
   LEAP_FALL_STEPS,
+  ROAR_STEPS,
   signSteps,
   type Boss,
 } from "../sim/boss"
@@ -83,6 +84,14 @@ type Mood = Readonly<{
 }>
 
 const CALM: Mood = { lid: 0.32, frown: 0.12, gape: 0, squash: 0, tremble: 0 }
+
+const ROARING: Mood = {
+  lid: 0,
+  frown: 0.6,
+  gape: 1,
+  squash: -0.1,
+  tremble: 5,
+}
 
 const progressOf = (boss: Boss) => 1 - boss.stepsLeft / signSteps(boss)
 
@@ -213,6 +222,8 @@ export const createBossLook = () => {
   let dizzy = 0
   /** It hit the player, and is glad for this many steps. */
   let gloating = 0
+  /** It got angry, and roars for this many steps. */
+  let roaring = 0
 
   const turnOn = (before: Boss, now: Boss) => {
     if (isBounding(now) && now.act === "attack") {
@@ -240,10 +251,23 @@ export const createBossLook = () => {
     gloat() {
       gloating = GLOAT_STEPS
     },
-    onStep(before: Boss, now: Boss, eyed: Vector | null, time: number) {
+    /** Something heavy came down close by. */
+    jolt() {
+      squash.set(0.13)
+    },
+    onStep(
+      before: Boss,
+      now: Boss,
+      eyed: Vector,
+      isAlone: boolean,
+      time: number,
+    ) {
       gloating = Math.max(0, gloating - 1)
-      const isGlad = eyed === null || gloating > 0
-      const mood = moodOf(now, isGlad, time)
+      const isGlad = isAlone || gloating > 0
+      if (isAngry(now) && !isAngry(before)) roaring = ROAR_STEPS
+      roaring = Math.max(0, roaring - 1)
+      const roars = roaring > 10 && now.act === "rest"
+      const mood = roars ? ROARING : moodOf(now, isGlad, time)
       lid.goTo(mood.lid, 0.25)
       frown.goTo(mood.frown, 0.25)
       gape.goTo(mood.gape, 0.35)
@@ -267,8 +291,8 @@ export const createBossLook = () => {
       }
       turnOn(before, now)
 
-      const x = (eyed?.x ?? now.x) - now.x
-      const y = (eyed?.y ?? now.y) - 26 - now.y - EYE.y
+      const x = eyed.x - now.x
+      const y = eyed.y - now.y - EYE.y
       const length = Math.hypot(x, y) || 1
       const isDizzy = dizzy > 0
       const upwards = now.act === "sign" && now.attack !== "roll"
