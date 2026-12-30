@@ -431,3 +431,27 @@ const HARMONY = [
 /** Pitches from the middle of the orchestra that fit in at a beat. */
 export const harmonyAt = (beat: number): readonly number[] =>
   HARMONY[Math.max(0, Math.floor(beat / 2))] ?? B_MINOR
+
+/** How loud it is, from 0 to 1: as Grieg marked it, growing in between. */
+const LOUDNESS = [
+  { bar: 1, is: 0.35 },
+  { bar: 26, is: 0.45 },
+  { bar: 34, is: 0.5 },
+  { bar: 42, is: 0.65 },
+  { bar: 49.99, is: 0.8 },
+  { bar: 50, is: 0.9 },
+  { bar: 74, is: 1 },
+  { bar: 83.99, is: 1 },
+  { bar: 84, is: 0.4 },
+  { bar: 86, is: 0.8 },
+  { bar: 88, is: 1 },
+] as const
+
+export const loudnessAt = (beat: number): number => {
+  const bar = beat / BEATS_PER_BAR + 1
+  const i = LOUDNESS.findLastIndex((each) => each.bar <= bar)
+  const from = LOUDNESS[Math.max(0, i)]
+  const to = LOUDNESS[i + 1] ?? from
+  if (to === from) return from.is
+  return from.is + ((to.is - from.is) * (bar - from.bar)) / (to.bar - from.bar)
+}

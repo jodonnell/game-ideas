@@ -1,52 +1,270 @@
 import { describe, expect, it } from "vitest"
+import { CUES, type Action } from "@/src/games/conspiracy/sim/course"
 import {
+  bandOf,
   begin,
+  MOST_LOST,
   outcome,
-  REACH,
-  ROUND_STEPS,
   step,
   type State,
+  WINS_BACK,
 } from "@/src/games/conspiracy/sim/rules"
-import { FIELD } from "@/src/sim/field"
+import {
+  BARS,
+  BEATS_PER_BAR,
+  MELODY,
+  PARTS,
+} from "@/src/games/conspiracy/sim/score"
+import { beatAt, stepAt } from "@/src/games/conspiracy/sim/tempo"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 
-const right: GameInput = { ...NO_INPUT, move: { x: 1, y: 0 } }
-
-const after = (state: State, input: GameInput, steps: number) => {
-  let now = state
-  for (let i = 0; i < steps; i += 1) now = step(now, input)
-  return now
+const PRESSED = { isDown: true, isPressed: true, isReleased: false }
+const INPUTS: Readonly<Record<Action, GameInput>> = {
+  jump: { ...NO_INPUT, primary: PRESSED },
+  slide: { ...NO_INPUT, secondary: PRESSED },
+  strike: { ...NO_INPUT, use: PRESSED },
 }
+const ACTIONS = ["jump", "slide", "strike"] as const
 
-describe("conspiracy", () => {
-  it("moves the player the way they push", () => {
-    const start = begin(1)
-    const { player } = step(start, right)
-    expect(player.x).toBeGreaterThan(start.player.x)
-    expect(player.y).toBe(start.player.y)
+/** The run and hearing it again, with time to spare. */
+const TOO_LONG = 3 * stepAt(BARS * BEATS_PER_BAR)
+
+/** The step in which a player acts for a cue, or null if they don't. */
+type Player = (index: number) => number | null
+
+const onTime: Player = (index) => Math.round(stepAt(CUES[index].at))
+const never: Player = () => null
+
+/** Goes on until something is so, with each cue answered as the player does. */
+const playUntil = (
+  player: Player,
+  isDone: (state: State) => boolean,
+  from = begin(1),
+): State => {
+  const presses = new Map(CUES.map((cue, i) => [player(i), cue.action]))
+  let state = from
+  while (!isDone(state)) {
+    if (state.steps > TOO_LONG) throw new Error("It never gets there")
+    const action = presses.get(state.steps + 1)
+    state = step(state, action ? INPUTS[action] : NO_INPUT)
+  }
+  return state
+}
+const hasStep = (at: number) => (state: State) => state.steps >= at
+const hasEnded = (state: State) => state.end !== null
+const isOver = (state: State) => outcome(state) !== null
+const hits = (state: State) => state.dodges.filter(({ isHit }) => isHit)
+const joined = PARTS[PARTS.length - 1].joins
+const firstAfter = (beat: number) => CUES.findIndex(({ at }) => at > beat)
+
+const isMelody = ({ voice }: { voice: string }) =>
+  ACTIONS.some((action) => action === voice)
+
+const perfect = playUntil(onTime, hasEnded)
+
+describe("a player who is always on time", () => {
+  it("is never hit, and gets out", () => {
+    expect(perfect.end?.isCaught).toBe(false)
+    expect(hits(perfect)).toEqual([])
+    expect(perfect.dodges.length).toBe(CUES.length)
   })
 
-  it("keeps the player in the field", () => {
-    const { player } = after(begin(1), right, ROUND_STEPS)
-    expect(player.x).toBe(FIELD.width - REACH)
+  it("plays the melody right", () => {
+    const written = CUES.flatMap(({ tones }) => tones)
+    const played = perfect.notes.filter(
+      ({ voice, isWritten }) => isWritten && isMelody({ voice }),
+    )
+    expect(played.map(({ pitches }) => pitches)).toEqual(
+      written.map(({ pitches }) => pitches),
+    )
+    played.forEach(({ at }, i) => {
+      expect(Math.abs(at - stepAt(written[i].at))).toBeLessThanOrEqual(1)
+    })
+    expect(written.length).toBeGreaterThan(0.9 * MELODY.length)
   })
 
-  it("gives a point for a dot that is reached, and puts it elsewhere", () => {
-    const start = begin(1)
-    const there = { ...start, player: start.dot }
-    const next = step(there, NO_INPUT)
-    expect(next.score).toBe(start.score + 1)
-    expect(next.dot).not.toEqual(start.dot)
+  it("is joined by the whole orchestra", () => {
+    const voices = new Set(perfect.notes.map(({ voice }) => voice))
+    for (const { name } of PARTS) expect(voices).toContain(name)
+  })
+})
+
+describe("getting past something", () => {
+  it("works in the whole of its window, and not outside of it", () => {
+    CUES.forEach(({ opens, closes }, index) => {
+      const isHitAt = (at: number) => {
+        const from = { ...begin(1), steps: opens - 3, next: index }
+        const player: Player = (i) => (i === index ? at : null)
+        const state = playUntil(player, hasStep(closes + 1), from)
+        return state.dodges[0].isHit
+      }
+      expect(isHitAt(opens - 1), `cue ${index}`).toBe(true)
+      expect(isHitAt(opens), `cue ${index}`).toBe(false)
+      expect(isHitAt(closes), `cue ${index}`).toBe(false)
+      expect(isHitAt(closes + 1), `cue ${index}`).toBe(true)
+    })
   })
 
-  it("puts dots elsewhere for another seed", () => {
-    expect(begin(1).dot).toEqual(begin(1).dot)
-    expect(begin(1).dot).not.toEqual(begin(2).dot)
+  it("takes the right action", () => {
+    const [cue] = CUES
+    const at = Math.round(stepAt(cue.at))
+    let state = playUntil(never, hasStep(at - 1))
+    state = step(state, INPUTS.strike)
+    expect(playUntil(never, hasStep(cue.closes + 1), state).dodges).toEqual([
+      expect.objectContaining({ isHit: true }),
+    ])
   })
 
-  it("is over once its time is up", () => {
-    const start = begin(1)
-    expect(outcome(after(start, NO_INPUT, ROUND_STEPS - 1))).toBeNull()
-    expect(outcome(after(start, NO_INPUT, ROUND_STEPS))).toContain("0")
+  it("still works right after the wrong action", () => {
+    const at = Math.round(stepAt(CUES[0].at))
+    let state = playUntil(never, hasStep(at - 1))
+    state = step(state, INPUTS.strike)
+    state = step(state, INPUTS.jump)
+    expect(state.dodges).toEqual([expect.objectContaining({ isHit: false })])
+  })
+})
+
+describe("the notes of an action", () => {
+  const index = firstAfter(joined)
+  const cue = CUES[index]
+  const firstNote = (player: Player) => {
+    const state = playUntil(player, hasStep(cue.closes + 1), {
+      ...begin(1),
+      steps: cue.opens - 3,
+      next: index,
+    })
+    return state.notes.filter(isMelody)
+  }
+
+  it("begin when the player acts, not when they are due", () => {
+    expect(firstNote(() => cue.opens)[0].at).toBe(cue.opens)
+    expect(firstNote(() => cue.closes)[0].at).toBe(cue.closes)
+  })
+
+  it("stay in order, and are back in time by the end of the action", () => {
+    for (const at of [cue.opens, cue.closes]) {
+      const notes = firstNote((i) => (i === index ? at : null))
+      const times = notes.map((note) => note.at)
+      expect(times).toEqual([...times].sort((a, b) => a - b))
+      expect(times.at(-1)).toBeCloseTo(stepAt(cue.tones.at(-1)!.at), 9)
+    }
+  })
+
+  it("are missing if the player doesn't act", () => {
+    expect(firstNote(never)).toEqual([])
+  })
+})
+
+describe("acting when nothing asks for it", () => {
+  const quiet = hasStep(Math.floor(stepAt(1)))
+
+  it("answers at once with something that fits, and does no harm", () => {
+    for (const action of ACTIONS) {
+      const before = playUntil(never, quiet)
+      const state = step(before, INPUTS[action])
+      const notes = state.notes.slice(before.notes.length).filter(isMelody)
+      expect(notes[0]).toMatchObject({ at: state.steps, voice: action })
+      expect(notes.every((note) => !note.isWritten)).toBe(true)
+      expect(state.dodges).toEqual([])
+    }
+  })
+
+  it("answers each press, however fast they come", () => {
+    let state = playUntil(never, quiet)
+    for (const action of [...ACTIONS, ...ACTIONS]) {
+      const before = state.notes.filter(isMelody).length
+      state = step(state, INPUTS[action])
+      expect(state.notes.filter(isMelody).length).toBeGreaterThan(before)
+      expect([state.body, state.flair]).toContainEqual(
+        expect.objectContaining({ action, from: state.steps }),
+      )
+    }
+  })
+
+  it("answers a stick or a key that is held only once", () => {
+    const held = { ...NO_INPUT, move: { x: 0, y: -1 } }
+    const before = playUntil(never, quiet)
+    const once = step(before, held)
+    const twice = step(once, held)
+    expect(once.body?.action).toBe("jump")
+    expect(twice.body?.from).toBe(once.steps)
+  })
+})
+
+describe("a hit", () => {
+  const index = firstAfter(joined)
+  /** Misses that many from there on, and then answers again. */
+  const missing =
+    (count: number): Player =>
+    (i) =>
+      i >= index && i < index + count ? null : onTime(i)
+  const afterCue = (player: Player, i: number) =>
+    playUntil(player, hasStep(CUES[i].closes + 1))
+
+  it("costs an instrument, but not the run", () => {
+    const before = afterCue(onTime, index)
+    const after = afterCue(missing(1), index)
+    expect(bandOf(after).length).toBe(bandOf(before).length - 1)
+    expect(after.end).toBeNull()
+  })
+
+  it("is made good by playing well for a while", () => {
+    const player = missing(1)
+    const soon = afterCue(player, index + WINS_BACK - 1)
+    const later = afterCue(player, index + WINS_BACK)
+    expect(bandOf(later).length).toBe(bandOf(soon).length + 1)
+  })
+
+  it("ends the run if there are too many", () => {
+    expect(afterCue(missing(MOST_LOST), index + MOST_LOST).end).toBeNull()
+    const caught = playUntil(missing(MOST_LOST + 1), hasEnded)
+    expect(caught.end?.isCaught).toBe(true)
+    expect(caught.dodges.length).toBeLessThan(CUES.length)
+  })
+
+  it("costs nothing while there is no orchestra yet", () => {
+    const [first] = PARTS
+    const state = playUntil(never, hasStep(Math.floor(stepAt(first.joins))))
+    expect(hits(state).length).toBeGreaterThan(0)
+    expect(state.lost).toBe(0)
+  })
+})
+
+describe("the end", () => {
+  it("comes with the name of the piece, once it has been heard again", () => {
+    const listening = playUntil(
+      never,
+      (state) => state.replay !== null,
+      perfect,
+    )
+    expect(outcome(listening)).toBeNull()
+    const state = playUntil(never, isOver, listening)
+    expect(state.steps - listening.steps).toBeGreaterThan(perfect.steps)
+    expect(outcome(state)).toContain("Grieg")
+  })
+
+  it("lets the player skip that, but not by accident", () => {
+    let state = playUntil(never, (each) => each.replay !== null, perfect)
+    state = step(state, INPUTS.jump)
+    expect(outcome(state)).toBeNull()
+    state = playUntil(never, hasStep(state.steps + 60), state)
+    expect(outcome(step(state, INPUTS.jump))).toContain("Grieg")
+  })
+
+  it("doesn't name the piece to a player who was caught", () => {
+    const state = playUntil(never, isOver)
+    expect(outcome(state)).not.toMatch(/Grieg|King/)
+  })
+})
+
+describe("the footsteps", () => {
+  it("fall silent while the player is in the air", () => {
+    const { at, until } = CUES[0]
+    const steps = perfect.notes
+      .filter(({ voice }) => voice === "step")
+      .map((note) => Math.round(beatAt(note.at)))
+    expect(steps).toContain(at)
+    expect(steps).toContain(until)
+    expect(steps).not.toContain(at + 1)
   })
 })

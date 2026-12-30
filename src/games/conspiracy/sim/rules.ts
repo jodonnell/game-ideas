@@ -1,53 +1,320 @@
-import { FIELD } from "@/src/sim/field"
-import type { GameInput, Vector } from "@/src/sim/input"
-import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { randomBelow, seedRandom } from "@/src/sim/random"
+import type { GameInput } from "@/src/sim/input"
+import { CUES, type Action, type Cue } from "./course"
+import {
+  BARS,
+  BEATS_PER_BAR,
+  FOOTSTEPS,
+  harmonyAt,
+  loudnessAt,
+  ORCHESTRA,
+  PARTS,
+  type Part,
+  type Tone,
+} from "./score"
+import { beatAt, stepAt } from "./tempo"
 
-/** How far the player reaches from their middle, in units of the field. */
-export const REACH = 24
-export const ROUND_STEPS = 20 * STEPS_PER_SECOND
-const SPEED = 480 / STEPS_PER_SECOND
+/** Who or what makes a sound. */
+export type Voice = Action | Part | "step" | "hit"
 
-export type State = Readonly<{
-  player: Vector
-  dot: Vector
-  score: number
-  stepsLeft: number
-  random: number
+/** Something that is heard. Its time is in steps, and may lie ahead. */
+export type Note = Readonly<{
+  at: number
+  steps: number
+  pitches: readonly number[]
+  /** From 0 to 1. */
+  force: number
+  voice: Voice
+  /** It is what the score asks for, and not something in between. */
+  isWritten: boolean
 }>
 
-/** A new place for the dot, where the player can get to. */
-const placeDot = (random: number): Pick<State, "dot" | "random"> => {
-  const x = randomBelow(random, FIELD.width - 2 * REACH)
-  const y = randomBelow(x.random, FIELD.height - 2 * REACH)
-  return {
-    dot: { x: REACH + x.value, y: REACH + y.value },
-    random: y.random,
-  }
-}
+/** What the runner is doing, and until when. */
+type Move = Readonly<{
+  action: Action
+  from: number
+  until: number
+  /** What it gets past, or null if there was nothing. */
+  cue: number | null
+}>
+
+type Dodge = Readonly<{ cue: number; at: number; isHit: boolean }>
+
+export type State = Readonly<{
+  steps: number
+  seed: number
+  /** The last jump or slide. */
+  body: Move | null
+  /** The last strike, or a trick in the middle of a jump or a slide. */
+  flair: Move | null
+  /** The first cue that hasn't been met yet. */
+  next: number
+  /** How each cue before that went. */
+  dodges: readonly Dodge[]
+  /** How many instruments have dropped out. */
+  lost: number
+  /** How many cues went well since the last one that made a difference. */
+  streak: number
+  /** All that was heard, or will be in a moment. */
+  notes: readonly Note[]
+  /** How far the feet and the orchestra have been written down in `notes`. */
+  written: Readonly<{ feet: number; orchestra: number }>
+  /** The ways that were already pushed in the step before. */
+  pushed: readonly Action[]
+  end: Readonly<{ at: number; isCaught: boolean }> | null
+  /** The step at which the run began to be heard again. */
+  replay: number | null
+  isOver: boolean
+}>
+
+/** As many instruments can drop out. One more hit, and the run is over. */
+export const MOST_LOST = 3
+/** So many good dodges in a row win one back. */
+export const WINS_BACK = 3
+/** The orchestra is written down this much ahead, to be played in time. */
+const AHEAD = 6
+/** How long an action takes that nothing asked for. */
+const IDLE_STEPS = { jump: 22, slide: 20, strike: 14 } as const
+/** For how long the feet stop after a hit. */
+const STUMBLE_STEPS = 18
+/** From the end until it is heard again. */
+const PAUSE_STEPS = 270
+/** At first a press may still be meant for the run. */
+const SKIP_AFTER = 45
+const PUSHED = 0.5
 
 export const begin = (seed: number): State => ({
-  player: { x: FIELD.width / 2, y: FIELD.height / 2 },
-  score: 0,
-  stepsLeft: ROUND_STEPS,
-  ...placeDot(seedRandom(seed)),
+  steps: 0,
+  seed,
+  body: null,
+  flair: null,
+  next: 0,
+  dodges: [],
+  lost: 0,
+  streak: 0,
+  notes: [],
+  written: { feet: 0, orchestra: 0 },
+  pushed: [],
+  end: null,
+  replay: null,
+  isOver: false,
 })
 
-const within = (value: number, size: number) =>
-  Math.max(REACH, Math.min(size - REACH, value))
+const joinedAt = (beat: number) => PARTS.filter(({ joins }) => joins <= beat)
 
-export const step = (state: State, { move }: GameInput): State => {
-  if (state.stepsLeft === 0) return state
-  const player = {
-    x: within(state.player.x + move.x * SPEED, FIELD.width),
-    y: within(state.player.y + move.y * SPEED, FIELD.height),
-  }
-  const next = { ...state, player, stepsLeft: state.stepsLeft - 1 }
-  const { dot } = state
-  return Math.hypot(player.x - dot.x, player.y - dot.y) < REACH
-    ? { ...next, ...placeDot(state.random), score: state.score + 1 }
-    : next
+/** The instruments that play along now, in the order in which they joined. */
+export const bandOf = ({ steps, lost }: State): readonly Part[] => {
+  const joined = joinedAt(beatAt(steps))
+  return joined
+    .slice(0, Math.max(0, joined.length - lost))
+    .map(({ name }) => name)
 }
 
-export const outcome = ({ stepsLeft, score }: State): string | null =>
-  stepsLeft === 0 ? `${score} dots` : null
+const pushedWays = ({ move }: GameInput): readonly Action[] => [
+  ...(move.y < -PUSHED ? (["jump"] as const) : []),
+  ...(move.y > PUSHED ? (["slide"] as const) : []),
+  ...(move.x > PUSHED ? (["strike"] as const) : []),
+]
+
+const forceOf = ({ at, isAccented }: Tone) =>
+  loudnessAt(at) * (isAccented ? 1 : 0.75)
+
+const noteOf = (tone: Tone, voice: Voice, at = stepAt(tone.at)): Note => ({
+  at,
+  steps: stepAt(tone.at + tone.beats) - stepAt(tone.at),
+  pitches: tone.pitches,
+  force: forceOf(tone),
+  voice,
+  isWritten: true,
+})
+
+/**
+ * The notes of a cue, from the moment at which the player acts. If that isn't the
+ * right one, the first is as early or late, and the others make up for it.
+ */
+const playCue = ({ at, until, action, tones }: Cue, now: number): Note[] => {
+  const from = stepAt(at)
+  const to = stepAt(Math.max(until, at + 1))
+  return tones.map((tone) => {
+    const due = stepAt(tone.at)
+    const share = Math.min(1, (due - from) / (to - from))
+    return noteOf(tone, action, due + (1 - share) * (now - from))
+  })
+}
+
+/** Something that fits in, for an action that nothing asked for. */
+const playIdle = (action: Action, now: number): Note[] => {
+  const beat = beatAt(now)
+  const [low, middle, high] = harmonyAt(beat)
+  const pitches = {
+    jump: [low, middle, high],
+    slide: [high, middle, low],
+    strike: [middle],
+  }[action]
+  const steps = IDLE_STEPS[action] / pitches.length
+  return pitches.map((pitch, i) => ({
+    at: now + i * steps,
+    steps,
+    pitches: [pitch],
+    force: 0.6 * loudnessAt(beat),
+    voice: action,
+    isWritten: false,
+  }))
+}
+
+/** The bassoon plays all that the player does. */
+const withBassoon = (state: State, notes: readonly Note[]): readonly Note[] =>
+  bandOf(state).includes("bassoon")
+    ? [...notes, ...notes.map((note): Note => ({ ...note, voice: "bassoon" }))]
+    : notes
+
+const isBusy = ({ body }: State, now: number) =>
+  body !== null && body.cue !== null && body.until > now
+
+const answer = (state: State, action: Action): State => {
+  const now = state.steps
+  const cue = CUES[state.next]
+  const isRight =
+    cue?.action === action && now >= cue.opens && now <= cue.closes
+  if (!isRight) {
+    const move: Move = {
+      action,
+      from: now,
+      until: now + IDLE_STEPS[action],
+      cue: null,
+    }
+    const isTrick = action === "strike" || isBusy(state, now)
+    return {
+      ...state,
+      ...(isTrick ? { flair: move } : { body: move }),
+      notes: [...state.notes, ...playIdle(action, now)],
+    }
+  }
+  const move: Move = {
+    action,
+    from: now,
+    until: action === "strike" ? now + IDLE_STEPS.strike : stepAt(cue.until),
+    cue: state.next,
+  }
+  const isWonBack = state.lost > 0 && state.streak + 1 >= WINS_BACK
+  return {
+    ...state,
+    ...(action === "strike" ? { flair: move } : { body: move }),
+    next: state.next + 1,
+    dodges: [...state.dodges, { cue: state.next, at: now, isHit: false }],
+    lost: state.lost - (isWonBack ? 1 : 0),
+    streak: isWonBack ? 0 : state.streak + 1,
+    notes: [...state.notes, ...withBassoon(state, playCue(cue, now))],
+  }
+}
+
+/** Whatever the player didn't get past in time hits them. */
+const meetNext = (state: State): State => {
+  const now = state.steps
+  const cue = CUES[state.next]
+  if (!cue || now <= cue.closes) return state
+  const beat = beatAt(now)
+  const next = state.next + 1
+  const isCaught = state.lost === MOST_LOST && next < CUES.length
+  const hasOrchestra = joinedAt(beat).length > 0
+  return {
+    ...state,
+    body: null,
+    next,
+    dodges: [...state.dodges, { cue: state.next, at: now, isHit: true }],
+    lost: Math.min(MOST_LOST, state.lost + (hasOrchestra ? 1 : 0)),
+    streak: 0,
+    notes: [
+      ...state.notes,
+      {
+        at: now,
+        steps: STUMBLE_STEPS,
+        pitches: [harmonyAt(beat)[0] - 12],
+        force: 0.5 + loudnessAt(beat) / 2,
+        voice: "hit",
+        isWritten: false,
+      },
+    ],
+    end: isCaught ? { at: now, isCaught } : null,
+  }
+}
+
+const areFeetDown = ({ body, dodges }: State, at: number) => {
+  const last = dodges.at(-1)
+  const isStumbling = last?.isHit && at < last.at + STUMBLE_STEPS
+  const isUp = body?.cue != null && at > body.from + 1 && at < body.until - 1
+  return !isStumbling && !isUp
+}
+
+/** Writes down what the feet and the orchestra are about to play. */
+const accompany = (state: State): State => {
+  const until = state.steps + AHEAD
+  const notes: Note[] = []
+  let { feet, orchestra } = state.written
+  for (; feet < FOOTSTEPS.length; feet += 1) {
+    const at = stepAt(FOOTSTEPS[feet].at)
+    if (at >= until) break
+    if (areFeetDown(state, at)) notes.push(noteOf(FOOTSTEPS[feet], "step", at))
+  }
+  const band = bandOf({ ...state, steps: until })
+  for (; orchestra < ORCHESTRA.length; orchestra += 1) {
+    const tone = ORCHESTRA[orchestra]
+    const at = stepAt(tone.at)
+    if (at >= until) break
+    if (band.includes(tone.part)) notes.push(noteOf(tone, tone.part, at))
+  }
+  return notes.length === 0
+    ? { ...state, written: { feet, orchestra } }
+    : {
+        ...state,
+        notes: [...state.notes, ...notes],
+        written: { feet, orchestra },
+      }
+}
+
+const FINISH = Math.ceil(stepAt(BARS * BEATS_PER_BAR))
+
+const run = (state: State, presses: readonly Action[]): State => {
+  const answered = presses.reduce(answer, accompany(state))
+  const met = meetNext(answered)
+  return met.end === null && met.steps >= FINISH
+    ? { ...met, end: { at: met.steps, isCaught: false } }
+    : met
+}
+
+const listen = (
+  state: State,
+  { at }: { at: number },
+  isPressed: boolean,
+): State => {
+  const now = state.steps
+  if (state.replay === null) {
+    return now >= at + PAUSE_STEPS ? { ...state, replay: now } : state
+  }
+  const heard = now - state.replay
+  const isSkipped = isPressed && heard >= SKIP_AFTER
+  return isSkipped || heard > at + PAUSE_STEPS
+    ? { ...state, isOver: true }
+    : state
+}
+
+export const step = (before: State, input: GameInput): State => {
+  const pushed = pushedWays(input)
+  const presses: Action[] = [
+    ...(input.primary.isPressed ? (["jump"] as const) : []),
+    ...(input.secondary.isPressed ? (["slide"] as const) : []),
+    ...(input.use.isPressed ? (["strike"] as const) : []),
+    ...pushed.filter((way) => !before.pushed.includes(way)),
+  ]
+  const state = { ...before, steps: before.steps + 1, pushed }
+  if (state.isOver) return state
+  return state.end
+    ? listen(state, state.end, presses.length > 0)
+    : run(state, presses)
+}
+
+export const outcome = ({ end, isOver }: State): string | null => {
+  if (!isOver) return null
+  return end?.isCaught
+    ? "The mountain has its spoon back"
+    : "“In the Hall of the Mountain King” by Edvard Grieg"
+}
