@@ -98,10 +98,18 @@ export const createMeadow = () => {
     random = drawn.random
     return drawn.value
   }
+  // Each part lets as much grow as any other, but in no order that is seen.
+  let bag: readonly number[] = []
+  const nextPart = () => {
+    if (bag.length === 0) bag = PARTS.map((_, part) => part)
+    const part = bag[draw(bag.length)]
+    bag = bag.filter((each) => each !== part)
+    return part
+  }
   const plants = Array.from({ length: CELLS }, (_, cell) => cell)
     .filter((cell) => isLand(cell) && !lakeBeside(cell) && draw(10) < 2)
-    .map((cell, i) => {
-      const part = i % PARTS.length
+    .map((cell) => {
+      const part = nextPart()
       const { id } = PARTS[part]
       const plant = new Graphics(PLANTS[id])
       const { x, y } = centreOf(cell)
