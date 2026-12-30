@@ -13,8 +13,10 @@ import { isAngry, type Boss } from "../sim/boss"
 import { isBreaking } from "./boss"
 import { COLORS } from "./colors"
 import {
+  CHAIN_AT,
   createLantern,
   drawBeam,
+  drawChain,
   drawHalo,
   drawPlatform,
   drawSacks,
@@ -328,12 +330,25 @@ export const createArena = () => {
   const cracks = new Graphics()
   show(cracks, 0)
   const platforms = PLATFORMS.map((place) => {
-    const shape = drawPlatform(place.width, place.y)
-    // It tilts around its middle.
-    shape.pivot.set(place.width / 2, place.y)
+    const shape = drawPlatform(place.width)
+    // It tilts around its middle, and its chains stay upright.
+    shape.pivot.x = place.width / 2
     shape.position.set(place.x + place.width / 2, place.y)
+    const chains = [CHAIN_AT, place.width - CHAIN_AT].map((at) => {
+      const chain = drawChain(place.y)
+      chain.position.set(place.x + at, place.y)
+      return chain
+    })
     const tilt = createSpring(0)
-    return { place, shape, sunk: createSpring(0), speed: 0, tilt, turning: 0 }
+    return {
+      place,
+      shape,
+      chains,
+      sunk: createSpring(0),
+      speed: 0,
+      tilt,
+      turning: 0,
+    }
   })
   view.addChild(
     wall,
@@ -355,7 +370,7 @@ export const createArena = () => {
     night,
     dawn,
     motes.view,
-    ...platforms.map(({ shape }) => shape),
+    ...platforms.flatMap(({ chains, shape }) => [...chains, shape]),
     drawBeam(),
     floor,
     patch,
@@ -368,8 +383,16 @@ export const createArena = () => {
   /** How far it burns, and how far the sun is up, from 0 to 1. */
   let heat = 0
   let light = 0
+  let flowing = 1
   /** How far the lantern is out. */
   let dusk = 0
+
+  type Platform = (typeof platforms)[number]
+  const heightAt = (
+    { place, shape, sunk, tilt }: Platform,
+    x: number,
+    alpha: number,
+  ) => place.y + sunk.at(alpha) + (x - shape.x) * Math.sin(tilt.at(alpha))
 
   const colorOf = (night: string, rage: string, dawn: string) =>
     light > 0 ? mix(rage, dawn, light) : mix(night, rage, heat)
@@ -441,6 +464,8 @@ export const createArena = () => {
       const isMorning = light > 0.5
       if (isBeaten && !isMorning) speed *= -0.86
       else speed = between(speed, isAngry(now) && !isMorning ? 6 : 1, 0.03)
+      // No flour comes while the mill is jammed.
+      flowing = between(flowing, isBeaten && !isMorning ? 0 : 1, 0.12)
       turn += speed
       show(cracks, cracks.alpha - 0.008)
       sinking = isAngry(now) && !isBeaten ? -9 : 1
@@ -466,19 +491,25 @@ export const createArena = () => {
       show(glow, burning * (0.85 + 0.15 * Math.sin(time * 0.13)))
       motes.draw(time, burning, sunk - sinking * (1 - alpha))
       flow.draw(turned)
-      // It runs dry as the mill jams, and again in the morning.
-      show(flow.view, Math.abs(1 - 2 * light))
+      show(flow.view, flowing)
       lantern.draw(alpha, time, dusk)
-      for (const { shadow, gear } of [
-        { shadow: shadows[0], gear: large },
-        { shadow: shadows[1], gear: small },
-      ]) {
-        shadow.rotation = gear.rotation
-      }
-      for (const { place, shape, sunk, tilt } of platforms) {
-        shape.y = place.y + sunk.at(alpha)
+      shadows[0].rotation = large.rotation
+      shadows[1].rotation = small.rotation
+      for (const platform of platforms) {
+        const { shape, chains, tilt } = platform
+        shape.y = platform.place.y + platform.sunk.at(alpha)
         shape.rotation = tilt.at(alpha)
+        for (const chain of chains) chain.y = heightAt(platform, chain.x, alpha)
       }
+    },
+    /** How far whoever stands there is below where the platform hangs. */
+    sunkAt({ x, y }: Vector, alpha: number) {
+      const platform = platforms.find(({ place }) => {
+        return (
+          place.y === y && Math.abs(x - place.x - place.width / 2) < place.width
+        )
+      })
+      return platform ? heightAt(platform, x, alpha) - y : 0
     },
   }
 }

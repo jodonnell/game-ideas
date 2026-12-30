@@ -553,6 +553,8 @@ export const createView = (field: Container): View<State> => {
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)
       player.draw(before.player, now.player, part, at)
+      const stands = now.player.isStanding && now.player.health > 0
+      player.view.y = stands ? arena.sunkAt(now.player, part) : 0
       sparks.draw(part)
       hud.draw(now, at)
       const shaken = shake ** 2 * 22
@@ -568,10 +570,8 @@ export const createView = (field: Container): View<State> => {
         Math.max(whole * (1 - size), Math.min(0, whole / 2 - at * size))
       world.scale.set(size)
       world.position.set(
-        seen(now.boss.x, FIELD.width) * Math.min(1, near * 4) +
-          Math.sin(shaking * 1.9) * shaken,
-        seen(now.boss.y, FIELD.height) * Math.min(1, near * 4) +
-          Math.sin(shaking * 2.7 + 1) * shaken,
+        seen(now.boss.x, FIELD.width) + Math.sin(shaking * 1.9) * shaken,
+        seen(now.boss.y, FIELD.height) + Math.sin(shaking * 2.7 + 1) * shaken,
       )
     },
   }

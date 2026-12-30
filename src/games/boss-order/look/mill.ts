@@ -34,6 +34,21 @@ export const drawShade = () =>
     }),
   )
 
+/** So far from its ends a platform hangs. */
+export const CHAIN_AT = 22
+
+/** From the roof to its end, at (0, 0). */
+export const drawChain = (length: number) => {
+  const chain = new Graphics()
+  for (let y = -MARGIN - length; y < -24; y += 17) {
+    chain.roundRect(-4, y, 8, 13, 4)
+  }
+  return chain
+    .stroke({ color: COLORS.outline, width: 4 })
+    .poly([-15, 2, 0, -24, 15, 2])
+    .stroke({ color: COLORS.outline, width: 6, join: "round" })
+}
+
 /** Posts and braces that carry the roof. White, to be tinted. */
 export const drawTimber = () => {
   const timber = new Graphics()
@@ -42,7 +57,6 @@ export const drawTimber = () => {
     [FIELD.width - 78, -1],
   ] as const) {
     timber
-      .rect(x - 21, -MARGIN, 42, FLOOR + MARGIN)
       .moveTo(x, 250)
       .lineTo(x + side * 190, 0)
       .stroke({ color: COLORS.white, width: 26 })
@@ -162,35 +176,26 @@ export const drawBeam = () =>
     .fill(COLORS.outline)
 
 /** A heavy board with iron at its ends, on two chains. */
-export const drawPlatform = (width: number, y: number) => {
+export const drawPlatform = (width: number) => {
   const platform = new Graphics()
-  for (const chain of [22, width - 22]) {
-    for (let at = -MARGIN; at < y - 24; at += 17) {
-      platform.roundRect(chain - 4, at, 8, 13, 4)
-    }
-    platform.stroke({ color: COLORS.outline, width: 4 })
-    platform
-      .poly([chain - 15, y + 2, chain, y - 24, chain + 15, y + 2])
-      .stroke({ color: COLORS.outline, width: 6, join: "round" })
-  }
   platform
-    .roundRect(-4, y - 1, width + 8, 35, 6)
+    .roundRect(-4, -1, width + 8, 35, 6)
     .fill(COLORS.outline)
-    .roundRect(0, y + 3, width, 27, 4)
+    .roundRect(0, 3, width, 27, 4)
     .fill(COLORS.woodDark)
-    .roundRect(0, y, width, 12, 4)
+    .roundRect(0, 0, width, 12, 4)
     .fill(COLORS.wood)
   // Teeth below, as of a gear laid flat.
   for (let x = 48; x < width - 40; x += 30) {
-    platform.roundRect(x, y + 17, 16, 9, 2).fill(COLORS.outline)
+    platform.roundRect(x, 17, 16, 9, 2).fill(COLORS.outline)
   }
   for (const x of [8, width - 36]) {
     platform
-      .rect(x, y, 28, 31)
+      .rect(x, 0, 28, 31)
       .fill(COLORS.floorDark)
-      .rect(x, y, 28, 5)
+      .rect(x, 0, 28, 5)
       .fill(COLORS.floorTop)
-      .circle(x + 14, y + 18, 4)
+      .circle(x + 14, 18, 4)
       .fill(COLORS.floorTop)
   }
   return platform
