@@ -54,7 +54,7 @@ export const createHud = (parent: Container) => {
       }
 
       // Dark behind the words of the page: the controls, and later how it ended
-      bars.rect(0, 676, FIELD.width, 44).fill({ color: "#0b0b10", alpha: 0.62 })
+      bars.rect(0, 660, FIELD.width, 60).fill({ color: "#0b0b10", alpha: 0.62 })
       const isOver = isLost || (isWon && fight === LAST_FIGHT)
       if (isOver && decided >= AFTERWARDS / 2) {
         bars
