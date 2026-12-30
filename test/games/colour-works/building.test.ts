@@ -495,6 +495,21 @@ describe("a drag over other belts", () => {
     expect(read(state, at(12, 6))).toBe("belt down")
   })
 
+  it("brings the paint of the lake it begins in, though a belt is in the way", () => {
+    const low = cells.findLast((cell) => lakeAt(cell) === YELLOW)!
+    const below = rowOf(low) + 1
+    const other = drag(START, at(2, below), at(12, below))
+    const goal = at(9, below + 4)
+    const state = drag(other, low, neighbour(low, "down")!, goal)
+    const pumps = cells.filter((cell) => read(state, cell)?.includes("pump"))
+    expect(pumps.map((cell) => lakeBeside(cell))).toContain(YELLOW)
+    for (let column = 2; column < 12; column += 1) {
+      expect(read(state, at(column, below))).not.toContain("/")
+    }
+    const later = play(state, ...Array(20 * BELT_STEPS).fill({}))
+    expect(blobsAt(later.factory, goal)[0]?.colour).toBe(YELLOW)
+  })
+
   it("doesn't hook around a line to go against it", () => {
     const other = drag(START, at(12, 14), at(12, 5))
     // Diagonally into it, and on the way that it comes from.

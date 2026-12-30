@@ -50,7 +50,11 @@ const wayOf = ({ path }: Drag): Side | null => {
 const canGo = ({ things, drag }: Laid, from: number, side: Side): boolean => {
   const to = neighbour(from, side)
   if (to === null) return false
-  if (lakeAt(from)) return isLand(to) || lakeAt(to) !== null
+  // Out of a lake a pump comes first, which needs a shore of its own.
+  if (lakeAt(from)) {
+    const isFree = !things[to] || things[to].kind === "pump"
+    return (isLand(to) && isFree) || lakeAt(to) !== null
+  }
   const isBack = drag.path.some(({ cell }) => cell === to)
   return isInlet(to) || (isLand(to) && (isBack || things[to]?.kind !== "pump"))
 }
