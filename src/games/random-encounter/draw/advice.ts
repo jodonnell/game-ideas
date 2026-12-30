@@ -28,31 +28,45 @@ export const createAdvice = () => {
   let blocked = 0
   let isAdvised = true
   let hasThrown = false
+  let hasStoppedShot = false
   /** For how many steps more a blow that stopped nobody matters */
   let shrugged = 0
   let reading = 0
 
-  return ({ player, enemies, landed }: State): string | null => {
+  return ({ player, enemies, landed, shots }: State): string | null => {
     shrugged = Math.max(0, shrugged - 1)
     reading = Math.max(0, reading - 1)
-    for (const { by, on, isBlocked } of landed) {
+    for (const { by, how, on, isBlocked } of landed) {
       const struck = enemies.find(({ id }) => id === on)
       if (by === 0 && struck && isSteady(struck)) shrugged = SOON
       if (on !== 0) continue
       if (isBlocked) blocked += 1
+      hasStoppedShot ||= isBlocked && how === "cast"
       isAdvised = !isBlocked && blocked < KNOWN
       if (isAdvised && shrugged > 0) reading = READ
+    }
+    // Nor does anybody get hold of them.
+    const isInReach = ({ x }: Fighter) => Math.abs(x - player.x) < NEAR
+    if (
+      player.act === "throw" &&
+      enemies.some((each) => isSteady(each) && isInReach(each))
+    ) {
+      shrugged = SOON
     }
     hasThrown ||= enemies.some(
       ({ act, hasShield }) => act === "held" && hasShield,
     )
-    if (reading > 0) return "No punch stops blue: block!"
+    if (reading > 0) return "Nothing stops blue: block!"
     const [attacker] = enemies
       .filter((each) => isComing(each, player))
       .toSorted((one, other) => comesIn(one) - comesIn(other))
     if (attacker && isAdvised) {
-      // The mark says when, by its colour.
-      return `Blue: keep holding ${attacker.facing < 0 ? "A" : "D"} to block!`
+      const blue = `Blue: hold ${attacker.facing < 0 ? "A" : "D"} to block!`
+      return attacker.hasShield ? blue : `Yellow: hit! ${blue}`
+    }
+    const shot = shots.find(({ x, way }) => (player.x - x) * way > 0)
+    if (shot && !hasStoppedShot) {
+      return `Hold ${shot.way < 0 ? "A" : "D"} until it hits!`
     }
     // A throw takes the nearest one.
     const ahead = enemies
