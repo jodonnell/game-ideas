@@ -255,6 +255,7 @@ export const createArena = () => {
   let turn = 0
   let speed = 0
   let sunk = 0
+  let sinking = 1
   /** How far it burns, and how far the sun is up, from 0 to 1. */
   let heat = 0
   let light = 0
@@ -315,7 +316,8 @@ export const createArena = () => {
       speed = isBeaten ? speed * -0.86 : between(speed, isAngry ? 6 : 1, 0.03)
       turn += speed
       show(cracks, cracks.alpha - 0.008)
-      sunk += isAngry && !isBeaten ? -9 : 1
+      sinking = isAngry && !isBeaten ? -9 : 1
+      sunk += sinking
       if (isAngry) heat = between(heat, 1, 0.05)
       if (isBroken) light = between(light, 1, 0.025)
       for (const platform of platforms) {
@@ -331,7 +333,7 @@ export const createArena = () => {
       paint()
       const burning = heat * Math.max(0, 1 - 2 * light)
       show(glow, burning * (0.85 + 0.15 * Math.sin(time * 0.13)))
-      motes.draw(time, burning, sunk)
+      motes.draw(time, burning, sunk - sinking * (1 - alpha))
       for (const { shape, sunk } of platforms) shape.y = sunk.at(alpha)
     },
   }

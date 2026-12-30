@@ -1,7 +1,6 @@
 /** Whatever hurts is `danger`, and whatever is the player's is `player`. */
 export const COLORS = {
   outline: "#0d1020",
-  wall: "#1b2036",
   wallDark: "#161a2d",
   wallLight: "#232a45",
   sky: "#33427a",
