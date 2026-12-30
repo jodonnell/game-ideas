@@ -286,6 +286,9 @@ export const createView = (field: Container): View<State> => {
 
       danger.clear()
       if (!now.hit) drawTargets(danger, now.shapes, at)
+      const arrivals = now.shapes
+        .map(({ arrives }) => arrives)
+        .toSorted((a, b) => a - b)
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
         // At the end only what ended it is left.
@@ -294,6 +297,8 @@ export const createView = (field: Container): View<State> => {
             time: at,
             hasHit,
             isCalm: isCalm.matches,
+            before:
+              arrivals.findLast((each) => each < shape.arrives) ?? at - 99,
           })
         }
       })

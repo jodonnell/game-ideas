@@ -7,9 +7,9 @@ import { beatAt, stageAt } from "./sim/stages"
 
 const DARK = "#07060c"
 /** The facets of a stone: to the left and right, before and behind. */
-const NEAR = ["#ffb13d", "#ff8a1c", "#ff9a28", "#f4600c"]
-const FAR = ["#f08420", "#dc6410", "#e67418", "#c04406"]
-/** Far out they are darker, so that the next row to come is the one to look at. */
+const NEAR = ["#ffc452", "#ff9d28", "#ffb03c", "#ff7212"]
+const FAR = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
+/** The next row to come is the one to look at. Those behind it are darker. */
 const SHADES = 12
 const FACETS = Array.from({ length: SHADES }, (_, shade) =>
   NEAR.map((near, i) => {
@@ -18,17 +18,18 @@ const FACETS = Array.from({ length: SHADES }, (_, shade) =>
     return new Color(from.map((each, j) => each + (to[j] - each) * part))
   }),
 )
-/** How far from the circle a stone still has its full light, and has none more. */
-const LIT = { near: 15, far: 130 }
-const facetsAt = (radius: number) => {
-  const part = (radius - ORBIT - LIT.near) / (LIT.far - LIT.near)
-  return FACETS[Math.round(Math.max(0, Math.min(1, part)) * (SHADES - 1))]
+/** In how many steps a row lights up, once the one before it has arrived. */
+const LIGHTS_UP = 7
+/** The facets of a row at a time: when it arrives, and when the one before did. */
+const facetsOf = (arrives: number, before: number, time: number) => {
+  const part = arrives <= time ? 1 : Math.max(0, (time - before) / LIGHTS_UP)
+  return FACETS[Math.round((1 - Math.min(1, part)) * (SHADES - 1))]
 }
-/** Shapes grow out of nothing here, as far out as the screen is high. */
+/** Shapes fade in here, a little further out than the screen is high. */
 const BEGINS = 480
 const GROWN = 410
 /** What can't hit any more shrinks away over this distance. */
-const SHRINKS = 34
+const SHRINKS = 16
 
 type Drawing = Readonly<{
   /** In steps. It may be between two of them. */
@@ -37,6 +38,8 @@ type Drawing = Readonly<{
   hasHit: boolean
   /** Whether all come straight in, for who asked for less motion. */
   isCalm: boolean
+  /** When the row before it arrived, or arrives. */
+  before: number
 }>
 
 type Row = Readonly<{
@@ -45,14 +48,16 @@ type Row = Readonly<{
   /** Its points, from left to right: from 0 at `from`, to 1 at `to`. */
   front: readonly number[]
   back: readonly number[]
-  /** How much of its size it has, from 0 to 1. */
+  /** How much of its size it still has, and how much of it is to be seen: 0 to 1. */
   grown: number
+  alpha: number
+  facets: readonly Color[]
 }>
 
 const drawStone = (
   graphics: Graphics,
   angle: number,
-  { from, to, front, back, grown }: Row,
+  { from, to, front, back, grown, alpha, facets }: Row,
   { hasHit }: Drawing,
 ) => {
   const half = angleOf(SECTOR) / 2
@@ -67,17 +72,17 @@ const drawStone = (
   graphics.poly([...fronts, ...backs.toReversed()]).stroke({
     width: hasHit ? 13 : 8,
     color: hasHit ? "#ffffff" : DARK,
+    alpha,
     join: "round",
   })
-  const facets = facetsAt(from)
   for (let i = 0; i < last; i += 1) {
     // The light comes from the left. A side that faces it is a lighter one.
     const side = front[i] >= front[i + 1] ? 0 : 1
     graphics
       .poly([fronts[i], fronts[i + 1], hearts[i + 1], hearts[i]])
-      .fill(facets[side])
+      .fill({ color: facets[side], alpha })
       .poly([hearts[i], hearts[i + 1], backs[i + 1], backs[i]])
-      .fill(facets[2 + side])
+      .fill({ color: facets[2 + side], alpha })
   }
 }
 
@@ -136,13 +141,16 @@ export const drawShape = (
   const larger = Math.max(1, 1 + 0.5 * (points / ORBIT - 1))
   const long = DEPTH + (larger - 1) * 2 * CUT
   const to = from + long * (cut.long + (1 - cut.long) * isPlain)
-  const grown = Math.min(
-    1,
-    (BEGINS - points) / (BEGINS - GROWN),
-    1 - (ORBIT - 8 - to) / SHRINKS,
-  )
+  const grown = Math.min(1, 1 - (ORBIT - 8 - to) / SHRINKS)
   if (grown <= 0.02) return
-  const row = { from, to, ...cutOnTheWay(cut, isPlain), grown }
+  const row = {
+    from,
+    to,
+    ...cutOnTheWay(cut, isPlain),
+    grown,
+    alpha: Math.min(1, (BEGINS - points) / (BEGINS - GROWN)),
+    facets: facetsOf(shape.arrives, drawing.before, drawing.time),
+  }
   for (let i = 0; i < shape.stones; i += 1) {
     const aside = (i + 0.5 - shape.stones / 2) * SECTOR * stray.apart
     const angle = angleOf(shape.place + aside) + stray.around
@@ -168,6 +176,6 @@ export const drawTargets = (
     graphics
       .moveTo(start.x, start.y)
       .arc(0, 0, ORBIT, from - Math.PI / 2, to - Math.PI / 2)
-      .stroke({ width: 2 + 3 * near, color: NEAR[1], alpha: 0.9 * near })
+      .stroke({ width: 3 + 4 * near, color: NEAR[1], alpha: 0.35 + 0.6 * near })
   }
 }
