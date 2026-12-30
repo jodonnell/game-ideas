@@ -307,11 +307,14 @@ export const createView = (field: Container): View<State> => {
       const isNext = ({ arrives }: Shape) =>
         arrives < first + stageAt(stage).beatSteps
       if (!now.hit) {
-        const next = now.shapes.filter(
-          (shape) => isNext(shape) && shape.arrives > at,
+        // Those that have arrived still hit, until they are through.
+        const near = now.shapes.filter(isNext)
+        drawThreats(wakes, near, selvesAt(place, stage), at)
+        drawTargets(
+          danger,
+          near.filter(({ arrives }) => arrives > at),
+          at,
         )
-        drawThreats(wakes, next, selvesAt(place, stage), at)
-        drawTargets(danger, next, at)
       }
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
