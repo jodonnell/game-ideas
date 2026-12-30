@@ -30,6 +30,33 @@ const arc = (from: number, to: number): readonly number[] =>
 const allBut = (open: readonly number[]): readonly number[] =>
   arc(0, SECTORS - 1).filter((sector) => !open.includes(sector))
 
+/** For the first two bars of a run. */
+const GENTLE: readonly Pattern[] = [
+  {
+    name: "one side, then the other",
+    rows: [
+      { beat: 0, blocked: arc(-2, 2) },
+      { beat: 2, blocked: arc(4, 8) },
+    ],
+  },
+  {
+    name: "from two sides",
+    rows: [
+      { beat: 0, blocked: [...arc(0, 1), ...arc(6, 7)] },
+      { beat: 2, blocked: [...arc(3, 4), ...arc(9, 10)] },
+    ],
+  },
+  {
+    name: "a closing side",
+    rows: [
+      { beat: 0, blocked: arc(-1, 1) },
+      { beat: 1, blocked: arc(1, 3) },
+      { beat: 2, blocked: arc(3, 5) },
+    ],
+  },
+]
+const GENTLE_BARS = 2
+
 const FOR_ONE: readonly Pattern[] = [
   {
     name: "crescents",
@@ -145,8 +172,9 @@ const KEYS: readonly Pattern[] = [
 ]
 const KEYS_FROM = 4
 
-export const patternsIn = (stage: number): readonly Pattern[] => {
-  if (stage === 0) return FOR_ONE
+/** What can come in a bar of a stage. Its first bar is 1, after the empty one. */
+export const patternsIn = (stage: number, bar: number): readonly Pattern[] => {
+  if (stage === 0) return bar <= GENTLE_BARS ? GENTLE : FOR_ONE
   if (stage === 1) return FOR_TWO
   return stage < KEYS_FROM ? FOR_THREE : [...FOR_THREE, ...KEYS]
 }
@@ -198,7 +226,7 @@ export const shapesOf = (
   )
 }
 
-const BARS = STAGE_BEATS / BAR_BEATS
+export const BARS = STAGE_BEATS / BAR_BEATS
 
 /**
  * All that comes in one stage, drawn at random. Its first bar is left empty, to get
@@ -217,7 +245,7 @@ export const drawStage = (
   const shapes: Shape[] = []
   let last: Pattern | null = null
   for (let bar = 1; bar < BARS; bar += 1) {
-    const pattern = draw(patternsIn(stage).filter((each) => each !== last))
+    const pattern = draw(patternsIn(stage, bar).filter((each) => each !== last))
     const starts =
       stageStart(stage) + bar * BAR_BEATS * stageAt(stage).beatSteps
     const turned = draw(turnsIn(stage))

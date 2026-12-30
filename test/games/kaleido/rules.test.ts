@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { TURN } from "@/src/games/kaleido/sim/circle"
+import { SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
+import { BAR_BEATS } from "@/src/games/kaleido/sim/patterns"
 import {
   AGAIN_AFTER,
   begin,
@@ -7,7 +8,7 @@ import {
   type State,
 } from "@/src/games/kaleido/sim/rules"
 import { isPast } from "@/src/games/kaleido/sim/shapes"
-import { stageStart } from "@/src/games/kaleido/sim/stages"
+import { stageAt, stageStart } from "@/src/games/kaleido/sim/stages"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { dangerIn, placesWithAWay } from "./wayThrough"
@@ -99,6 +100,21 @@ describe("a run", () => {
   it("is the same with the same seed, and another with another", () => {
     expect(begin(1)).toEqual(begin(1))
     expect(begin(1).shapes).not.toEqual(begin(2).shapes)
+  })
+
+  it("begins gently, with more than half of the circle open", () => {
+    const twoBars = stageAt(0).beatSteps * 3 * BAR_BEATS
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const rows = new Map<number, number>()
+      for (const { arrives, stones } of begin(seed).shapes) {
+        if (arrives >= twoBars) continue
+        rows.set(arrives, (rows.get(arrives) ?? 0) + stones)
+      }
+      expect(rows.size).toBeGreaterThan(2)
+      for (const stones of rows.values()) {
+        expect(stones * SECTOR).toBeLessThan(TURN / 2)
+      }
+    }
   })
 
   it("has a way through for all selves, for a minute and more", () => {

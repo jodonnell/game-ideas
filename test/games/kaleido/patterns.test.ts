@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { TURN } from "@/src/games/kaleido/sim/circle"
 import {
   BAR_BEATS,
+  BARS,
   patternsIn,
   shapesOf,
   turnsIn,
@@ -13,15 +14,18 @@ import { dangerIn, placesHit, placesWithAWay, withRoom } from "./wayThrough"
 /** From the eighth on, only the mirrors turn, and the patterns turn with them. */
 const STAGES = [0, 1, 2, 3, 4, 5, 6, 7]
 
+const ALL_BARS = Array.from({ length: BARS - 1 }, (_, i) => i + 1)
+
 /** Each pattern of a stage, each way it can come, in a bar that begins at step 0. */
-const allIn = (stage: number) =>
-  patternsIn(stage).flatMap((pattern) =>
-    turnsIn(stage).flatMap((turned) =>
-      [false, true].map((isFlipped) => ({
-        name: `${pattern.name}, turned by ${turned}${isFlipped ? ", flipped" : ""}`,
-        shapes: shapesOf(pattern, { stage, starts: 0, turned, isFlipped }),
-      })),
-    ),
+const allIn = (stage: number, bars: readonly number[]) =>
+  [...new Set(bars.flatMap((bar) => patternsIn(stage, bar)))].flatMap(
+    (pattern) =>
+      turnsIn(stage).flatMap((turned) =>
+        [false, true].map((isFlipped) => ({
+          name: `${pattern.name}, turned by ${turned}${isFlipped ? ", flipped" : ""}`,
+          shapes: shapesOf(pattern, { stage, starts: 0, turned, isFlipped }),
+        })),
+      ),
   )
 
 /** How many steps a player may be late or early in a stage, and still get through. */
@@ -34,7 +38,7 @@ const pastAt = (shapes: readonly Shape[]) => {
 }
 
 describe.each(STAGES)("the patterns of stage %i", (stage) => {
-  const all = allIn(stage)
+  const all = allIn(stage, ALL_BARS)
   const bar = BAR_BEATS * stageAt(stage).beatSteps
   // By then all that any of them has is past, so that the next one is alone.
   const to = Math.max(...all.map(({ shapes }) => pastAt(shapes)))
@@ -66,9 +70,12 @@ describe.each(STAGES)("the patterns of stage %i", (stage) => {
     expect(tight.map(({ name }) => name)).toEqual([])
   })
 
-  it("each hit who only stands still", () => {
+  it("each hit who only stands still, but for the first ones of a run", () => {
+    const last = new Set(
+      allIn(stage, ALL_BARS.slice(-1)).map(({ name }) => name),
+    )
     const harmless = patterns.filter(
-      ({ danger }) => placesHit(danger).length < TURN,
+      ({ name, danger }) => last.has(name) && placesHit(danger).length < TURN,
     )
     expect(harmless.map(({ name }) => name)).toEqual([])
   })
