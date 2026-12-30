@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest"
+import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
+import { step, type State } from "@/src/games/random-encounter/sim/rules"
+import { NO_INPUT } from "@/src/sim/input"
+import {
+  after,
+  attacking,
+  facing,
+  HEAVY,
+  push,
+  until,
+  withAnother,
+} from "./hands"
+
+const NEAR = 150
+const AWAY = push(-1)
+const isOver = ({ enemies }: State) => enemies[0].act !== "lunge"
+const lost = (before: State, now: State) =>
+  before.player.health - now.player.health
+/** Long enough for a rush, whether it lands or not */
+const RUSH = ATTACKS.lunge.windUp + ATTACKS.lunge.active + 20
+
+describe("holding away", () => {
+  it("blocks an attack from the front", () => {
+    const start = attacking(facing(NEAR))
+    expect(lost(start, after(start, NO_INPUT, RUSH))).toBe(ATTACKS.lunge.damage)
+    expect(lost(start, after(start, AWAY, RUSH))).toBe(0)
+  })
+
+  it("walks away as long as nothing is about to hit", () => {
+    const start = attacking(facing(NEAR))
+    const walked = after(start, AWAY, 10)
+    expect(walked.player.x).toBeLessThan(start.player.x)
+    expect(walked.player.act).toBe("free")
+    const blocking = until(walked, ({ player }) => player.act === "guard", AWAY)
+    expect(after(blocking, AWAY, 3).player.x).toBe(blocking.player.x)
+  })
+
+  it("turns to an attack from behind, also with someone else in front", () => {
+    const crowd = withAnother(facing(NEAR), -NEAR)
+    const walking = step(crowd, AWAY)
+    expect(walking.player.facing).toBe(-1)
+    const start = attacking(walking)
+    const now = until(start, ({ player }) => player.act === "guard", AWAY)
+    expect(now.player.facing).toBe(1)
+    expect(lost(start, after(now, AWAY, RUSH))).toBe(0)
+  })
+
+  it("covers only the side that they face", () => {
+    const both = attacking(attacking(withAnother(facing(NEAR), -NEAR), 0), 1)
+    expect(lost(both, after(both, AWAY, RUSH))).toBe(ATTACKS.lunge.damage)
+  })
+
+  it("ends as soon as they let go", () => {
+    const start = attacking(facing(NEAR))
+    const now = until(start, ({ player }) => player.act === "guard", AWAY)
+    expect(step(now, NO_INPUT).player.act).toBe("free")
+  })
+
+  it("faces the only enemy while walking away from them", () => {
+    expect(after(facing(NEAR), AWAY, 10).player.facing).toBe(1)
+  })
+})
+
+describe("being hit", () => {
+  it("leaves the player a moment in which nothing hits them", () => {
+    const start = attacking(
+      attacking(withAnother(facing(NEAR), NEAR + 90), 0),
+      1,
+    )
+    expect(lost(start, after(start, NO_INPUT, RUSH + 20))).toBe(
+      ATTACKS.lunge.damage,
+    )
+  })
+})
+
+describe("a slime", () => {
+  it("comes closer, and rushes, by itself", () => {
+    const start = { ...facing(500), calm: 0 }
+    const rushing = until(start, ({ enemies }) => enemies[0].act === "lunge")
+    expect(rushing.enemies[0].x).toBeLessThan(start.enemies[0].x)
+    expect(lost(start, after(rushing, NO_INPUT, RUSH))).toBe(
+      ATTACKS.lunge.damage,
+    )
+  })
+
+  it("can be jumped over", () => {
+    const start = attacking(facing(NEAR))
+    const waited = after(start, NO_INPUT, ATTACKS.lunge.windUp - 6)
+    const over = after(after(waited, push(0, -1), 1), NO_INPUT, RUSH)
+    expect(lost(start, over)).toBe(0)
+  })
+
+  it("is open for a heavy blow after a block", () => {
+    const start = { ...attacking(facing(NEAR)), calm: 0 }
+    const blocked = until(start, isOver, AWAY)
+    const back = until(blocked, ({ stop }) => stop === 0)
+    const hit = after(step(back, HEAVY), NO_INPUT, ATTACKS.heavy.windUp)
+    expect(hit.enemies[0].health).toBeLessThan(start.enemies[0].health)
+  })
+})

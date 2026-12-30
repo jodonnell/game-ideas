@@ -1,5 +1,12 @@
-import { BODY, type Blow } from "./attacks"
-import { attackOf, beginAct, BODIES, type Fighter, type Side } from "./fighter"
+import { BLOCK_STOP, BODY, DAZED, type Blow } from "./attacks"
+import {
+  attackOf,
+  beginAct,
+  BODIES,
+  recovering,
+  type Fighter,
+  type Side,
+} from "./fighter"
 
 const SAFE: ReadonlySet<Fighter["act"]> = new Set([
   "flung",
@@ -7,7 +14,14 @@ const SAFE: ReadonlySet<Fighter["act"]> = new Set([
   "hold",
   "held",
 ])
-const canBeHit = ({ act }: Fighter) => !SAFE.has(act)
+const canBeHit = ({ act, grace, kind }: Fighter) =>
+  !SAFE.has(act) &&
+  grace === 0 &&
+  // Who is alone against several isn't hit again before they can do something.
+  !(kind === "player" && act === "stunned")
+
+const blocks = ({ act, facing }: Fighter, way: Side) =>
+  act === "guard" && facing !== way
 
 /** How fast somebody flies, at least, to knock others over. */
 const FLYING = 4
@@ -64,6 +78,15 @@ export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => ({
   height: blow.lift > 0 ? Math.max(1, target.height) : target.height,
 })
 
+/** Whoever leaps at someone bounces off them, and is dazed by a block. */
+const bounced = (from: Fighter, isBlocked: boolean): Fighter => ({
+  ...(isBlocked
+    ? { ...beginAct(from, "stunned"), stun: DAZED }
+    : recovering(from)),
+  vx: -from.facing * 2,
+  rise: 4,
+})
+
 /** Lands every blow that reaches somebody, and says how long all stops for it. */
 export const landBlows = (fighters: readonly Fighter[]) => {
   const now = [...grab(fighters)]
@@ -86,9 +109,13 @@ export const landBlows = (fighters: readonly Fighter[]) => {
       }
       const attack = attackOf(from)
       if (!attack || from.act === "throw" || !reaches(from, to)) continue
-      now[i] = { ...from, hit: [...from.hit, to.id] }
-      now[j] = strike(to, attack, from.facing)
-      stop = Math.max(stop, attack.stop)
+      const isBlocked = blocks(to, from.facing)
+      const after = { ...from, hit: [...from.hit, to.id] }
+      now[i] = attack.leap > 0 ? bounced(after, isBlocked) : after
+      now[j] = isBlocked
+        ? { ...to, vx: (from.facing * attack.push) / 2 }
+        : strike(to, attack, from.facing)
+      stop = Math.max(stop, isBlocked ? BLOCK_STOP : attack.stop)
     }
   }
   return { fighters: now, stop }

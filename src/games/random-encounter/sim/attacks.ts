@@ -22,12 +22,20 @@ type Attack = Blow &
     /** Between which heights it hits, from their feet. */
     low: number
     high: number
+    /** How far they go in a step while it hits. */
+    dash: number
+    /** How fast they leave the floor for it. With 0, they stay on it. */
+    leap: number
   }>
 
-export type AttackName = "light" | "heavy" | "kick" | "throw"
+/** Most are done standing. */
+const STANDING = { dash: 0, leap: 0 }
+
+export type AttackName = "light" | "heavy" | "kick" | "throw" | "lunge"
 
 export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   light: {
+    ...STANDING,
     windUp: 4,
     active: 3,
     recover: 16,
@@ -41,6 +49,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     stop: 4,
   },
   heavy: {
+    ...STANDING,
     windUp: 16,
     active: 4,
     recover: 20,
@@ -55,6 +64,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   },
   // It hits until they land.
   kick: {
+    ...STANDING,
     windUp: 4,
     active: 60,
     recover: 0,
@@ -69,6 +79,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
   },
   // It grabs whom it reaches. The blow is for when they are let go.
   throw: {
+    ...STANDING,
     windUp: 5,
     active: 4,
     recover: 22,
@@ -81,7 +92,28 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     lift: 5,
     stop: 5,
   },
+  // It hits until they land.
+  lunge: {
+    windUp: 34,
+    active: 23,
+    recover: 36,
+    reach: 36,
+    low: 0,
+    high: 50,
+    damage: 12,
+    stun: 22,
+    push: 8,
+    lift: 0,
+    stop: 7,
+    dash: 14,
+    leap: 9,
+  },
 }
+
+/** For how long everything stops as a blow is blocked. */
+export const BLOCK_STOP = 6
+/** For how long a slime is dazed that ran into a block. */
+export const DAZED = 46
 
 /** What somebody who flies does to those in their way, and to themselves. */
 export const BODY: Blow = { damage: 12, stun: 0, push: 9, lift: 8, stop: 12 }

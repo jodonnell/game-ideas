@@ -1,8 +1,11 @@
 import type { GameInput } from "@/src/sim/input"
 import { MOST_LIGHTS, type AttackName } from "./attacks"
 import { beginAct, type Fighter, type Side } from "./fighter"
+import { isThreatened } from "./threat"
 
 const WALK = 5
+/** Backwards, with an eye on them */
+const WALK_BACK = 3.5
 const JUMP = 15.5
 /** A stick is pushed some way only from here on. */
 const PUSHED = 0.4
@@ -68,7 +71,7 @@ const attackFor = (
   { wish, lights }: Hands,
 ): AttackName | null => {
   if (!wish || wish.what === "jump") return null
-  if (act === "free") return height > 0 ? "kick" : wish.what
+  if (act === "free" || act === "guard") return height > 0 ? "kick" : wish.what
   // Light leads on as soon as it has landed.
   if (act !== "light" || hit.length === 0 || wish.what === "throw") return null
   return wish.what === "light" && lights >= MOST_LIGHTS ? null : wish.what
@@ -83,7 +86,8 @@ export const control = (
 ): Readonly<{ player: Fighter; hands: Hands }> => {
   const waiting = { player, hands: forgetInTime(hands) }
   const way = pushedSide(input)
-  const facing = turned(player, way, enemies)
+  const isGuarding = way !== 0 && isThreatened(player, way, enemies)
+  const facing = isGuarding ? (-way as Side) : turned(player, way, enemies)
   // Whoever is held is thrown the way that is pushed.
   if (player.act === "hold" && way !== 0) {
     return { ...waiting, player: { ...player, facing: way } }
@@ -97,13 +101,19 @@ export const control = (
       hands: { ...hands, wish: null, lights: isNext ? hands.lights + 1 : 1 },
     }
   }
-  if (player.act !== "free" || player.height > 0) return waiting
+  const isFree = player.act === "free" || player.act === "guard"
+  if (!isFree || player.height > 0) return waiting
   const isJumping = hands.wish?.what === "jump"
+  if (isGuarding && !isJumping) {
+    const guard = player.act === "guard" ? player : beginAct(player, "guard")
+    return { ...waiting, player: { ...guard, facing, vx: 0 } }
+  }
   return {
     player: {
       ...player,
+      act: "free",
       facing,
-      vx: way * WALK,
+      vx: way * (way === facing ? WALK : WALK_BACK),
       rise: isJumping ? JUMP : 0,
     },
     hands: isJumping ? { ...hands, wish: null } : waiting.hands,

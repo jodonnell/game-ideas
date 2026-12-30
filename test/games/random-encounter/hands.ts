@@ -1,4 +1,4 @@
-import { newFighter } from "@/src/games/random-encounter/sim/fighter"
+import { beginAct, newFighter } from "@/src/games/random-encounter/sim/fighter"
 import { begin, step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 
@@ -35,8 +35,16 @@ export const HEAVY: GameInput = { ...NO_INPUT, secondary: PRESSED }
 export const facing = (distance: number): State => {
   const start = begin(1)
   const slime = newFighter("slime", 1, start.player.x + distance, -1)
-  return { ...start, enemies: [slime] }
+  return { ...start, calm: Infinity, enemies: [slime] }
 }
+
+/** The same, but the one enemy attacks now, and nobody else does. */
+export const attacking = (state: State, who = 0): State => ({
+  ...state,
+  enemies: state.enemies.map((each, i) =>
+    i === who ? beginAct(each, "lunge") : each,
+  ),
+})
 
 /** Presses once, and steps on until the player is free again. */
 export const doMove = (state: State, input: GameInput) =>
