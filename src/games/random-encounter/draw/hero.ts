@@ -23,8 +23,8 @@ const BACK = 32
 
 /** Which of the light blows it is: they change hands, and the last one rises. */
 const LIGHTS: readonly Partial<Pose>[] = [
-  { handX: 84, handY: 66, handBackX: 0, handBackY: 60, lean: 0.3 },
-  { handX: -4, handY: 58, handBackX: 88, handBackY: 64, lean: 0.42 },
+  { handX: 88, handY: 52, handBackX: 0, handBackY: 60, lean: 0.3 },
+  { handX: -4, handY: 58, handBackX: 92, handBackY: 50, lean: 0.42 },
   { handX: 70, handY: 98, handBackX: -10, handBackY: 44, lean: 0.02, hipY: 46 },
 ]
 

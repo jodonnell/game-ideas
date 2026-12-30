@@ -175,6 +175,16 @@ const drawLooseShield = (g: Graphics, bit: Bit, alpha: number) => {
   })
   g.poly(points).stroke({ width: 10, color: "#15121f", alpha, join: "round" })
   g.poly(points).fill({ color: "#e0a83a", alpha })
+  // The same cross as on his arm
+  for (const [across, down] of [
+    [0, 26],
+    [11, 0],
+  ]) {
+    const [dx, dy] = [across * cos - down * sin, across * sin + down * cos]
+    g.moveTo(x - dx, y - dy)
+      .lineTo(x + dx, y + dy)
+      .stroke({ width: 5, color: "#fff0c2", alpha, cap: "round" })
+  }
 }
 
 const TURNS = 12

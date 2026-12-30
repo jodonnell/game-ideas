@@ -95,7 +95,7 @@ export type Landing = Readonly<{
   isBlocked: boolean
 }>
 
-/** Where one's blow lands: at the near side of the other, chest-high. */
+/** Where one's blow lands: in the middle of the other, chest-high. */
 const landing = (
   how: Landing["how"],
   by: number,
@@ -103,9 +103,9 @@ const landing = (
   way: Side,
   isBlocked = false,
 ): Landing => {
-  const { half, tall } = BODIES[to.kind]
+  const { tall } = BODIES[to.kind]
   const height = to.height + tall * 0.6
-  return { how, by, on: to.id, x: to.x - way * half, height, way, isBlocked }
+  return { how, by, on: to.id, x: to.x, height, way, isBlocked }
 }
 
 /** Somebody after a blow that drives them the given way. */

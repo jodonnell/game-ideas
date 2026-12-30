@@ -23,7 +23,7 @@ export const createReactions = (
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
       SOUNDS.block()
-      numbers.say("Blocked", x, y - 74, "#9fe8ff")
+      numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
       return
     }
     if (how === "body") {
@@ -107,9 +107,11 @@ export const createReactions = (
     const lost = was.health - now.health
     // The blow that beats somebody takes only what was left: that needs no number.
     if (lost > 0 && now.health > 0) {
-      const y = -now.height - BODIES[now.kind].tall - 32
+      const y = -now.height - BODIES[now.kind].tall
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
-      numbers.lost(now.id, lost, now.x, y, color)
+      // Aside, on the way the blow went, so that no mark is hidden by it
+      const way = Math.sign(now.vx) || -now.facing
+      numbers.lost(now.id, lost, now.x + way * 62, y, color)
     }
     if (was.height > 0 && now.height === 0) {
       const isFall = now.act === "down"
