@@ -1,6 +1,6 @@
 module.exports = {
-  appId: "com.jacobodonnell.noname",
-  productName: "noname",
+  appId: "com.jacobodonnell.game-ideas",
+  productName: "Game Ideas",
   directories: {
     output: "release",
     buildResources: "assets",

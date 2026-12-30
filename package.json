@@ -1,7 +1,7 @@
 {
-  "name": "noname",
+  "name": "game-ideas",
   "version": "0.0.1",
-  "description": "",
+  "description": "Small games to try out ideas",
   "scripts": {
     "test": "vitest run",
     "prettier": "prettier -w \"{src,test,e2e}/**/*.ts\" \"*.ts\"",
