@@ -6,7 +6,6 @@ import {
   lakeAt,
   lakeBeside,
   neighbour,
-  opposite,
   SIDES,
 } from "./ground"
 import { put, freeSide, type Things } from "./turning"
@@ -42,9 +41,8 @@ export const clicked = (things: Things, cell: number): Thing => {
     return { ...thing, to: freeSide(EMPTY.things, cell, turned) }
   }
   const paint = lakeBeside(cell)
-  if (!paint) return mixer(freeSide(things, cell, "right"))
-  const shore = SIDES.find((side) => lakeAt(neighbour(cell, side) ?? cell))
-  return pump(paint, freeSide(things, cell, opposite(shore ?? "left")))
+  const to = freeSide(things, cell, "right")
+  return paint ? pump(paint, to) : mixer(to)
 }
 
 export const click = (things: Things, cell: number): Things => {

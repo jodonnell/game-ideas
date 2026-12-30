@@ -105,6 +105,14 @@ describe("a click", () => {
     expect(read(pulled, low)).toBe(read(state, low))
   })
 
+  it("points a pump to the picture, wherever that is not into a lake", () => {
+    const shores = cells.filter((cell) => isLand(cell) && lakeBeside(cell))
+    for (const cell of shores) {
+      const isWet = wetSides(cell).includes("right")
+      expect(read(click(START, cell), cell) === "pump right").toBe(!isWet)
+    }
+  })
+
   it("puts a mixer on open land", () => {
     expect(read(click(START, A), A)).toBe("mixer right")
   })
