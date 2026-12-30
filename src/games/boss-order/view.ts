@@ -136,21 +136,21 @@ export const createView = (field: Container): View<State> => {
       sounds.play(isInEye ? "eyeHit" : "hit")
       if (isInEye) {
         const eye = { x: now.boss.x, y: eyeHeight(before.boss) }
-        shakeBy(0.4)
+        shakeBy(0.55)
         sparks.burst({
           ...eye,
-          count: 12,
-          speed: 15,
-          size: 12,
-          life: 26,
-          color: COLORS.eye,
+          count: 26,
+          speed: 21,
+          size: 14,
+          life: 34,
+          color: COLORS.playerLight,
         })
         sparks.ring({
           ...eye,
           life: 14,
-          size: 130,
-          color: COLORS.eye,
-          width: 14,
+          size: 170,
+          color: COLORS.player,
+          width: 22,
         })
       }
       const angle = direction > 0 ? Math.PI : 0

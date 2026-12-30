@@ -38,6 +38,9 @@ export const createHud = () => {
   /** What was just lost is seen for a moment. */
   let lost: number = BOSS.health
   let shownHealth = 0
+  let healthBefore: number = BOSS.health
+  /** Lights up as it loses much at once: from 1 down to 0. */
+  let struck = 0
 
   return {
     view,
@@ -45,6 +48,8 @@ export const createHud = () => {
       const { boss, stepsOver } = state
       if (outcome(state) !== null) show(band, Math.min(0.85, band.alpha + 0.08))
       if (boss.health === 0) show(status, Math.max(0, 1 - stepsOver / 60))
+      struck = healthBefore - boss.health > 1 ? 1 : Math.max(0, struck - 0.05)
+      healthBefore = boss.health
       lost = Math.max(boss.health, lost - 0.35)
       if (boss.act !== "enter" || boss.stepsLeft < 40) {
         shownHealth = Math.min(1, shownHealth + 0.03)
@@ -59,6 +64,7 @@ export const createHud = () => {
         bars
           .roundRect(BAR.x - 4, BAR.y - 4, BAR.width + 8, BAR.height + 8, 6)
           .fill(COLORS.outline)
+          .stroke({ color: COLORS.player, width: 5, alpha: struck })
           .rect(BAR.x, BAR.y, wide(lost), BAR.height)
           .fill(COLORS.white)
           .rect(BAR.x, BAR.y, wide(boss.health), BAR.height)
