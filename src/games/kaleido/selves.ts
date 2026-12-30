@@ -80,6 +80,26 @@ export const drawShades = (graphics: Graphics, stars: readonly Star[]) => {
   }
 }
 
+/**
+ * A ring of light opens around each new self, so that one is seen to come even where
+ * the player is in front of it. `part` is how much of that is over.
+ */
+export const drawBirths = (
+  graphics: Graphics,
+  stars: readonly Star[],
+  part: number,
+) => {
+  if (part >= 1) return
+  const opened = 1 - (1 - part) ** 3
+  for (const { point } of stars) {
+    graphics.circle(point.x, point.y, 24 + 66 * opened).stroke({
+      width: 9 * (1 - part),
+      color: "#8fe9ff",
+      alpha: 1 - part,
+    })
+  }
+}
+
 /** Shows which of the selves is steered. */
 export const createMark = () =>
   new Graphics()

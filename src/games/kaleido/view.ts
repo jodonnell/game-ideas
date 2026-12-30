@@ -10,6 +10,7 @@ import { angleOf, pointAt } from "./polar"
 import {
   createMark,
   createStars,
+  drawBirths,
   drawShades,
   drawWakes,
   onCircle,
@@ -266,10 +267,10 @@ export const createView = (field: Container): View<State> => {
           ? next.map((to, i) => onTheWay(here[i + 1] ?? here[0], to, part))
           : here.filter((_, i) => i === now.hit?.self),
       )
-      mark.visible = stage > 0
       mark.position.copyFrom(pointAt(angleOf(place), ORBIT))
       wakes.clear()
       drawShades(wakes, real)
+      if (!now.hit && stage > 0) drawBirths(wakes, here.slice(1), beat / 2)
       if (!now.hit) {
         const way = [...trail.slice(0, -1), place]
         drawWakes(
