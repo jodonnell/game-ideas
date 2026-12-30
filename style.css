@@ -1,4 +1,69 @@
-body {
-  margin: 0;
+@font-face {
+  font-family: "Open Sans";
+  src: url("./assets/fonts/OpenSans-Medium.ttf");
 }
 
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #0b0b10;
+  color: #f2efe6;
+  font-family: "Open Sans", sans-serif;
+}
+
+canvas {
+  display: block;
+}
+
+.menu {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8vh max(24px, calc(50vw - 320px));
+}
+
+.menu a {
+  display: block;
+  padding: 14px 18px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.menu a:hover,
+.menu a:focus {
+  background: #23232e;
+  outline: none;
+}
+
+.menu strong {
+  display: block;
+  font-size: 22px;
+}
+
+.menu span {
+  opacity: 0.7;
+}
+
+.caption {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.caption p {
+  margin: auto 0 12px;
+  font-size: 14px;
+  opacity: 0.6;
+}
+
+.caption .outcome {
+  margin: 30vh 0 0;
+  font-size: 44px;
+  opacity: 1;
+}
