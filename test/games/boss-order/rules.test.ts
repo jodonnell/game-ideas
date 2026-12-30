@@ -8,6 +8,7 @@ import {
   PLAYER,
 } from "@/src/games/boss-order/sim/player"
 import { BOSS } from "@/src/games/boss-order/sim/boss"
+import { bulletFrom } from "@/src/games/boss-order/sim/bullets"
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
@@ -71,6 +72,17 @@ describe("falling", () => {
     const above = at(alone(), x + width / 2, y - 50)
     expect(after(above, NO_INPUT, LONG).player.y).toBe(y)
   })
+
+  it.each(PLATFORMS)(
+    "ends there too with only one foot over it, at $x, $y",
+    ({ x, y, width }) => {
+      const over = PLAYER.width / 4
+      for (const edge of [x - over, x + width + over]) {
+        const above = at(alone(), edge, y - 50)
+        expect(after(above, NO_INPUT, LONG).player.y).toBe(y)
+      }
+    },
+  )
 
   it("goes on through a platform while down is held", () => {
     const [{ x, y, width }] = PLATFORMS
@@ -188,6 +200,15 @@ describe("shooting", () => {
     expect(next.bullets[0].x).toBeLessThan(fired.bullets[0].x)
     expect(next.bullets[0].y).toBe(fired.bullets[0].y)
     expect(after(fired, NO_INPUT, LONG).bullets).toHaveLength(0)
+  })
+
+  it("sends it from in front of the player, to either side", () => {
+    const { player } = alone()
+    for (const facing of [1, -1] as const) {
+      const bullet = bulletFrom({ ...player, facing })
+      const ahead = (bullet.x - player.x) * facing
+      expect(ahead).toBeGreaterThan(PLAYER.width / 2)
+    }
   })
 
   it("hurts the boss, and uses the bullet up", () => {

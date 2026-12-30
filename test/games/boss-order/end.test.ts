@@ -46,7 +46,10 @@ describe("the end", () => {
   it("is seen before it is told", () => {
     const over = untilOver(nearlyWon(), shoot)
     expect(over.stopped).toBe(STOP_STEPS.end)
-    expect(outcome(after(over, NO_INPUT, STOP_STEPS.end))).toBeNull()
+    const seen = after(over, NO_INPUT, STOP_STEPS.end)
+    expect(seen.stepsOver).toBe(0)
+    expect(outcome(seen)).toBeNull()
+    expect(step(seen, NO_INPUT).stepsOver).toBe(1)
   })
 
   it("leaves nothing for a beaten player to do", () => {

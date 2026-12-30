@@ -5,6 +5,9 @@ import {
   boundMarks,
   EYE,
   eyeHeight,
+  hasBounced,
+  hasCrashed,
+  hasEntered,
   isAngry,
   LEAP_HANG_STEPS,
   peeksFor,
@@ -377,6 +380,20 @@ describe("the boss below half its health", () => {
       landings.forEach((x, i) => expect(x).toBeCloseTo(marks[i]))
     })
 
+    it("is seen to crash into each wall, and to touch the floor", () => {
+      let boss = about("roll", low).boss
+      const crashes: number[] = []
+      let bounces = 0
+      while (boss.act !== "rest") {
+        const next = stepBoss(boss, 0)
+        if (hasCrashed(boss, next)) crashes.push(next.x)
+        if (hasBounced(boss)) bounces += 1
+        boss = next
+      }
+      expect(crashes).toEqual([BOSS.reach, FIELD.width - BOSS.reach])
+      expect(bounces).toBe(boundMarks(boss).length)
+    })
+
     it("goes over whoever stays between two marks", () => {
       const [one, two] = boundMarks(back().boss)
       const start = standing((one + two) / 2)
@@ -469,12 +486,15 @@ describe("coming in", () => {
     let now = begin(1)
     expect(now.boss.y).toBeLessThan(-BOSS.reach)
     let height = now.boss.y
+    const entered: number[] = []
     while (now.boss.act === "enter") {
+      const before = now.boss
       now = step(now, NO_INPUT)
+      if (hasEntered(before, now.boss)) entered.push(now.boss.y)
       expect(now.boss.y).toBeGreaterThanOrEqual(height)
       height = now.boss.y
     }
-    expect(height).toBe(FLOOR - BOSS.reach)
+    expect(entered).toEqual([FLOOR - BOSS.reach])
     expect(now.player.health).toBe(PLAYER.health)
   })
 

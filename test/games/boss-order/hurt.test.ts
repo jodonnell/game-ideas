@@ -43,6 +43,16 @@ describe("being hurt", () => {
     expect(now.player.health).toBe(PLAYER.health)
   })
 
+  it.each([-1, 1])("happens as soon as they touch, on side %i", (side) => {
+    const { boss, player } = touching()
+    const x = boss.x + side * (BOSS.hurts + HURT.reach - 1)
+    for (const y of [boss.y + HURT.top - 1, boss.y + HURT.bottom + 1]) {
+      const beside = { ...player, x, y }
+      const now = step({ ...touching(), player: beside }, NO_INPUT)
+      expect(now.player.health).toBe(PLAYER.health - 1)
+    }
+  })
+
   it("throws them up, but isn't a jump", () => {
     const start = touching()
     const hurt = step(start, NO_INPUT)
