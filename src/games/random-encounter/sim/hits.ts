@@ -29,6 +29,8 @@ const FLYING = 4
 const isFlying = ({ act, kind, vx }: Fighter) =>
   kind !== "player" && act === "flung" && Math.abs(vx) >= FLYING
 
+const LAST_LIFT = 7
+
 /** Whether one's body is in the other's. */
 const touches = (one: Fighter, other: Fighter): boolean => {
   const [a, b] = [BODIES[one.kind], BODIES[other.kind]]
@@ -69,16 +71,21 @@ const grab = (fighters: readonly Fighter[]): readonly Fighter[] => {
 }
 
 /** Somebody after a blow that drives them the given way. */
-export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => ({
-  ...beginAct(target, blow.lift > 0 ? "flung" : "stunned"),
-  health: Math.max(0, target.health - blow.damage),
-  stun: blow.stun,
-  hasShield: target.hasShield && blow.lift === 0,
-  vx: way * blow.push,
-  rise: blow.lift,
-  // Off the floor at once, so that they don't land before they fly
-  height: blow.lift > 0 ? Math.max(1, target.height) : target.height,
-})
+export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => {
+  const health = Math.max(0, target.health - blow.damage)
+  // The last blow knocks anybody off their feet.
+  const lift = health > 0 ? blow.lift : Math.max(LAST_LIFT, blow.lift)
+  return {
+    ...beginAct(target, lift > 0 ? "flung" : "stunned"),
+    health,
+    stun: blow.stun,
+    hasShield: target.hasShield && lift === 0,
+    vx: way * blow.push,
+    rise: lift,
+    // Off the floor at once, so that they don't land before they fly
+    height: lift > 0 ? Math.max(1, target.height) : target.height,
+  }
+}
 
 /** What comes of a blow for somebody who may block it. */
 const strikeOrBlock = (target: Fighter, blow: Blow, way: Side) =>

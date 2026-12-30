@@ -110,7 +110,8 @@ const stepsOf = (fighter: Fighter): number => {
   const attack = attackOf(fighter)
   if (attack) return attack.windUp + attack.active + attack.recover
   if (fighter.act === "stunned") return fighter.stun
-  if (fighter.act === "down") return DOWN_STEPS
+  // Whoever is beaten stays down.
+  if (fighter.act === "down") return fighter.health > 0 ? DOWN_STEPS : Infinity
   if (fighter.act === "letGo") return LET_GO_STEPS
   return Infinity
 }

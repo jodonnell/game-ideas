@@ -1,19 +1,36 @@
 import { FIELD } from "@/src/sim/field"
 import type { GameInput } from "@/src/sim/input"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { seedRandom } from "@/src/sim/random"
 import { keepApart } from "./apart"
 import { decide } from "./enemies"
-import { moveOn, newFighter, type Fighter } from "./fighter"
+import { BODIES, moveOn, newFighter, type Fighter } from "./fighter"
+import { enemiesFor, LAST_FIGHT } from "./fights"
 import { landBlows, landShots } from "./hits"
 import { holdOrThrow } from "./holding"
 import { control, IDLE_HANDS, readHands, type Hands } from "./player"
 import { flyOn, type Shot } from "./shots"
+
+/** How long the enemies wait as a fight begins. */
+const CALM = 70
+/** How long it is from the end of a fight to the next, or to the outcome. */
+const AFTERWARDS = 110
+/** Everything stops for longer as the last blow of a fight lands. */
+const LAST_STOP = 26
+/** How much health is given back between two fights. */
+const GIVEN_BACK = 25
 
 export type State = Readonly<{
   player: Fighter
   hands: Hands
   enemies: readonly Fighter[]
   shots: readonly Shot[]
+  /** Which of the fights it is, from 0. */
+  fight: number
+  /** For how many steps it has been decided. While it isn't, 0. */
+  decided: number
+  /** How many steps it took until now, or until all was decided. */
+  time: number
   /** For how many steps more everything stops, as a blow has landed. */
   stop: number
   /** For how many steps more the enemies wait for the player to be ready. */
@@ -24,35 +41,53 @@ export type State = Readonly<{
 export const begin = (seed: number): State => ({
   player: newFighter("player", 0, FIELD.width / 2, 1),
   hands: IDLE_HANDS,
-  enemies: [],
   shots: [],
+  fight: 0,
+  decided: 0,
+  time: 0,
   stop: 0,
-  calm: 0,
-  random: seedRandom(seed),
+  calm: CALM,
+  ...enemiesFor(0, seedRandom(seed)),
 })
 
-export const step = (state: State, input: GameInput): State => {
-  const read = readHands(state.hands, input)
-  if (state.stop > 0) return { ...state, hands: read, stop: state.stop - 1 }
+const isStanding = ({ health }: Fighter) => health > 0
+const isDecided = ({ player, enemies }: State) =>
+  !isStanding(player) || !enemies.some(isStanding)
 
-  const { player, hands } = control(
-    state.player,
-    read,
-    input,
-    state.enemies,
-    state.shots,
-  )
+const nextFight = (state: State): State => {
+  const fight = state.fight + 1
+  const health = state.player.health + GIVEN_BACK
+  return {
+    ...state,
+    player: {
+      ...newFighter("player", 0, FIELD.width / 2, 1),
+      health: Math.min(BODIES.player.health, health),
+    },
+    shots: [],
+    fight,
+    decided: 0,
+    calm: CALM,
+    ...enemiesFor(fight, state.random),
+  }
+}
+
+/** Moves everyone on, and lands their blows. */
+const fightOn = (state: State, input: GameInput, hands: Hands): State => {
+  const { shots } = state
+  const standing = state.enemies.filter(isStanding)
+  const next = control(state.player, hands, input, standing, shots)
   const { enemies: ready, random } =
     state.calm > 0
       ? state
-      : decide(state.enemies, state.shots, player, state.random)
-  const moved = keepApart(holdOrThrow([player, ...ready].map(moveOn)))
+      : decide(state.enemies, shots, next.player, state.random)
+  const moved = keepApart(holdOrThrow([next.player, ...ready].map(moveOn)))
   const blows = landBlows(moved)
-  const landed = landShots(blows.fighters, flyOn(state.shots, moved))
-  const [nextPlayer, ...enemies] = landed.fighters
+  const landed = landShots(blows.fighters, flyOn(shots, moved))
+  const [player, ...enemies] = landed.fighters
   return {
-    player: nextPlayer,
-    hands,
+    ...state,
+    player,
+    hands: next.hands,
     enemies,
     shots: landed.shots,
     stop: Math.max(blows.stop, landed.stop),
@@ -61,4 +96,27 @@ export const step = (state: State, input: GameInput): State => {
   }
 }
 
-export const outcome = (_state: State): string | null => null
+export const step = (state: State, input: GameInput): State => {
+  const wasDecided = isDecided(state)
+  const time = state.time + (wasDecided ? 0 : 1)
+  const hands = readHands(state.hands, input)
+  if (state.stop > 0) return { ...state, hands, time, stop: state.stop - 1 }
+
+  const next = { ...fightOn(state, input, hands), time }
+  if (!isDecided(next)) return next
+  if (!wasDecided) return { ...next, decided: 1, shots: [], stop: LAST_STOP }
+  const isMore = isStanding(next.player) && next.fight < LAST_FIGHT
+  return isMore && next.decided >= AFTERWARDS
+    ? nextFight(next)
+    : { ...next, decided: next.decided + 1 }
+}
+
+export const outcome = (state: State): string | null => {
+  const { player, fight, decided, time } = state
+  if (decided < AFTERWARDS / 2) return null
+  const seconds = (time / STEPS_PER_SECOND).toFixed(1)
+  if (!isStanding(player)) {
+    return `Beaten in fight ${fight + 1}, after ${seconds} seconds`
+  }
+  return fight === LAST_FIGHT ? `All three won, in ${seconds} seconds` : null
+}
