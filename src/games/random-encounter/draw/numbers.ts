@@ -1,11 +1,8 @@
 import type { Container, Text } from "pixi.js"
-import { FIELD } from "@/src/sim/field"
-import { createText, createWords } from "./words"
+import { createText, createWords, inPicture } from "./words"
 
 const MOST = 8
 const LIFE = 44
-/** Nothing is said farther out than this, where it would be cut off. */
-const EDGE = 300
 /** Blows that follow within this time are added up. */
 const ROW = 40
 
@@ -51,7 +48,7 @@ export const createNumbers = (parent: Container) => {
       const known = notes.find((each) => each.who === who && each.age < ROW)
       const sum = (known?.sum ?? 0) + amount
       const size = Math.min(1.5, 0.6 + sum / 40)
-      const inside = Math.max(EDGE, Math.min(FIELD.width - EDGE, x))
+      const inside = inPicture(x)
       const place = { who, sum, x: inside, y, size }
       show(known ?? newest(), String(sum), color, place)
     },
@@ -60,7 +57,7 @@ export const createNumbers = (parent: Container) => {
       const known = notes.find(
         ({ text, age }) => text.text === words && age < LIFE,
       )
-      const inside = Math.max(EDGE, Math.min(FIELD.width - EDGE, x))
+      const inside = inPicture(x)
       const place = { who: -1, sum: 0, x: inside, y, size }
       show(known ?? newest(), words, color, place)
     },

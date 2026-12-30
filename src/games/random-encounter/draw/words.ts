@@ -1,6 +1,12 @@
 import { Container, Text } from "pixi.js"
+import { FIELD } from "@/src/sim/field"
 
 const FONT = "Open Sans"
+
+/** Nothing is said farther out than this, where it would be cut off. */
+const EDGE = 300
+export const inPicture = (x: number): number =>
+  Math.max(EDGE, Math.min(FIELD.width - EDGE, x))
 
 /** Words with a dark line around them, to be read over anything. */
 export const createText = (size: number, color: string): Text => {

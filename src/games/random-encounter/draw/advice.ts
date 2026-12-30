@@ -2,9 +2,9 @@ import type { Container } from "pixi.js"
 import { ATTACKS } from "../sim/attacks"
 import { BODIES, type Fighter } from "../sim/fighter"
 import type { State } from "../sim/rules"
-import { createText, createWords } from "./words"
+import { createText, createWords, inPicture } from "./words"
 
-/** Around whom it is worth saying how to get past a shield */
+/** From how near it is worth saying how to get past a shield */
 const NEAR = 170
 
 const isComing = ({ act, since, x, facing }: Fighter, player: Fighter) =>
@@ -32,7 +32,10 @@ export const createAdvice = (parent: Container) => {
       return { words: `Hold ${key} to block`, over: player, aside }
     }
     const knight = enemies.find(
-      ({ hasShield, x }) => hasShield && Math.abs(x - player.x) < NEAR,
+      ({ hasShield, x }) =>
+        hasShield &&
+        Math.abs(x - player.x) < NEAR &&
+        (x - player.x) * player.facing > 0,
     )
     if (!knight || attacker || hasThrown) return null
     return { words: "Throw him!", over: knight, aside: 0 }
@@ -51,7 +54,10 @@ export const createAdvice = (parent: Container) => {
       const { words, over, aside } = advice
       const at = fighters.find(({ id }) => id === over.id) ?? over
       if (text.text !== words) text.text = words
-      text.position.set(at.x + aside, -at.height - BODIES[at.kind].tall - 62)
+      text.position.set(
+        inPicture(at.x + aside),
+        -at.height - BODIES[at.kind].tall - 62,
+      )
     },
   }
 }
