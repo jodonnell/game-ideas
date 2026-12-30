@@ -14,6 +14,7 @@ import {
   stepBoss,
   type Boss,
 } from "./boss"
+import { FLOOR } from "./arena"
 import { bulletFrom, flyOn, type Bullet } from "./bullets"
 import {
   FIRE_STEPS,
@@ -113,7 +114,9 @@ const strike = (state: State): State => {
 /** Without a player to fight, the boss begins nothing more. */
 const moveBoss = (state: State, playerX: number | null): State => {
   const isBeaten = state.boss.health === 0
-  const boss = isBeaten ? state.boss : stepBoss(state.boss, playerX)
+  const { y, isStanding } = state.player
+  const isUp = isStanding && y < FLOOR
+  const boss = isBeaten ? state.boss : stepBoss(state.boss, playerX, isUp)
   const waves = runOn(state.waves)
   const stones = fallOn(state.stones)
   return {

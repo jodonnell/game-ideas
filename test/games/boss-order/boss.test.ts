@@ -329,6 +329,28 @@ describe("the order of its attacks", () => {
     }
   })
 
+  it("doesn't roll below whoever stands on a platform, if it can help it", () => {
+    const chosen = (seed: number, isUp: boolean) => {
+      let { boss } = begun(seed)
+      boss = { ...boss, attack: "stones" }
+      while (boss.act !== "sign") boss = stepBoss(boss, FIELD.width / 2, isUp)
+      return boss.attack
+    }
+    const seeds = Array.from({ length: 20 }, (_, i) => i + 1)
+    expect(seeds.map((seed) => chosen(seed, false))).toContain("roll")
+    expect(seeds.map((seed) => chosen(seed, true))).not.toContain("roll")
+  })
+
+  it("sees whether the player is on a platform as it chooses", () => {
+    const [{ x, y, width }] = PLATFORMS
+    for (let seed = 1; seed <= 10; seed += 1) {
+      let now = begun(seed)
+      now = { ...now, player: { ...now.player, x: x + width / 2, y } }
+      while (now.boss.act !== "sign") now = step(now, NO_INPUT)
+      expect(now.boss.attack).not.toBe("roll")
+    }
+  })
+
   it("has each of them early on", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       expect(new Set(firstAttacks(seed, 4)).size).toBe(3)
@@ -365,6 +387,7 @@ describe("the boss below half its health", () => {
   it.each(ATTACKS)("does two before it rests, after its %s any", (first) => {
     expect(signs(about(first))).toHaveLength(1)
     for (const second of ATTACKS) {
+      if (first === "stones" && second === first) continue
       const both = signs(aboutPair(first, second))
       expect(both.map((each) => each.attack)).toEqual([first, second])
       expect(both[1].stepsLeft).toBeGreaterThan(0)
@@ -467,16 +490,11 @@ describe("the boss below half its health", () => {
     expect(falling(BOSS.health / 4)).toBe(COLUMNS / 2)
   })
 
-  it("never marks all the floor by more stones while the first fall", () => {
+  it("never lets stones follow stones", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
-      const [, second] = signs(about("stones", BOSS.health / 4, seed))
+      const [, second] = signs(about("stones", low, seed))
       expect(second.attack).not.toBe("stones")
     }
-  })
-
-  it("brings down the second stones where the first didn't fall", () => {
-    const [first, second] = signs(aboutPair("stones", "stones"))
-    expect(second.marksOdd).toBe(!first.marksOdd)
   })
 
   it("is shorter between its attacks", () => {

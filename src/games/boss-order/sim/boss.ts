@@ -161,7 +161,7 @@ const enter = (boss: Boss): Boss => {
   return { ...boss, y, stepsLeft, act: stepsLeft === 0 ? "rest" : "enter" }
 }
 
-/** The other way than the first time, or into the columns that were free. */
+/** The other way than the first time. */
 const beginAgain = (boss: Boss): Boss => ({
   ...boss,
   act: "sign",
@@ -169,7 +169,6 @@ const beginAgain = (boss: Boss): Boss => ({
   isAgain: true,
   stepsLeft: signSteps({ ...boss, isAgain: true }),
   facing: boss.facing === 1 ? -1 : 1,
-  marksOdd: !boss.marksOdd,
 })
 
 const rest = (boss: Boss): Boss => ({
@@ -204,10 +203,15 @@ const aim = (boss: Boss, playerX: number): Boss => ({
   target: betweenWalls(playerX, BOSS.reach),
 })
 
-/** Each once, in any order, and then all of them again. Never one twice. */
-const chooseAttack = (boss: Boss): Boss => {
+/**
+ * Each once, in any order, and then all of them again. Never one twice, and no
+ * roll below a player who is up on a platform if there is anything else.
+ */
+const chooseAttack = (boss: Boss, isUp: boolean): Boss => {
   const left = boss.toCome.length > 0 ? boss.toCome : ALL_ATTACKS
-  const choice = left.filter((each) => each !== boss.attack)
+  const others = left.filter((each) => each !== boss.attack)
+  const useful = others.filter((each) => !isUp || each !== "roll")
+  const choice = useful.length > 0 ? useful : others
   const { value, random } = randomBelow(boss.random, choice.length)
   const attack = choice[value]
   const toCome = left.filter((each) => each !== attack)
@@ -226,16 +230,13 @@ const beginSign = (boss: Boss, playerX: number): Boss => {
   }
 }
 
-/** About to break, it doesn't wait until its stones have fallen. */
-const isHasty = (boss: Boss) => boss.attack === "stones" && isBreaking(boss)
-
-/** The same again as often as another, so that one has to watch for it. */
-const follow = (boss: Boss, playerX: number): Boss => {
+/** The same again as often as another, but for stones: twice, they are dull. */
+const follow = (boss: Boss, playerX: number, isUp: boolean): Boss => {
   const { value, random } = randomBelow(boss.random, 2)
   const next = { ...boss, random }
-  return value === 0 && !isHasty(boss)
+  return value === 0 && boss.attack !== "stones"
     ? beginAgain(next)
-    : { ...beginSign(chooseAttack(next), playerX), isSecond: true }
+    : { ...beginSign(chooseAttack(next, isUp), playerX), isSecond: true }
 }
 
 const roll = (boss: Boss): Boss => {
@@ -305,7 +306,9 @@ const attack = (boss: Boss): Boss => {
 
 const attackSteps = (boss: Boss) => {
   if (boss.attack === null) return 0
-  return isHasty(boss) ? HASTY_STONES_STEPS : ATTACK_STEPS[boss.attack]
+  // About to break, it doesn't wait until its stones have fallen.
+  const isHasty = boss.attack === "stones" && isBreaking(boss)
+  return isHasty ? HASTY_STONES_STEPS : ATTACK_STEPS[boss.attack]
 }
 
 const beginAttack = (boss: Boss): Boss => ({
@@ -316,19 +319,26 @@ const beginAttack = (boss: Boss): Boss => ({
 })
 
 /** What it does next. It begins nothing if there is no player to fight. */
-export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
+export const stepBoss = (
+  boss: Boss,
+  playerX: number | null,
+  /** The player is on a platform. */
+  isUp = false,
+): Boss => {
   if (boss.act === "enter") return enter(boss)
   if (boss.act === "attack") {
     const next = attack(boss)
     const isDone = boss.isSecond || !isAngry(next)
     return playerX === null || next.act === "attack" || isDone
       ? next
-      : follow(next, playerX)
+      : follow(next, playerX, isUp)
   }
   if (playerX === null) return boss.act === "sign" ? rest(boss) : boss
   const goesOn = { ...boss, stepsLeft: boss.stepsLeft - 1 }
   if (boss.act === "rest") {
-    return boss.stepsLeft > 0 ? goesOn : beginSign(chooseAttack(boss), playerX)
+    return boss.stepsLeft > 0
+      ? goesOn
+      : beginSign(chooseAttack(boss, isUp), playerX)
   }
   return boss.stepsLeft > 0
     ? aim(goesOn, playerX)
