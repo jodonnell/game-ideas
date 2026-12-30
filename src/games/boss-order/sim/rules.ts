@@ -8,6 +8,7 @@ import {
   hasSlammed,
   isAngry,
   isInBoss,
+  peeksFor,
   loseHealth,
   newBoss,
   stepBoss,
@@ -39,6 +40,8 @@ export type State = Readonly<{
   stopped: number
   /** How long ago the fight ended. */
   stepsOver: number
+  /** Whether the player did anything yet. */
+  hasPlayed: boolean
   player: Player
   boss: Boss
   bullets: readonly Bullet[]
@@ -51,6 +54,7 @@ export const begin = (seed: number, isNew = false): State => ({
   steps: 0,
   stopped: 0,
   stepsOver: 0,
+  hasPlayed: false,
   player: newPlayer(FIELD.width / 4),
   boss: newBoss((FIELD.width * 3) / 4, seed, isNew),
   bullets: [],
@@ -123,6 +127,11 @@ const moveBoss = (state: State, playerX: number | null): State => {
   }
 }
 
+const plays = ({ move, primary, secondary, use }: GameInput) =>
+  move.x !== 0 ||
+  move.y !== 0 ||
+  [primary, secondary, use].some((each) => each.isDown || each.isPressed)
+
 const fight = (state: State, input: GameInput): State => {
   const steps = state.boss.act === "enter" ? 0 : state.steps + 1
   const listening = listen(state.player, input)
@@ -131,13 +140,17 @@ const fight = (state: State, input: GameInput): State => {
     return { ...state, steps, player: listening, stopped }
   }
   const player = stepPlayer(listening, input)
-  const shot = shootOn(moveBoss({ ...state, steps, player }, player.x))
+  const hasPlayed = state.hasPlayed || plays(input)
+  const next = { ...state, steps, player, hasPlayed }
+  // Once it has looked in, it lets them read which buttons there are.
+  const waits = peeksFor(state.boss) === 1 && !hasPlayed
+  const shot = shootOn(waits ? next : moveBoss(next, player.x))
   if (shot.boss.health === 0) {
     // Whatever it threw falls to dust with it.
     return { ...shot, stones: [], waves: [], stopped: STOP_STEPS.end }
   }
-  const next = strike(shot)
-  return isOver(next) ? { ...next, stopped: STOP_STEPS.end } : next
+  const struck = strike(shot)
+  return isOver(struck) ? { ...struck, stopped: STOP_STEPS.end } : struck
 }
 
 /** Once it is over, whoever is left stays, and what flies still flies on. */

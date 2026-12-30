@@ -35,7 +35,7 @@ import {
 import { FIELD } from "@/src/sim/field"
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
+import { after, begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
 
 const LONG = 5 * STEPS_PER_SECOND
 /** The boss as it begins to give the sign of an attack. */
@@ -503,7 +503,7 @@ describe("coming in", () => {
     const isSeen = ({ boss }: State) => boss.y + BOSS.reach > 0
     const seen = [isSeen(now)]
     while (now.boss.act === "enter") {
-      now = step(now, NO_INPUT)
+      now = step(now, shoot)
       if (isSeen(now) !== seen.at(-1)) seen.push(isSeen(now))
     }
     expect(seen).toEqual([false, true, false, true])
@@ -519,15 +519,31 @@ describe("coming in", () => {
     }
   })
 
+  it("then waits until the player has done anything", () => {
+    const waiting = after(begin(1, true), NO_INPUT, LONG)
+    expect(waiting.boss.act).toBe("enter")
+    expect(waiting.boss.y + BOSS.reach).toBeLessThan(0)
+    for (const input of [run(1), tapJump, shoot]) {
+      const later = after(step(waiting, input), NO_INPUT, LONG)
+      expect(later.boss.act).not.toBe("enter")
+    }
+  })
+
+  it("doesn't wait for who has done something already, or met it", () => {
+    for (const start of [step(begin(1, true), run(1)), begin(1)]) {
+      expect(after(start, NO_INPUT, LONG).boss.act).not.toBe("enter")
+    }
+  })
+
   it("does the same in the fight, whether one met it or not", () => {
     const awake = (now: State): State =>
-      now.boss.act === "enter" ? awake(step(now, NO_INPUT)) : now
+      now.boss.act === "enter" ? awake(step(now, run(-1))) : now
     expect(awake(begin(1, true)).boss).toEqual(awake(begin(1)).boss)
   })
 
   it("doesn't count for the time of the fight", () => {
     let now = begin(1, true)
-    while (now.boss.act === "enter") now = step(now, NO_INPUT)
+    while (now.boss.act === "enter") now = step(now, shoot)
     expect(now.steps).toBe(0)
     expect(step(now, NO_INPUT).steps).toBe(1)
   })
