@@ -5,6 +5,7 @@ import {
   playArrival,
   playGraze,
   playMoment,
+  playRecord,
   type Desk,
 } from "./score"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
@@ -152,6 +153,11 @@ export const createMusic = (audio: BaseAudioContext, to: AudioNode) => {
       const moment = { ...next, at: audio.currentTime, length: 0, run }
       playGraze(play, sound.all, moment, grazes)
       grazes += 1
+    },
+    /** The best is beaten. */
+    beat() {
+      const moment = { ...next, at: audio.currentTime, length: 0, run }
+      playRecord(play, sound.all, moment)
     },
     crack() {
       play.shatter(sound.all, audio.currentTime, 0.3)

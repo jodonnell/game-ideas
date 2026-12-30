@@ -116,7 +116,16 @@ export const createView = (field: Container): View<State> => {
   bestWord.position.set(46, 125)
   const bestTime = createFigures(20, 0)
   bestTime.element.position.set(106, 121)
-  field.addChild(sprite, middle, time.element, bestWord, bestTime.element)
+  const beaten = createWords("new best", 13, 0)
+  beaten.position.set(46, 125)
+  field.addChild(
+    sprite,
+    middle,
+    time.element,
+    bestWord,
+    bestTime.element,
+    beaten,
+  )
 
   glass.change(0, 0, 0)
   /** The music may only be allowed once the run has begun. */
@@ -124,6 +133,8 @@ export const createView = (field: Container): View<State> => {
   middle.on("destroyed", () => music?.stop())
 
   let isRecord = false
+  /** How much larger the time is than usual, as the best is beaten. */
+  let swell = 0
   /** Where the player was in the last steps. */
   let trail: number[] = []
   /** How hard the picture is hit, from 1 down to 0. */
@@ -272,8 +283,10 @@ export const createView = (field: Container): View<State> => {
 
       time.element.visible = now.hit === null
       time.show(now.lasted, STEPS_PER_SECOND)
-      bestWord.visible = best > 0
-      bestTime.element.visible = best > 0
+      time.element.scale.set(1 + 0.18 * swell)
+      beaten.visible = isRecord && now.hit === null
+      bestWord.visible = best > 0 && !beaten.visible
+      bestTime.element.visible = bestWord.visible
       bestTime.show(best, STEPS_PER_SECOND)
       end.visible = now.hit !== null
       if (!end.visible) return
@@ -286,13 +299,20 @@ export const createView = (field: Container): View<State> => {
         music = theMusic()
         music?.begin()
       }
+      swell *= 0.94
+      if (best > 0 && now.lasted > best && !isRecord) {
+        isRecord = true
+        swell = 1
+        music?.beat()
+      }
       if (now.hit && !before.hit) {
         onHit(now)
         music?.end()
-        isRecord = best > 0 && now.lasted > best
         best = Math.max(best, now.lasted)
       }
       if (before.hit && !now.hit) {
+        isRecord = false
+        swell = 0
         trail = []
         glass.change(0, 0, 0)
         music?.begin()

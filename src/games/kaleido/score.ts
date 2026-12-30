@@ -205,6 +205,19 @@ export const playGraze = (
   play.ting(to, at, keyOf({ stage, run }) + inScale(degree) + 24, 0.07)
 }
 
+/** A run up the chord of the bar, for a best that is beaten. */
+export const playRecord = (
+  play: Instruments,
+  to: AudioNode,
+  { stage, sixteenth, at, run }: Moment,
+) => {
+  const root = ROOTS[Math.floor(sixteenth / PER_BAR)]
+  for (const [i, degree] of [0, 2, 4, 7, 9].entries()) {
+    const note = keyOf({ stage, run }) + inScale(root + degree) + 12
+    play.glass(to, at + i * 0.06, note, 0.16, 0.7)
+  }
+}
+
 /** The sound of a row that arrives: the more stones it has, the fuller. */
 export const playArrival = (
   play: Instruments,
