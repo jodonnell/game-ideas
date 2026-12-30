@@ -4,6 +4,7 @@ import {
   cellAt,
   CELLS,
   centreOf,
+  columnOf,
   inletOf,
   isLand,
   lakeAt,
@@ -46,6 +47,18 @@ const count = ({ factory }: State) =>
 
 const wetSides = (cell: number) =>
   SIDES.filter((side) => lakeAt(neighbour(cell, side) ?? cell))
+/** Where a line of belts that begins in a cell ends. */
+const follow = ({ factory }: State, start: number) => {
+  let cell = start
+  for (let i = 0; i < CELLS; i += 1) {
+    const thing = factory.things[cell]
+    const to = thing?.kind === "belt" ? thing.lanes[0].to : null
+    const next = to && neighbour(cell, to)
+    if (!next || !factory.things[next]) break
+    cell = next
+  }
+  return cell
+}
 /** Land with a lake on its left, and on no other side. */
 const SHORE = cells.find(
   (cell) => isLand(cell) && wetSides(cell).join() === "left",
@@ -184,12 +197,26 @@ describe("a drag", () => {
     expect(count(state)).toBe(1)
   })
 
-  it("goes around no lake, but stops at it", () => {
-    const beforeLake = at(8, 5)
-    const state = drag(START, beforeLake, at(5, 8))
-    for (const cell of cells.filter((each) => lakeAt(each))) {
-      expect(read(state, cell)).toBeNull()
-    }
+  it("stops at a lake", () => {
+    const state = drag(START, at(5, 5), at(5, 8))
+    expect(read(state, at(5, 6))).toBe("belt down")
+    expect(count(state)).toBe(2)
+  })
+
+  it("leads round a lake that it was pulled over", () => {
+    const goal = at(5, 11)
+    const state = drag(START, at(5, 5), at(5, 8), goal)
+    expect(follow(state, at(5, 5))).toBe(goal)
+    expect(cells.some((cell) => lakeAt(cell) && read(state, cell))).toBe(false)
+  })
+
+  it("leads round a pump, and leaves it as it is", () => {
+    const wall = click(START, SHORE)
+    const above = at(columnOf(SHORE), rowOf(SHORE) - 2)
+    const below = at(columnOf(SHORE), rowOf(SHORE) + 2)
+    const state = drag(wall, above, below)
+    expect(read(state, SHORE)).toBe("pump right")
+    expect(follow(state, above)).toBe(below)
   })
 })
 

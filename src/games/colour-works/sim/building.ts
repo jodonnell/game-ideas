@@ -135,20 +135,19 @@ const wayOf = ({ path }: Drag): Side | null => {
   )
 }
 
-/** Where a line can go from a cell. Into a lake it can't, only out of one. */
-const canGo = (from: number, side: Side): boolean => {
+/** Where a line can go: not into a lake, only out of one, and not to a pump. */
+const canGo = ({ things, drag }: Laid, from: number, side: Side): boolean => {
   const to = neighbour(from, side)
   if (to === null) return false
-  if (isLand(to)) return true
-  return lakeAt(from) ? lakeAt(to) !== null : isInlet(to)
+  if (lakeAt(from)) return isLand(to) || lakeAt(to) !== null
+  const isBack = drag.path.some(({ cell }) => cell === to)
+  return isInlet(to) || (isLand(to) && (isBack || things[to]?.kind !== "pump"))
 }
 
 /** The next way to go from one cell to another, turning as seldom as it can. */
-const wayTowards = (
-  from: number,
-  to: number,
-  last: Side | null,
-): Side | null => {
+const wayTowards = (laid: Laid, to: number): Side | null => {
+  const from = endOf(laid.drag)
+  const last = wayOf(laid.drag)
   const right = columnOf(to) - columnOf(from)
   const down = rowOf(to) - rowOf(from)
   const across: Side = right > 0 ? "right" : "left"
@@ -159,7 +158,7 @@ const wayTowards = (
   ]
   if (Math.abs(down) > Math.abs(right)) ways.reverse()
   if (last && ways.includes(last)) ways.unshift(last)
-  return ways.find((side) => canGo(from, side)) ?? null
+  return ways.find((side) => canGo(laid, from, side)) ?? null
 }
 
 const goOne = ({ things, drag }: Laid, way: Side): Laid => {
@@ -192,13 +191,31 @@ const goOne = ({ things, drag }: Laid, way: Side): Laid => {
   }
 }
 
+/** The shortest way to a cell, around whatever is in between. */
+const wayAround = (laid: Laid, to: number): readonly Side[] => {
+  const start = endOf(laid.drag)
+  const ways = new Map<number, readonly Side[]>([[start, []]])
+  // A map goes on to what is added to it on the way.
+  for (const [cell, way] of ways) {
+    if (cell === to) return way
+    if (isInlet(cell)) continue
+    for (const side of SIDES) {
+      const next = neighbour(cell, side)
+      if (next === null || ways.has(next) || !canGo(laid, cell, side)) continue
+      ways.set(next, [...way, side])
+    }
+  }
+  return []
+}
+
 /** Lays a line on to a cell, or as near to it as it can get. */
 export const dragTo = (laid: Laid, cell: number): Laid => {
   let now = laid
   for (;;) {
     const from = endOf(now.drag)
-    const way = wayTowards(from, cell, wayOf(now.drag))
-    if (!way) return now
+    if (from === cell) return now
+    const way = wayTowards(now, cell)
+    if (!way) return wayAround(now, cell).reduce(goOne, now)
     now = goOne(now, way)
     if (endOf(now.drag) === from) return now
   }
