@@ -20,6 +20,10 @@ const STAY_SECONDS = 4
 /** Colours that are off by less are hard to tell apart by eye. */
 const NEAR = 0.2
 
+/** So many changes of colour in so many seconds are no new tries. */
+const FLIPS = 3
+const FLIP_SECONDS = 4
+
 const isNear = (a: Colour, b: Colour) =>
   Math.abs(a.red - b.red) < NEAR &&
   Math.abs(a.yellow - b.yellow) < NEAR &&
@@ -41,13 +45,16 @@ const createAdvice = (wants: Colour) => {
 
   /** Sets what is in the row one after another, and the bubble around it. */
   const arrange = (wrong: Colour, isTold: boolean) => {
-    const lacks = isTold ? lackOf(wrong, wants) : []
-    words.text = !isTold
-      ? "is not"
-      : isNear(wrong, wants)
-        ? "needs a bit more"
-        : "needs more"
-    goal.visible = !isTold
+    const lacks = isTold && !isMixed ? lackOf(wrong, wants) : []
+    got.visible = !isMixed
+    words.text = isMixed
+      ? "two colours at once"
+      : !isTold
+        ? "is not"
+        : isNear(wrong, wants)
+          ? "needs a bit more"
+          : "needs more"
+    goal.visible = !isTold && !isMixed
     got.tint = paintOf(wrong)
     drops.forEach((drop, i) => {
       drop.visible = i < lacks.length
@@ -73,21 +80,31 @@ const createAdvice = (wants: Colour) => {
   let since = 0
   let cameAt = 0
   let isTold = false
+  /** When the colour that came last changed. */
+  let flips: readonly number[] = []
+  let isMixed = false
   return {
     bubble,
     draw(wrong: Colour | null, isComing: boolean, moment: Moment) {
       if (isComing || wrong !== shown) cameAt = moment.seconds
       const isFresh = moment.seconds - cameAt < STAY_SECONDS
-      out = ease(out, wrong && isFresh ? 1 : 0, 0.15, moment)
+      out = ease(out, (wrong || isMixed) && isFresh ? 1 : 0, 0.15, moment)
       bubble.visible = out > 0.02
       bubble.scale.set(out)
       // Each blob is a new object, but the same paint is no new try.
       const isNew = wrong && (!shown || paintOf(wrong) !== paintOf(shown))
       if (isNew) since = moment.seconds
+      const hasFlipped = isNew || (!wrong && shown !== null)
+      flips = [...flips, ...(hasFlipped ? [moment.seconds] : [])].filter(
+        (flip) => moment.seconds - flip < FLIP_SECONDS,
+      )
+      const wasMixed = isMixed
+      isMixed = flips.length >= FLIPS
       const isLate =
         wrong !== null &&
         (isNear(wrong, wants) || moment.seconds - since > THINK_SECONDS)
-      if (wrong && (isNew || isLate !== isTold)) arrange(wrong, isLate)
+      if (wrong && (isNew || isLate !== isTold || isMixed !== wasMixed))
+        arrange(wrong, isLate)
       shown = wrong
       isTold = isLate
     },
