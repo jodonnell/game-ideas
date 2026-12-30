@@ -19,3 +19,16 @@ export const isClose = (a: Colour, b: Colour): boolean =>
   Math.abs(a.red - b.red) < TOLERANCE &&
   Math.abs(a.yellow - b.yellow) < TOLERANCE &&
   Math.abs(a.blue - b.blue) < TOLERANCE
+
+/** The paints that would do most to turn a colour into another. */
+export const lackOf = (colour: Colour, wanted: Colour): readonly Colour[] => {
+  const lacks = [
+    { paint: RED, share: wanted.red - colour.red },
+    { paint: YELLOW, share: wanted.yellow - colour.yellow },
+    { paint: BLUE, share: wanted.blue - colour.blue },
+  ]
+  const most = Math.max(...lacks.map(({ share }) => share))
+  return lacks
+    .filter(({ share }) => share > 0 && share > most * 0.6)
+    .map(({ paint }) => paint)
+}

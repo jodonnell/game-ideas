@@ -3,6 +3,7 @@ import {
   blend,
   BLUE,
   isClose,
+  lackOf,
   RED,
   YELLOW,
 } from "@/src/games/colour-works/sim/colour"
@@ -37,5 +38,25 @@ describe("a colour", () => {
   it("isn't close to one that looks different", () => {
     expect(isClose(BLUE, GREEN)).toBe(false)
     expect(isClose(GREEN, blend([YELLOW, YELLOW, BLUE]))).toBe(false)
+  })
+})
+
+describe("what a colour lacks to be another", () => {
+  const LIME = blend([YELLOW, YELLOW, BLUE])
+  const BROWN = blend([RED, YELLOW, BLUE])
+
+  it("is the paint that it has too little of", () => {
+    expect(lackOf(GREEN, LIME)).toEqual([YELLOW])
+    expect(lackOf(BLUE, GREEN)).toEqual([YELLOW])
+    expect(lackOf(YELLOW, GREEN)).toEqual([BLUE])
+  })
+
+  it("may be two paints", () => {
+    expect(lackOf(RED, BROWN)).toEqual([YELLOW, BLUE])
+  })
+
+  it("leaves out what is hardly missing next to the rest", () => {
+    const nearlyRed = blend([RED, RED, RED, RED, RED, RED, YELLOW])
+    expect(lackOf(nearlyRed, blend([RED, YELLOW, BLUE, BLUE]))).toEqual([BLUE])
   })
 })
