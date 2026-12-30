@@ -224,8 +224,11 @@ const createGlass = () => {
       broken = Math.min(1, broken + 1 / breakSteps)
       light += (brightness - light) * 0.1
     },
-    /** `beat` is how much of the beat is over, from 0 to 1. */
-    draw(renderer: Renderer, alpha: number, beat: number) {
+    /**
+     * `beat` is how much of the beat is over, from 0 to 1. With null, the glass doesn't
+     * breathe or turn.
+     */
+    draw(renderer: Renderer, alpha: number, beat: number | null) {
       const sharp = Math.min(
         SHARPEST,
         Math.max(1, (renderer.height * renderer.resolution) / FIELD.height),
@@ -245,7 +248,7 @@ const createGlass = () => {
       )
       uniforms.uWave = wave - SPREADS * (1 - alpha)
       uniforms.uLight = light
-      uniforms.uBeat = beat
+      uniforms.uBeat = beat ?? -1
       glassShader.resources.uTrails = trails.source
       if (isToKeep) renderer.render({ container: kept, target: old })
       isToKeep = false

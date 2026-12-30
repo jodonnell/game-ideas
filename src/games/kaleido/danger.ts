@@ -35,6 +35,8 @@ type Drawing = Readonly<{
   time: number
   /** Whether it is the one that ended the run. */
   hasHit: boolean
+  /** Whether all come straight in, for who asked for less motion. */
+  isCalm: boolean
 }>
 
 type Row = Readonly<{
@@ -125,7 +127,8 @@ export const drawShape = (
   if (points > BEGINS) return
   const cut = cutAt(beatAt(shape.arrives).stage)
   const far = points - ORBIT
-  const stray = strayOf(cut.way, far, shape.arrives, drawing.time)
+  const way = drawing.isCalm ? "straight" : cut.way
+  const stray = strayOf(way, far, shape.arrives, drawing.time)
   const from = points + stray.outwards
   // Far out, stones are longer, as they are wider there too. On the circle, they
   // are just what hits.

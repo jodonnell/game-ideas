@@ -256,7 +256,7 @@ export const createView = (field: Container): View<State> => {
       }
 
       if (renderer)
-        glass.draw(renderer, alpha, isCalm.matches ? 0 : beatAt(at).beat % 1)
+        glass.draw(renderer, alpha, isCalm.matches ? null : beatAt(at).beat % 1)
 
       cracks.clear()
       for (const mirror of mirrorsAt(stage)) {
@@ -281,7 +281,11 @@ export const createView = (field: Container): View<State> => {
         const hasHit = now.hit?.shape === i
         // At the end only what ended it is left.
         if (now.hit === null || hasHit) {
-          drawShape(danger, shape, { time: at, hasHit })
+          drawShape(danger, shape, {
+            time: at,
+            hasHit,
+            isCalm: isCalm.matches,
+          })
         }
       })
       splinters.draw(alpha)

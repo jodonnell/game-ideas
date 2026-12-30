@@ -77,7 +77,7 @@ uniform vec4 uFlow[2];
 uniform vec4 uLife[2];
 uniform float uWave;
 uniform float uLight;
-// How much of the beat is over, from 0 to 1
+// How much of the beat is over, from 0 to 1, or -1 if the glass is to be calm
 uniform float uBeat;
 uniform vec4 uSlip;
 
@@ -195,10 +195,10 @@ void main() {
   float wild = smoothstep(190.0, 420.0, radius);
   // On each beat a swell goes out through the glass, and lifts its panes.
   float swell = sin(depth * 5.0 - uBeat * TURN);
-  if (wonder == 2) at.y += 0.3 * wild * swell;
+  if (wonder == 2 && uBeat >= 0.0) at.y += 0.3 * wild * swell;
   // The rings turn against each other on their way in, until they are near the circle.
   float turned = 0.0;
-  if (wonder == 3) {
+  if (wonder == 3 && uBeat >= 0.0) {
     float ring = floor(at.y);
     float far = max(0.0, (ring + 0.5 - shift.y) / scale.y - 1.4);
     turned = (mod(ring, 2.0) * 2.0 - 1.0) * far * 1.3 * scale.x;
@@ -221,7 +221,7 @@ void main() {
   float lit = smoothstep(0.12, 0.55, max(much.r, much.g));
   color = mix(color * 0.8, light * (0.8 + 0.4 * pane.id), lit);
   color *= 1.0 + 0.5 * pane.slope;
-  if (wonder == 2) color *= 1.0 + 0.25 * wild * swell;
+  if (wonder == 2 && uBeat >= 0.0) color *= 1.0 + 0.25 * wild * swell;
 
   // Each pane is cut at a slant along the lead, and the side towards the light from
   // above shines. The slant is as wide on the screen for a large pane as for a small.
