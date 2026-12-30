@@ -1,7 +1,8 @@
 import { Container, FillGradient, Graphics } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { GROUND, MARGIN, RIGHT } from "./place"
-import type { paletteAt } from "./palette"
+import { createLandmarks } from "./landmarks"
+import { mixColors, type paletteAt } from "./palette"
 import { cut, mix, scatter } from "./shapes"
 
 type Palette = ReturnType<typeof paletteAt>
@@ -253,6 +254,9 @@ const drawFront = (graphics: Graphics, width: number, salt: number) => {
   }
 }
 
+/** How fast the pillars go by, of how fast the ground does. */
+const HALL = 0.35
+
 export const createScenery = () => {
   const behind = new Container()
   const front = new Container()
@@ -280,7 +284,7 @@ export const createScenery = () => {
     .fill({ color: 0xfff4d0, alpha: 0.35 })
     .circle(0, 0, 150)
     .fill(0xfff4d0)
-  const middle = createLayer(0.35, 640, drawMiddle)
+  const middle = createLayer(HALL, 640, drawMiddle)
   const near = createLayer(0.62, 620, drawNear)
   const ground = createLayer(1, 760, drawGround)
   const edge = createLayer(1, 760, drawEdge)
@@ -288,6 +292,10 @@ export const createScenery = () => {
   /** Where the one who lives in the mountain is, and those who help him. */
   const king = new Container()
   const crowd = new Container()
+  const landmarks = createLandmarks()
+  // All that stands or falls with the pillars
+  const hall = new Container()
+  hall.addChild(middle.container, landmarks.container)
   behind.addChild(
     low,
     high,
@@ -295,7 +303,7 @@ export const createScenery = () => {
     far.container,
     roof.container,
     king,
-    middle.container,
+    hall,
     crowd,
     near.container,
     ground.container,
@@ -328,12 +336,19 @@ export const createScenery = () => {
       for (const layer of [far, roof, middle, near, ground, edge, dark]) {
         layer.scroll(camera)
       }
+      landmarks.draw(
+        camera * HALL,
+        beat,
+        mixColors(palette.middle, palette.rim, 0.17),
+        palette.glow,
+        0.6,
+      )
       // The whole mountain sways to it, more and more.
       const sway = Math.sin((beat * Math.PI) / 2) * wildness
-      middle.container.skew.x = 0.05 * sway
-      middle.container.x = -0.05 * sway * 300
-      middle.container.y = 1000 * ruin ** 2
-      middle.container.visible = ruin < 1
+      hall.skew.x = 0.05 * sway
+      hall.x = -0.05 * sway * 300
+      hall.y = 1000 * ruin ** 2
+      hall.visible = ruin < 1
       far.container.y = 7 * wildness * Math.sin(beat * Math.PI)
       roof.container.y = far.container.y - 420 * escape
       dark.container.y = -160 * escape
