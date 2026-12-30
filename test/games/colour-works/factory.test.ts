@@ -14,6 +14,7 @@ import {
   flow,
   GAP,
   isPainted,
+  isTaken,
   MIX_STEPS,
   mixer,
   pump,
@@ -168,6 +169,29 @@ describe("a belt", () => {
       [next, belt("left")],
     )
     expect(coloursAt(run(against, LONG), next)).toEqual([])
+  })
+})
+
+describe("what takes the paint of a cell beside it", () => {
+  const next = along(MIDDLE, "right")
+  const takes = (beside: Thing) =>
+    isTaken(build([next, beside]).things, MIDDLE, "right")
+
+  it("is a belt or a mixer, unless it comes towards it", () => {
+    expect(isTaken(EMPTY.things, MIDDLE, "right")).toBe(false)
+    expect(takes(belt("right"))).toBe(true)
+    expect(takes(belt("up"))).toBe(true)
+    expect(takes(belt("left"))).toBe(false)
+    expect(takes(crossing("up", "right"))).toBe(true)
+    expect(takes(crossing("up", "left"))).toBe(false)
+    expect(takes(mixer("up"))).toBe(true)
+    expect(takes(mixer("left"))).toBe(false)
+    expect(takes(pump(RED, "up"))).toBe(false)
+  })
+
+  it("is an inlet", () => {
+    const beside = along(inletOf(0), "left")
+    expect(isTaken(EMPTY.things, beside, "right")).toBe(true)
   })
 })
 

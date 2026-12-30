@@ -2,6 +2,7 @@ import { Container, Graphics, GraphicsContext } from "pixi.js"
 import {
   BELT_STEPS,
   feedsOf,
+  isTaken,
   type Blob,
   type Factory,
   type Lane,
@@ -18,7 +19,7 @@ import {
 import { callSize, emptyDrop } from "./drop"
 import { paintOf } from "./paint"
 import { createPool } from "./pool"
-import { alongWay, angleOf, leadsNowhere } from "./way"
+import { alongWay, angleOf } from "./way"
 
 const BELT = 0x50525c
 const DRY = 0x9b9ca1
@@ -206,6 +207,7 @@ export const createBelts = () => {
     draw(
       { things }: Factory,
       wet: ReadonlySet<Lane>,
+      isOver: boolean,
       time: number,
       alpha: number,
     ) {
@@ -222,9 +224,12 @@ export const createBelts = () => {
           const feeds = isBridge(thing)
             ? []
             : feedsOf(things, cell).filter((side) => side !== to)
-          const froms = feeds.length === 0 ? [opposite(to)] : feeds
+          // What fed it may be gone, and its paint still on the way.
+          const left = lane.blobs.map(({ from }) => from)
+          const sides = [...new Set([...feeds, ...left])]
+          const froms = sides.length === 0 ? [opposite(to)] : sides
           const isStuck = lane.blobs[0]?.at === BELT_STEPS
-          if (isStuck && leadsNowhere(things, cell, to)) {
+          if (!isOver && isStuck && !isTaken(things, cell, to)) {
             const { x, y } = centreOf(cell)
             const far = CELL * 1.05 + Math.sin(time / 7) * 4
             const mark = stops.next()
@@ -237,7 +242,7 @@ export const createBelts = () => {
           level.tracks.draw(cell, froms, to, kind, time, grown)
           const ends = [
             ...(feeds.length === 0 && !isBridge(thing) ? froms : []),
-            ...(leadsNowhere(things, cell, to) ? [to] : []),
+            ...(!isTaken(things, cell, to) ? [to] : []),
           ]
           for (const side of ends) {
             const { x, y } = centreOf(cell)
@@ -246,7 +251,7 @@ export const createBelts = () => {
             const far = (CELL / 2) * grown
             cap.position.set(x + wayTo(side).x * far, y + wayTo(side).y * far)
           }
-          if (isDry && feeds.length === 0 && !isBridge(thing)) {
+          if (!isOver && isDry && feeds.length === 0 && !isBridge(thing)) {
             const drop = drops.next()
             drop.position.copyFrom(centreOf(cell))
             drop.scale.set(callSize(time))

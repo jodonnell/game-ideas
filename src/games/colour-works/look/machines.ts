@@ -3,6 +3,8 @@ import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   BELT_STEPS,
   feedsOf,
+  isAllPainted,
+  isTaken,
   MIX_STEPS,
   PUMP_STEPS,
   type Factory,
@@ -21,7 +23,7 @@ import {
 import type { Colour } from "../sim/colour"
 import { callSize, emptyDrop } from "./drop"
 import { paintOf } from "./paint"
-import { angleOf, leadsNowhere } from "./way"
+import { angleOf } from "./way"
 
 const DARK = 0x33343a
 const METAL = 0xd9dade
@@ -169,6 +171,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     wait: number,
     time: number,
     isOpen: boolean,
+    isOver: boolean,
   ) => {
     // It keeps the colour of its last mix, so that it is seen what it makes.
     if (colour) {
@@ -184,14 +187,14 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     if (waiting.length === 0 || (!isShort && waiting.length === feeds.length)) {
       contentAt = time
     }
-    const isCalling = time - contentAt > PATIENCE
+    const isCalling = !isOver && time - contentAt > PATIENCE
     SIDES.forEach((side, i) => {
       const isFed = feeds.includes(side)
       const comes = isFed ? incoming(things, cell, side) : null
       segments[i].visible = isFed
       if (comes) segments[i].tint = paintOf(comes)
       // It asks for a second paint, and shows that it has room for a third.
-      asks[i].visible = (isShort || isOpen) && side !== to && !isFed
+      asks[i].visible = !isOver && (isShort || isOpen) && side !== to && !isFed
       asks[i].alpha = isShort ? 1 : 0.7
       asks[i].scale.set(isCalling && isShort ? callSize(time) * 1.2 : 1)
       drops[i].visible = isCalling && isFed && !waiting.includes(side)
@@ -210,11 +213,12 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       time: number,
       alpha: number,
       isOpen: boolean,
+      isOver: boolean,
     ) {
       machine.scale.set(pop((time - since) / 14))
       const wait = Math.max(0, thing.wait - alpha)
       // It reaches out for as long as its paint has nowhere to go.
-      const reach = leadsNowhere(things, cell, thing.to)
+      const reach = !isTaken(things, cell, thing.to)
         ? 2 + Math.sin(time / 7) * 3
         : 0
       const inner = kind === "mixer" ? 5 : 0
@@ -224,7 +228,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
         wayTo(thing.to).y * (inner + reach),
       )
       if (thing.kind === "mixer") {
-        drawMixer(things, cell, thing, wait, time, isOpen)
+        drawMixer(things, cell, thing, wait, time, isOpen, isOver)
       } else {
         if (thing.colour) paint.tint = paintOf(thing.colour)
         paint.scale.set(0.6 + 0.27 * (1 - wait / PUMP_STEPS))
@@ -244,11 +248,13 @@ export const createMachines = () => {
     machines,
     /** Those that `isOpen` show where more can come in. */
     draw(
-      { things }: Factory,
+      factory: Factory,
       time: number,
       alpha: number,
       isOpen: (cell: number) => boolean,
     ) {
+      const { things } = factory
+      const isOver = isAllPainted(factory)
       things.forEach((thing, cell) => {
         if (!thing || thing.kind === "belt") {
           forget(cell)
@@ -261,7 +267,7 @@ export const createMachines = () => {
           machines.addChild(fresh.machine)
           shown.set(cell, fresh)
         }
-        shown.get(cell)?.draw(things, thing, time, alpha, isOpen(cell))
+        shown.get(cell)?.draw(things, thing, time, alpha, isOpen(cell), isOver)
       })
     },
   }

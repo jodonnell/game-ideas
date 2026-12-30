@@ -1,6 +1,14 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { blend, isClose, stirIn, type Colour } from "./colour"
-import { CELLS, inletOf, neighbour, opposite, SIDES, type Side } from "./ground"
+import {
+  CELLS,
+  inletOf,
+  isInlet,
+  neighbour,
+  opposite,
+  SIDES,
+  type Side,
+} from "./ground"
 import { PARTS } from "./picture"
 
 /** How long a blob takes over a cell. */
@@ -196,6 +204,19 @@ export const reached = (things: Factory["things"]): ReadonlySet<Lane> => {
     }
   }
   return lanes
+}
+
+/** Whether anything takes the paint that leaves a cell by a side. */
+export const isTaken = (
+  things: Factory["things"],
+  cell: number,
+  side: Side,
+): boolean => {
+  const ahead = neighbour(cell, side)
+  const thing = next(things, cell, side)
+  if (thing?.kind === "belt") return laneFrom(thing, opposite(side)) != null
+  if (thing?.kind === "mixer") return thing.to !== opposite(side)
+  return ahead !== null && isInlet(ahead)
 }
 
 /** The paint that is ready to leave a thing by a side. */

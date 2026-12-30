@@ -138,7 +138,13 @@ export const createView = (field: Container): View<State> => {
       }
       drawnAt = time
       ground.draw(moment)
-      belts.draw(now.factory, reached(now.factory.things), time, alpha)
+      belts.draw(
+        now.factory,
+        reached(now.factory.things),
+        moment.sinceEnd !== null,
+        time,
+        alpha,
+      )
       const pointed = cellAt(now.cursor)
       machines.draw(
         now.factory,
