@@ -2,13 +2,12 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { FIELD } from "@/src/sim/field"
 import { FLOOR } from "../sim/arena"
-import { BOSS } from "../sim/boss"
+import { BOSS, EYE } from "../sim/boss"
 import { COLORS } from "./colors"
 import { lidShape } from "./lid"
 import { between } from "./motion"
 
 const PIECES = 9
-const EYE_REACH = 27
 const BIT_REACH = 7
 const GRAVITY = 0.55
 
@@ -119,8 +118,8 @@ export const createPieces = () => {
       }
       // The eye goes the way where there is most room.
       const speedX = x < FIELD.width / 2 ? 5 : -5
-      const spin = speedX / EYE_REACH
-      add(eye, EYE_REACH, { x, y: y - 45 }, { speedX, speedY: -17, spin })
+      const spin = speedX / EYE.reach
+      add(eye, EYE.reach, { x, y: y - 45 }, { speedX, speedY: -17, spin })
       view.addChild(pupil)
     },
     step() {
@@ -161,9 +160,9 @@ export const createPieces = () => {
       const shut = Math.max(0, Math.min(1, (age - 95) / 30))
       eye
         .clear()
-        .circle(0, 0, EYE_REACH + 4)
+        .circle(0, 0, EYE.reach + 4)
         .fill(COLORS.outline)
-        .circle(0, 0, EYE_REACH)
+        .circle(0, 0, EYE.reach)
         .fill(COLORS.eye)
         .circle(-12, 14, 4)
         .fill(COLORS.dangerLight)
@@ -177,7 +176,7 @@ export const createPieces = () => {
         .fill(COLORS.white)
       if (shut > 0) {
         pupil
-          .poly(lidShape({ x: 0, y: 0 }, EYE_REACH + 1, shut, 0))
+          .poly(lidShape({ x: 0, y: 0 }, EYE.reach + 1, shut, 0))
           .fill(COLORS.stoneDark)
       }
     },

@@ -1,6 +1,12 @@
 import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
-import { FIRE_STEPS, type Player, isKnocked } from "../sim/player"
+import {
+  FIRE_STEPS,
+  type Player,
+  isKnocked,
+  hasJumped,
+  hasLanded,
+} from "../sim/player"
 import { COLORS } from "./colors"
 import { between, createSpring, smooth } from "./motion"
 
@@ -55,9 +61,9 @@ export const createPlayerLook = () => {
       stride += Math.abs(way) * 0.055
       const isRunning = way !== 0 && now.isStanding
       stretch.goTo(now.isStanding ? 0 : Math.abs(now.fallSpeed) * 0.008, 0.25)
-      if (now.isStanding && !before.isStanding) {
+      if (hasLanded(before, now)) {
         stretch.set(-Math.min(0.3, before.fallSpeed * 0.018))
-      } else if (now.fallSpeed < -15 && before.fallSpeed >= 0) {
+      } else if (hasJumped(before, now)) {
         stretch.set(0.28)
       }
       lean.goTo(isRunning ? 0.16 : 0, 0.3)

@@ -106,7 +106,7 @@ const moodOf = (boss: Boss, isGlad: boolean, time: number): Mood => {
       tremble: roars ? 3 : 0,
     }
   }
-  if (isBounding(boss) && boss.act !== "rest") {
+  if (isBounding(boss)) {
     // It crouches against the wall, and flies wide awake.
     const isGoing = boss.act === "attack"
     const squash = isGoing ? -0.1 : crouch(boss)

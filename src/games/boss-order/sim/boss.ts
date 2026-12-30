@@ -270,21 +270,17 @@ export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
     : attack(beginAttack(aim(boss, playerX)))
 }
 
-/** Whether it has just begun to let stones fall. */
 export const hasLoosened = (before: Boss, now: Boss) =>
   before.act === "sign" && now.act === "attack" && now.attack === "stones"
 
-/** Whether it has just come down from a leap. */
 export const hasSlammed = (before: Boss, now: Boss) =>
   before.act === "attack" && before.attack === "leap" && now.act !== "attack"
 
-/** Whether it has just come down at the beginning. */
 export const hasEntered = (before: Boss, now: Boss) =>
   before.act === "enter" &&
   before.stepsLeft > LANDED_STEPS &&
   now.stepsLeft === LANDED_STEPS
 
-/** Whether it has just rolled into a wall. */
 export const hasCrashed = (before: Boss, now: Boss) =>
   before.act === "attack" && before.attack === "roll" && now.act !== "attack"
 

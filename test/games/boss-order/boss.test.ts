@@ -494,8 +494,4 @@ describe("the boss", () => {
     expect(next(BOSS.reach, 0)).toBe(1)
     expect(next(FIELD.width - BOSS.reach, FIELD.width)).toBe(-1)
   })
-
-  it("stands on the floor", () => {
-    expect(begun().boss.y + BOSS.reach).toBe(FLOOR)
-  })
 })

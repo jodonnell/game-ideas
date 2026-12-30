@@ -50,7 +50,7 @@ const wishFor = ({ player, boss, waves, stones }: State): Wish => {
       : { x: awayFrom(isDown ? boss.x : boss.target, x, distance), jumps }
   }
   if (jumps) return { x, jumps }
-  if (isBounding(boss) && boss.act !== "rest") {
+  if (isBounding(boss)) {
     const marks = boundMarks(boss)
     const half = (marks[1] - marks[0]) / 2
     return {

@@ -123,7 +123,11 @@ describe("jumping", () => {
   })
 
   it("can't be done in the air", () => {
-    const falling = after(at(alone(), 640, 0), NO_INPUT, LEDGE_STEPS + 1)
+    const falling = after(
+      at(alone(), FIELD.width / 2, 0),
+      NO_INPUT,
+      LEDGE_STEPS + 1,
+    )
     expect(step(falling, jump).player.fallSpeed).toBeGreaterThan(0)
   })
 
@@ -143,7 +147,7 @@ describe("jumping", () => {
   })
 
   it("still counts if it is pressed just before landing", () => {
-    const falling = at(alone(), 640, FLOOR - 250)
+    const falling = at(alone(), FIELD.width / 2, FLOOR - 250)
     const untilLanding = (state: State) => {
       let steps = 0
       for (let now = state; !now.player.isStanding || steps === 0; steps += 1) {

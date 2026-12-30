@@ -13,7 +13,7 @@ import {
 } from "../sim/boss"
 import type { State } from "../sim/rules"
 import { columnMiddle, COLUMNS, HANGING, isMarked, STONE } from "../sim/stones"
-import { WAVE } from "../sim/waves"
+import { WAVE, WAVE_SPEED } from "../sim/waves"
 import { COLORS } from "./colors"
 import { between, smooth } from "./motion"
 
@@ -229,7 +229,7 @@ export const createSigns = () => {
         const isSign = boss.act === "sign"
         const progress = 1 - boss.stepsLeft / signSteps(boss)
         const shown = smooth(progress * 5)
-        if (isBounding(boss) && boss.act !== "rest") {
+        if (isBounding(boss)) {
           drawBounds(view, boss, time, isSign ? shown : 1)
         } else if (isSign && boss.attack === "roll") {
           drawLane(view, boss, time, shown)
@@ -267,13 +267,8 @@ export const createSigns = () => {
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }
       for (const { x, y, direction } of now.waves) {
-        const last = before.waves.find(
-          (each) =>
-            each.direction === direction &&
-            (x - each.x) * direction >= 0 &&
-            Math.abs(x - each.x) < 20,
-        )
-        drawWave(view, between(last?.x ?? x, x, alpha), y, direction, time)
+        const at = isStill ? x : x - direction * WAVE_SPEED * (1 - alpha)
+        drawWave(view, at, y, direction, time)
       }
       for (const { x, y, direction } of now.bullets) {
         const at = isStill ? x : x - direction * BULLET_SPEED * (1 - alpha)

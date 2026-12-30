@@ -4,6 +4,7 @@ import { BOSS } from "@/src/games/boss-order/sim/boss"
 import {
   EARLY_STEPS,
   FIRE_STEPS,
+  hasJumped,
   KNOCKED_STEPS,
   PLAYER,
   SAFE_STEPS,
@@ -40,9 +41,11 @@ describe("being hurt", () => {
     expect(step(beside, NO_INPUT).player.health).toBe(PLAYER.health)
   })
 
-  it("takes the ground from under them, and isn't a jump", () => {
-    const hurt = step(touching(), jump)
-    expect(hurt.player.isStanding).toBe(false)
+  it("throws them up, but isn't a jump", () => {
+    const start = touching()
+    const hurt = step(start, NO_INPUT)
+    expect(hurt.player.fallSpeed).toBeLessThan(0)
+    expect(hasJumped(start.player, hurt.player)).toBe(false)
   })
 
   it("stops everything for a moment", () => {

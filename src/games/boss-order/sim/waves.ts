@@ -5,7 +5,7 @@ import { BOSS, type Boss } from "./boss"
 
 export const WAVE = { reach: 18 } as const
 
-const SPEED = 640 / STEPS_PER_SECOND
+export const WAVE_SPEED = 640 / STEPS_PER_SECOND
 
 /** It runs along the floor to a wall. */
 export type Wave = Vector & Readonly<{ direction: 1 | -1 }>
@@ -20,5 +20,5 @@ export const wavesFrom = ({ x, y }: Boss): readonly Wave[] =>
 
 export const runOn = (waves: readonly Wave[]): readonly Wave[] =>
   waves
-    .map((wave) => ({ ...wave, x: wave.x + wave.direction * SPEED }))
+    .map((wave) => ({ ...wave, x: wave.x + wave.direction * WAVE_SPEED }))
     .filter(({ x }) => x > 0 && x < FIELD.width)

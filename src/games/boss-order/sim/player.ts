@@ -2,7 +2,7 @@ import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { betweenWalls, FLOOR, PLATFORMS } from "./arena"
 
-export const PLAYER = { width: 36, height: 52, health: 4 } as const
+export const PLAYER = { width: 36, health: 4 } as const
 
 const RUN_SPEED = 400 / STEPS_PER_SECOND
 /** Added to the falling speed in each step: more on the way down. */
@@ -163,6 +163,13 @@ export const stepPlayer = (before: Player, input: GameInput): Player => {
   const player = { ...before, safe: Math.max(0, before.safe - 1) }
   return shoot(fall(jump(run(player, input), input), input), input)
 }
+
+/** Whether they have just jumped, and weren't thrown up by a hit. */
+export const hasJumped = (before: Player, now: Player) =>
+  before.fallSpeed >= 0 && now.fallSpeed < -KNOCK_SPEED.up
+
+export const hasLanded = (before: Player, now: Player) =>
+  !before.isStanding && now.isStanding
 
 /** What can be hurt is a little smaller than what is seen. */
 const HURT = { reach: 11, top: 46, bottom: 6 } as const

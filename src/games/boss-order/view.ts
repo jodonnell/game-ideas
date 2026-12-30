@@ -23,7 +23,7 @@ import {
   hitsEye,
   LANDED_STEPS,
 } from "./sim/boss"
-import { FIRE_STEPS } from "./sim/player"
+import { FIRE_STEPS, hasJumped, hasLanded } from "./sim/player"
 import { hitsOn, type State } from "./sim/rules"
 import { STONE } from "./sim/stones"
 
@@ -143,17 +143,6 @@ export const createView = (field: Container): View<State> => {
         life: 20,
         color: COLORS.player,
       })
-      sparks.burst({
-        x,
-        y,
-        count: 2,
-        angle,
-        spread: 1,
-        speed: 6,
-        size: 9,
-        life: 34,
-        color: COLORS.stone,
-      })
     }
   }
 
@@ -186,11 +175,11 @@ export const createView = (field: Container): View<State> => {
         color: COLORS.player,
       })
     }
-    if (before.player.isStanding && now.player.fallSpeed < -5) {
+    if (hasJumped(before.player, now.player)) {
       sounds.play("jump")
       dust(x, y, 5, UP, 3)
     }
-    if (!before.player.isStanding && now.player.isStanding) {
+    if (now.player.health > 0 && hasLanded(before.player, now.player)) {
       arena.land(now.player)
       sounds.play("land")
       dust(x - 8, y, 4, Math.PI, 3)
@@ -277,7 +266,6 @@ export const createView = (field: Container): View<State> => {
       if (time % 3 === 0) {
         dust(x + (Math.random() * 2 - 1) * BOSS.reach, 0, 2, -UP, 7)
       }
-      shakeBy(0.2)
     }
     if (next.act === "enter" && next.stepsLeft === 38) sounds.play("roar")
     if (hasSlammed(last, next)) slam(x, 0.8)
@@ -318,11 +306,13 @@ export const createView = (field: Container): View<State> => {
       if (next.attack === "leap") sounds.play("leapSign")
       if (next.attack === "stones") sounds.play("stones")
     }
-    if (next.act === "attack" && last.act === "sign") {
-      if (next.attack === "leap") {
-        sounds.play("leap")
-        dust(x, FLOOR, 14, UP, 8)
-      }
+    if (
+      next.attack === "leap" &&
+      next.act === "attack" &&
+      last.act === "sign"
+    ) {
+      sounds.play("leap")
+      dust(x, FLOOR, 14, UP, 8)
     }
     if (next.attack === "roll" && !next.isAgain && next.act !== "rest") {
       const isLate = next.act === "attack" || next.stepsLeft < 26
@@ -342,9 +332,7 @@ export const createView = (field: Container): View<State> => {
           color: COLORS.eye,
         })
       }
-      if (next.act === "attack") shakeBy(0.18)
     }
-    if (next.attack === "stones" && next.act === "sign") shakeBy(0.22)
     if (isAngry(next) && time % 5 === 0) {
       sparks.burst({
         x: x + (Math.random() * 2 - 1) * 50,
