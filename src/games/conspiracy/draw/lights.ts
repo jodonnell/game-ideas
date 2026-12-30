@@ -253,10 +253,11 @@ export const createLights = () => {
         const isHanging = scatter(place, 12) > 0.6
         slot.container.y = isHanging
           ? 44 + 30 * scatter(place, 13)
-          : 210 + 210 * scatter(place, 14)
+          : // Or out of the hills, where they stand on something
+            GROUND - 92 + 26 * scatter(place, 14)
         slot.container.rotation = isHanging
           ? Math.PI
-          : (scatter(place, 15) - 0.5) * 1.6
+          : (scatter(place, 15) - 0.5) * 0.7
         slot.container.scale.set(0.7 + 0.6 * scatter(place, 16) + 0.08 * now)
         // They grow out of the walls as the strings join in.
         slot.container.visible = share.plucks > 0.01

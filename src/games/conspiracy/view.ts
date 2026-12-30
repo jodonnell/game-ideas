@@ -3,6 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
 import { createFarce } from "./draw/farce"
+import { daresAt, glanceAt } from "./draw/glance"
 import { drawIris, WIDE_OPEN } from "./draw/iris"
 import { backAt, createKing, SPAT } from "./draw/king"
 import { createLesson } from "./draw/lesson"
@@ -64,7 +65,7 @@ const IRIS = 24
 /** And to get to the end, when the player has heard enough */
 const SKIPS_TO_END = 110
 
-const CROWD = 7
+const CROWD = 8
 const CROWD_PARALLAX = 0.5
 
 export const createView = (field: Container): View<State> => {
@@ -156,6 +157,8 @@ export const createView = (field: Container): View<State> => {
     wildness: number,
     blows: readonly (number | null)[],
   ) => {
+    const glance = glanceAt(beat)
+    const dares = daresAt(beat)
     // When he is hit, they duck, and don't dare to look for a while.
     const ducks = blows.reduce<number>(
       (most, at) =>
@@ -170,25 +173,30 @@ export const createView = (field: Container): View<State> => {
     const gap = 330
     crowd.forEach((troll, i) => {
       const all = gap * CROWD
-      const place = i * gap + 90 * scatter(i, 9) - camera * CROWD_PARALLAX
+      // They stand together in twos, so that they can talk about it.
+      const pair = Math.floor(i / 2)
+      const side = i % 2 === 0 ? 1 : -1
+      const place =
+        i * gap + 78 * side + 90 * scatter(pair, 9) - camera * CROWD_PARALLAX
       const x = place - all * Math.floor((place + 200) / all)
       // They peep out, look at each other, and are gone again.
-      const turn = Math.floor(beat / 4 + i * 0.37)
-      const isUp = scatter(turn, i) < mix(0.35, 0.95, wildness)
-      const within = (beat / 4 + i * 0.37) % 1
-      const peep = isUp
-        ? smooth(ramp(within, 0, 0.12)) *
-          (1 - smooth(ramp(within, 0.86, 1))) *
-          (1 - 0.8 * ducks)
+      const turn = Math.floor(beat / 4 + pair * 0.37)
+      const isUp = scatter(turn, pair) < mix(0.5, 0.95, wildness)
+      const within = (beat / 4 + pair * 0.37) % 1
+      const comes = isUp
+        ? smooth(ramp(within, 0, 0.12)) * (1 - smooth(ramp(within, 0.86, 1)))
         : 0
+      const peep = Math.max(comes * (1 - Math.max(ducks, glance)), dares)
       const bob = 12 * wildness * pulse(beat + (i % 2) * 0.5, 3)
       troll.container.position.set(x, mix(GROUND + 90, GROUND - 14, peep) - bob)
       troll.container.visible = peep > 0
-      const isWhispering = within < 0.45 && wildness < 0.7
+      // First they put their heads together, and then both look at the runner.
+      const isWhispering = within < 0.5 && wildness < 0.85 && dares === 0
+      const leans =
+        0.2 * smooth(ramp(within, 0.08, 0.2)) * (1 - ramp(within, 0.46, 0.54))
+      troll.container.rotation = wildness < 0.85 ? side * leans : 0
       troll.look({
-        at: isWhispering
-          ? { x: i % 2 === 0 ? 100 : -100, y: 0 }
-          : { x: RUNNER_X - x, y: 30 },
+        at: isWhispering ? { x: side * 100, y: 0 } : { x: RUNNER_X - x, y: 30 },
         open: beat % 7 < 0.2 ? 0 : 1,
         color: palette.near,
         // They are only there to watch, so they are dimmer than what comes.
@@ -271,7 +279,14 @@ export const createView = (field: Container): View<State> => {
     }
     const height =
       RUNNER_SIZE *
-      runner.draw(now, ran, stride, hurry, { beat: beat / 2, share: cheer })
+      runner.draw(
+        now,
+        ran,
+        stride,
+        hurry,
+        { beat: beat / 2, share: cheer },
+        glanceAt(beat),
+      )
     figure.position.set(RUNNER_X, GROUND)
     shadow.position.set(RUNNER_X + 4, GROUND + 6)
     shadow.alpha = 0.35 * clamp(1 - height / 260)

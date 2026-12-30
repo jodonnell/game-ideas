@@ -348,18 +348,81 @@ const bridge = (): Landmark => {
   return { shape, windows, hue: 0xb87a50 }
 }
 
+/**
+ * What they are up to, scratched into a slab of stone: whoever has the spoon runs
+ * straight into a large mouth. In the later one there is an arrow, so that everybody
+ * gets it.
+ */
+const plan = (isForAll: boolean): Landmark => {
+  const shape = new Graphics()
+    .poly(
+      cut(
+        [
+          { x: -236, y: FOOT + 40 },
+          { x: -222, y: 214 },
+          { x: -60, y: 190 },
+          { x: 120, y: 204 },
+          { x: 232, y: 226 },
+          { x: 240, y: FOOT + 40 },
+        ],
+        12,
+        isForAll ? 8 : 3,
+      ),
+    )
+    .fill(WHITE)
+  const line = { width: 9, color: DEEP, cap: "round", join: "round" } as const
+  // Who it is about: a hat, a nose, two legs, and what they took
+  shape
+    .circle(-140, 330, 17)
+    .moveTo(-140, 348)
+    .lineTo(-146, 392)
+    .lineTo(-172, 420)
+    .moveTo(-146, 392)
+    .lineTo(-118, 416)
+    .moveTo(-142, 362)
+    .lineTo(-176, 344)
+    .lineTo(-190, 318)
+    .stroke(line)
+    .poly([-162, 322, -168, 272, -118, 320])
+    .fill(DEEP)
+    .ellipse(-196, 300, 13, 18)
+    .fill(DEEP)
+  // Where they are to go
+  shape
+    .moveTo(60, 300)
+    .bezierCurveTo(100, 250, 190, 256, 206, 318)
+    .bezierCurveTo(214, 400, 130, 430, 62, 404)
+    .lineTo(120, 352)
+    .closePath()
+    .poly([82, 322, 92, 344, 104, 336])
+    .poly([84, 386, 96, 364, 108, 372])
+    .stroke(line)
+    .circle(140, 296, 9)
+    .fill(DEEP)
+  for (const x of [-88, -46, -4]) shape.moveTo(x, 370).lineTo(x + 20, 366)
+  if (isForAll) {
+    shape.moveTo(8, 348).lineTo(34, 364).lineTo(12, 386)
+    // And all the times that it was tried before
+    for (let i = 0; i < 9; i += 1) {
+      shape.moveTo(-90 + i * 17, 236).lineTo(-92 + i * 17, 262)
+    }
+  }
+  shape.stroke(line)
+  return { shape, hue: 0xa89a86 }
+}
+
 /** In this order, and then again but for the first. */
 const ALL: readonly ((salt: number) => Landmark)[] = [
   () => rack(true),
   dishes,
-  cauldron,
+  () => plan(false),
   cage,
   houses,
-  fish,
+  cauldron,
   bridge,
   mill,
-  houses,
-  () => rack(false),
+  fish,
+  () => plan(true),
 ]
 const FIRST = 700
 const APART = 600

@@ -80,8 +80,8 @@ export const createBats = (cue: Cue, index: number): Obstacle => {
     draw({ beat, camera, palette }) {
       container.x = -camera
       const dark = mixColors(palette.near, 0x5a3a78, 0.55)
-      const color = mixColors(dark, palette.rim, 0.2)
-      const light = mixColors(dark, palette.rim, 0.42)
+      const color = mixColors(dark, palette.foe, 0.42)
+      const light = mixColors(dark, palette.foe, 0.64)
       graphics.clear()
       // They come out of a hole in the roof, and then find their height.
       const settled = ramp(beat, cue.at - 4.4, cue.at - 2.6)

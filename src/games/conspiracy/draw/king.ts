@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import { CUES } from "../sim/course"
 import { mixColors, type paletteAt } from "./palette"
+import { glanceAt } from "./glance"
 import { WEAK } from "./place"
 import { clamp, cut, mix, pulse, ramp, scatter, smooth, taper } from "./shapes"
 
@@ -569,6 +570,7 @@ export const createKing = () => {
             ? 0.3
             : awake[i] *
               (isBlinking ? clamp(beat % 1) : 1) *
+              (1 - glanceAt(beat)) *
               (1 +
                 mix(0.95, 0.42, rage) * startled -
                 0.5 * gloats -

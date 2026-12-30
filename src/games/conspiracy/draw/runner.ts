@@ -245,6 +245,7 @@ type RunnerView = Readonly<{
     stride: number,
     hurry: number,
     cheer?: Readonly<{ beat: number; share: number }>,
+    glance?: number,
   ) => number
   /** Draws them in a scene, where nobody runs. */
   act: (
@@ -406,7 +407,10 @@ export const createRunner = (): RunnerView => {
     time: number,
     isHurt: boolean,
     things = ALL_THINGS,
+    /** How far they look back, from 0 to 1 */
+    glance = 0,
   ) => {
+    const facing = 1 - 2 * glance
     const { hip, spine, feet, hands, spoon } = pose
     const chest = add(hip, turn(30, spine).x, turn(30, spine).y)
     const neck = add(hip, turn(38, spine).x, turn(38, spine).y)
@@ -477,9 +481,9 @@ export const createRunner = (): RunnerView => {
     }
     // A big nose, and an eye that says how it is going
     graphics
-      .ellipse(head.x + 17, head.y + 6, 9.5, 7.5)
+      .ellipse(head.x + 17 * facing, head.y + 6, 9.5, 7.5)
       .fill(OUTLINE)
-      .ellipse(head.x + 17, head.y + 6, 7.5, 5.5)
+      .ellipse(head.x + 17 * facing, head.y + 6, 7.5, 5.5)
       .fill(0xf0a183)
     if (isHurt) {
       graphics
@@ -490,9 +494,9 @@ export const createRunner = (): RunnerView => {
         .stroke({ width: 2.5, color: OUTLINE, cap: "round" })
     } else {
       graphics
-        .circle(head.x + 7, head.y, 5)
+        .circle(head.x + 7 * facing, head.y, 5 + glance)
         .fill(0xffffff)
-        .circle(head.x + 8.5, head.y, 2.6)
+        .circle(head.x + 8.5 * facing, head.y, 2.6)
         .fill(OUTLINE)
     }
 
@@ -561,7 +565,7 @@ export const createRunner = (): RunnerView => {
 
   return {
     graphics,
-    draw(state, time, stride, hurry, cheer) {
+    draw(state, time, stride, hurry, cheer, glance = 0) {
       const { body, flair, dodges } = state
       graphics.clear()
       graphics.visible = true
@@ -616,7 +620,13 @@ export const createRunner = (): RunnerView => {
         graphics.visible = !mishap.isGone
       }
 
-      const head = drawPose(pose, time, mishap !== null)
+      const head = drawPose(
+        pose,
+        time,
+        mishap !== null,
+        ALL_THINGS,
+        mishap ? 0 : glance,
+      )
       if (squash > 0.4) {
         // Flat as they are, their eyes still stick out at the top.
         const [wide, high] = [1 / (1 + squash * 0.7), 1 / (1 - squash)]

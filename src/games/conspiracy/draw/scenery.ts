@@ -464,7 +464,7 @@ export const createScenery = () => {
         const share = playing.share[name]
         const energy = share * playing.energy[name]
         container.position.set(x, TUNNEL.floor + 3 - 4 * energy)
-        draw(stride + i * 0.37, shade, 0.05 + 0.4 * share + 0.25 * energy)
+        draw(stride + i * 0.37, shade, 0.13 + 0.36 * share + 0.25 * energy)
       })
       march.alpha = 1 - escape
       edge.tint(palette.rim)
