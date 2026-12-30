@@ -400,6 +400,25 @@ const addRings = (
   rings.forEach(([ratio, loudness, seconds], ring) => {
     if (ratio * frequency > 0.45 * rate) return
     const fall = Math.exp(-1 / (seconds * rate))
+    if (bend === 0) {
+      // Each sample follows from the two before, which is much faster than a sine.
+      const turn = (TAU * frequency * ratio) / rate
+      const lasts = Math.min(
+        samples.length,
+        Math.log(1e-5 / Math.abs(loudness)) / Math.log(fall),
+      )
+      const next = 2 * fall * Math.cos(turn)
+      const back = fall * fall
+      let one = loudness * Math.sin(ring * 1.3)
+      let two = loudness * fall * Math.sin(ring * 1.3 + turn)
+      for (let i = 0; i < lasts; i += 1) {
+        samples[i] += one
+        const three = next * two - back * one
+        one = two
+        two = three
+      }
+      return
+    }
     const settle = Math.exp(-1 / (0.03 * rate))
     let now = loudness
     let sharp = bend
