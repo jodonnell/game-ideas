@@ -13,6 +13,7 @@ import {
 } from "../sim/factory"
 import {
   centreOf,
+  isLand,
   lakeBeside,
   middleOfLake,
   neighbour,
@@ -184,6 +185,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     const isCalling = !isOver && time - contentAt > PATIENCE
     SIDES.forEach((side, i) => {
       const isFed = feeds.includes(side)
+      const beside = neighbour(cell, side)
       const comes = isFed ? incoming(things, cell, side) : null
       segments[i].visible = isFed
       if (comes) segments[i].tint = paintOf(comes)
@@ -193,7 +195,9 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
         (isShort || isOpen) &&
         side !== to &&
         side !== fork?.to &&
-        !isFed
+        !isFed &&
+        beside !== null &&
+        isLand(beside)
       asks[i].alpha = isShort ? 1 : 0.7
       asks[i].scale.set(isCalling && isShort ? callSize(time) * 1.2 : 1)
       drops[i].visible = isCalling && isFed && !waiting.includes(side)
