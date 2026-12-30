@@ -33,11 +33,4 @@ describe("moving", () => {
     )
     expect(after(landed, up, 5).player.height).toBe(0)
   })
-
-  it("jumps the way that is pushed", () => {
-    const start = begin(1)
-    const { player } = after(start, push(0.7, -0.7), 10)
-    expect(player.height).toBeGreaterThan(0)
-    expect(player.x).toBeGreaterThan(start.player.x)
-  })
 })

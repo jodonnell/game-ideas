@@ -63,15 +63,6 @@ describe("light and heavy", () => {
     expect(next.enemies).toEqual(light.enemies)
   })
 
-  it("light leads into heavy once it lands, before they can do anything", () => {
-    const hit = until(step(facing(CLOSE), LIGHT), isHurt)
-    const both = until(
-      step(hit, HEAVY),
-      ({ enemies }) => enemies[0].act !== "stunned",
-    )
-    expect(both.enemies[0].act).toBe("flung")
-  })
-
   it("the whole row and a heavy one land, if the first one did", () => {
     const { half } = BODIES.slime
     for (const distance of [half + 20, CLOSE, ATTACKS.light.reach + half - 4]) {

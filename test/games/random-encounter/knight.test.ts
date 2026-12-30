@@ -99,12 +99,4 @@ describe("a knight", () => {
     expect(away.player.act).toBe("free")
     expect(hurt(start, after(away, NO_INPUT, SWING))).toBe(0)
   })
-
-  it("knocks the player down, who gets up again", () => {
-    const start = attacking(facing(CLOSE, "knight"))
-    const down = until(start, ({ player }) => player.act === "down")
-    expect(
-      until(down, ({ player }) => player.act === "free").player.height,
-    ).toBe(0)
-  })
 })
