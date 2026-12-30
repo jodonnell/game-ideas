@@ -38,6 +38,23 @@ const TAU_AND_HALF = 1.5 * TURN
 /** The beat at which they run into a wall that is still there. */
 const meetsWall = (cue: Cue) => cue.at + (REACH - 22) / BEAT_WIDTH
 
+/**
+ * How far the run still goes on, so long after a hit that ends it. What it does to
+ * them has to be over by then, but the world mustn't stop dead or start anew.
+ */
+export const runsOn = (
+  cue: Cue,
+  hit: number,
+  since: number,
+  /** In how many steps it comes to rest */
+  within: number,
+) => {
+  let far = 24
+  while (far < 120 && mishapAt(cue, hit, hit + far)) far += 1
+  const slows = Math.max(1, within / far)
+  return far * (1 - (1 - ramp(since, 0, within)) ** slows)
+}
+
 /** What something does to them that hit them at a step, or null once it is over. */
 export const mishapAt = (
   cue: Cue,

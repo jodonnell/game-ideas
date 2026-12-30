@@ -6,6 +6,7 @@ import { createGiantHand, giantSkin } from "./giant"
 import type { paletteAt } from "./palette"
 import { GROUND, RUNNER_SIZE, RUNNER_X } from "./place"
 import { HAT_HEIGHT, type createRunner } from "./runner"
+import { runsOn } from "./mishaps"
 import { mix, ramp, smooth } from "./shapes"
 
 const { grabs, lifts, sets } = FETCH
@@ -27,10 +28,17 @@ export const createLesson = () => {
   return {
     container,
     /** At which step of the run the world seems to be, while they are carried. */
-    worldAt({ at, to }: NonNullable<State["fetched"]>, time: number) {
-      const rests = at + 26 * smooth(ramp(time - at, 0, grabs - 8))
+    worldAt(
+      { at, to }: NonNullable<State["fetched"]>,
+      { cue }: State["dodges"][number],
+      time: number,
+    ) {
+      const rests = at + runsOn(CUES[cue], at, time - at, grabs - 2)
       return mix(rests, to, smooth(ramp(time - at, lifts + 6, sets)))
     },
+    /** How much is there of what would come next. It makes room for the hand. */
+    leavesOf: (since: number) =>
+      1 - ramp(since, 6, 30) * (1 - ramp(since, sets - 40, sets - 10)),
     carry(
       since: number,
       runner: ReturnType<typeof createRunner>,

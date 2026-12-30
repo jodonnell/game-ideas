@@ -472,7 +472,8 @@ export const createRunner = (): RunnerView => {
 
     // The hat: its tip hangs behind, and swings
     const rest = add(head, -34, -30)
-    const passed = clamp(time - lastTime, 0, 6)
+    // It may also be going back.
+    const passed = clamp(Math.abs(time - lastTime), 0, 6)
     tip = mixVectors(tip, rest, 1 - 0.86 ** passed)
     lastTime = time
     graphics.circle(head.x, head.y, 18).fill(OUTLINE)
@@ -577,6 +578,11 @@ export const createRunner = (): RunnerView => {
   }
 
   let spoonEnd: Vector = { x: 0, y: 0 }
+  /** The color of a pot on their head */
+  let pot: number | null = null
+  /** Since when they do something else than to run, and when they last did */
+  let actsFrom = 0
+  let actedAt = -Infinity
 
   return {
     graphics,
@@ -584,6 +590,7 @@ export const createRunner = (): RunnerView => {
     draw(state, time, stride, hurry, cheer, glance = 0) {
       const { body, flair, dodges } = state
       graphics.clear()
+      pot = null
       graphics.visible = true
       let pose = runPose(stride, hurry)
       let height = 0
@@ -669,7 +676,10 @@ export const createRunner = (): RunnerView => {
       }
       if (hit && hurtBy?.kind === "pot") {
         const worn = ramp(time, hit.at + 4, hit.at + POT_STEPS)
-        if (worn > 0 && worn < 1) drawPot(head, potColor(hit.cue), worn)
+        if (worn > 0 && worn < 1) {
+          pot = potColor(hit.cue)
+          drawPot(head, pot, worn)
+        }
       }
       graphics.pivot.set(0, spin === 0 ? 0 : -46)
       graphics.rotation = spin
@@ -687,7 +697,13 @@ export const createRunner = (): RunnerView => {
       graphics.clear()
       graphics.visible = true
       const { x = 0, height = 0, spin = 0, squash = 0 } = ways
-      drawPose(POSES[pose](time), time, isHurt, { ...ALL_THINGS, ...things })
+      const all = { ...ALL_THINGS, ...things }
+      const head = drawPose(POSES[pose](time), time, isHurt, all)
+      // Whatever they still had on their head jumps off first.
+      if (time < actedAt || time > actedAt + 6) actsFrom = time
+      actedAt = time
+      const pops = ramp(time, actsFrom, actsFrom + 12)
+      if (pot !== null && pops < 1) drawPot(head, pot, 0.9 + 0.1 * pops)
       // Who hangs turns about the end of what they hang on.
       const middle = MIDDLES[pose]
       graphics.pivot.set(0, middle)

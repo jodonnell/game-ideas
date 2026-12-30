@@ -9,6 +9,7 @@ import { drawIris, WIDE_OPEN } from "./draw/iris"
 import { backAt, createKing, SPAT } from "./draw/king"
 import { createLesson } from "./draw/lesson"
 import { createMemory } from "./draw/memory"
+import { runsOn } from "./draw/mishaps"
 import type { Obstacle } from "./draw/obstacle"
 import { createBank, createObstacle } from "./draw/obstacles"
 import { createCollapse } from "./draw/collapse"
@@ -62,8 +63,7 @@ const RUNS_OUT = 40
 const runsOut = ({ end, dodges }: State, caughtFor: number) => {
   const last = dodges.at(-1)
   if (!end || !last) return 0
-  const rest = Math.max(20, stepAt(CUES[last.cue].until) + 24 - end.at)
-  return end.at + rest * clamp(caughtFor / RUNS_OUT)
+  return end.at + runsOn(CUES[last.cue], end.at, caughtFor, RUNS_OUT)
 }
 
 /** How dark it is meanwhile, from 0 to 1 */
@@ -244,11 +244,13 @@ export const createView = (field: Container): View<State> => {
     /** How long ago they were caught, or null. */
     const caughtFor = now.end?.isCaught ? time - now.end.at : null
     // Once caught, they still get past what caught them, but no further.
-    const ran = now.fetched
-      ? lesson.worldAt(now.fetched, time)
-      : caughtFor === null
-        ? time
-        : runsOut(now, caughtFor)
+    const last = now.dodges.at(-1)
+    const ran =
+      now.fetched && last
+        ? lesson.worldAt(now.fetched, last, time)
+        : caughtFor === null
+          ? time
+          : runsOut(now, caughtFor)
     const beat = beatAt(ran)
     const bar = beat / BEATS_PER_BAR + 1
     const place = placeOf(beat)
@@ -280,7 +282,6 @@ export const createView = (field: Container): View<State> => {
       const dodge = now.dodges[CUES.indexOf(cue)]
       return dodge && !dodge.isHit ? backAt(beatAt(dodge.at)) : null
     })
-    const last = now.dodges.at(-1)
     king.draw(
       beat,
       palette,
@@ -297,9 +298,14 @@ export const createView = (field: Container): View<State> => {
     for (const [i, obstacle] of obstacles) {
       obstacle.draw({ beat, camera, palette, state: now })
       // The others make room for who comes now.
-      if (caughtFor !== null && i >= now.next) {
-        obstacle.container.alpha = 1 - ramp(caughtFor, 10, 40)
-      }
+      const isNext = i >= now.next
+      obstacle.container.alpha = !isNext
+        ? 1
+        : caughtFor !== null
+          ? 1 - ramp(caughtFor, 6, 30)
+          : now.fetched
+            ? lesson.leavesOf(time - now.fetched.at)
+            : 1
     }
     const height =
       RUNNER_SIZE *
