@@ -103,7 +103,7 @@ const drawFlight = (signs: Graphics, boss: Boss, to: number, shown: number) => {
   const isRight = to > boss.x
   const from = isRight ? boss.x - BOSS.reach : to + BOSS.reach
   const until = isRight ? to - BOSS.reach : boss.x + BOSS.reach
-  signs.poly(sweep(path, from, until)).fill(danger(0.15 * shown))
+  signs.poly(sweep(path, from, until)).fill(danger(0.2 * shown))
 }
 
 /** Where it will come down. It is faint while that still follows the player. */
@@ -117,13 +117,13 @@ const drawTarget = (
   const reach = BOSS.reach
   signs
     .rect(x - reach, 0, 2 * reach, FLOOR)
-    .fill(danger((isFixed ? 0.42 : 0.15) * shown))
+    .fill(danger((isFixed ? 0.42 : 0.2) * shown))
     .rect(x - reach, FLOOR, 2 * reach, 10)
     .fill(danger((isFixed ? 1 : 0.6) * shown))
   if (isFixed) return
   const down = (time * 1.6) % 26
   for (const step of [0, 1]) {
-    const y = FLOOR - 190 + step * 26 + down
+    const y = FLOOR - 340 + step * 26 + down
     signs
       .moveTo(x - 20, y)
       .lineTo(x, y + 16)
@@ -288,7 +288,7 @@ export const createSigns = () => {
         const top = Math.max(0, at)
         warnings
           .rect(x - STONE.reach, top, 2 * STONE.reach, FLOOR - top)
-          .fill(danger(0.16))
+          .fill(danger(0.24))
         markPlatforms(warnings, x, y, 1)
         const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
         drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
