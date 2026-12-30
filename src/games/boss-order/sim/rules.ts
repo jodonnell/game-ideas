@@ -1,7 +1,7 @@
 import { FIELD } from "@/src/sim/field"
 import type { GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { BOSS, isInBoss, newBoss, type Boss } from "./boss"
+import { BOSS, isInBoss, newBoss, stepBoss, type Boss } from "./boss"
 import { bulletFrom, flyOn, type Bullet } from "./bullets"
 import {
   FIRE_STEPS,
@@ -66,7 +66,12 @@ const fight = (state: State, input: GameInput): State => {
   if (state.stopped > 0) {
     return { ...state, steps, player, stopped: state.stopped - 1 }
   }
-  const moved = { ...state, steps, player: stepPlayer(player, input) }
+  const moved = {
+    ...state,
+    steps,
+    player: stepPlayer(player, input),
+    boss: stepBoss(state.boss, player.x),
+  }
   const shot = shootOn(moved)
   const next = isOver(shot) ? shot : strike(shot)
   return isOver(next) ? { ...next, stopped: STOP_STEPS.end } : next
@@ -78,6 +83,7 @@ const rest = (state: State, input: GameInput): State => {
   return {
     ...state,
     player: stepPlayer(state.player, input),
+    boss: stepBoss(state.boss, null),
     bullets: flyOn(state.bullets),
   }
 }

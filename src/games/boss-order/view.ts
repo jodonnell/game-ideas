@@ -33,7 +33,11 @@ export const createView = (field: Container): View<State> => {
     .fill("#4fd8e8")
     .rect(8, -34, 20, 8)
     .fill("#f2efe6")
-  const boss = new Graphics().circle(0, 0, BOSS.reach).fill("#a99f8f")
+  const boss = new Graphics()
+    .circle(0, 0, BOSS.reach)
+    .fill("#a99f8f")
+    .circle(0, -40, 14)
+    .fill("#1d2233")
   const bullets = new Graphics()
   const health = new Graphics()
   field.addChild(drawArena(), boss, player, bullets, health)
@@ -47,7 +51,8 @@ export const createView = (field: Container): View<State> => {
       player.scale.x = now.player.facing
       player.visible = now.player.health > 0
       player.alpha = now.player.safe % 8 < 4 ? 1 : 0.35
-      boss.position.set(now.boss.x, now.boss.y)
+      boss.position.set(between(before.boss.x, now.boss.x, alpha), now.boss.y)
+      boss.rotation = boss.x / BOSS.reach
       boss.visible = now.boss.health > 0
       bullets.clear()
       for (const { x, y } of now.bullets) {
