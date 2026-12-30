@@ -6,7 +6,9 @@ import {
   lackOf,
   RED,
   YELLOW,
+  type Colour,
 } from "@/src/games/colour-works/sim/colour"
+import { PARTS } from "@/src/games/colour-works/sim/picture"
 
 const GREEN = blend([BLUE, YELLOW])
 
@@ -58,5 +60,40 @@ describe("what a colour lacks to be another", () => {
   it("leaves out what is hardly missing next to the rest", () => {
     const nearlyRed = blend([RED, RED, RED, RED, RED, RED, YELLOW])
     expect(lackOf(nearlyRed, blend([RED, YELLOW, BLUE, BLUE]))).toEqual([BLUE])
+  })
+})
+
+describe("the colours of the picture", () => {
+  /** What one more belt of a paint makes of what comes into a mixer. */
+  const changes = (sides: readonly Colour[], paint: Colour) => {
+    const mix = blend(sides)
+    return [
+      ...(sides.length < 3 ? [[...sides, paint]] : []),
+      [mix, paint],
+      // What there was, from two sides.
+      [mix, mix, paint],
+    ]
+  }
+  /** How many paints it takes, if one adds only what the words ask for. */
+  const triesFor = (start: Colour, wants: Colour, most: number) => {
+    let mixers: readonly (readonly Colour[])[] = [[start]]
+    for (let tries = 0; tries <= most; tries += 1) {
+      if (mixers.some((sides) => isClose(blend(sides), wants))) return tries
+      mixers = mixers.flatMap((sides) =>
+        lackOf(blend(sides), wants).flatMap((paint) => changes(sides, paint)),
+      )
+    }
+    return Infinity
+  }
+
+  it.each(PARTS)("can be found by trying, from any paint: $id", ({ wants }) => {
+    for (const start of [RED, YELLOW, BLUE]) {
+      expect(triesFor(start, wants, 5)).toBeLessThanOrEqual(5)
+    }
+  })
+
+  it("get harder from part to part", () => {
+    const tries = PARTS.map(({ wants }) => triesFor(BLUE, wants, 5))
+    expect(tries).toEqual(tries.toSorted((a, b) => a - b))
   })
 })
