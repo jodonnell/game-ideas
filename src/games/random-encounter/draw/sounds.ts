@@ -109,6 +109,12 @@ export const SOUNDS = {
     [660, 655, 0.4, 0.1],
     [440, 437, 0.4, 0.1],
   ),
+  /** The hand in the menu goes on. */
+  choose: sound([1050, 1050, 0.04, 0.05, "square"]),
+  breakMenu() {
+    crunch(6, 0.14, 0.03)
+    sound([260, 70, 0.2, 0.2, "sine"])()
+  },
   startled: sound([880, 1760, 0.12, 0.12, "square"]),
   /** The winner's tune, note by note. After the last fight, it is played to its end. */
   fanfare(step: number, isWhole: boolean) {

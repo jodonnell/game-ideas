@@ -37,6 +37,12 @@ export const createNumbers = (parent: Container) => {
     note.text.text = words
     note.text.tint = color
     Object.assign(note, { age: 0, ...change })
+    // One over the other, so that both can be read
+    for (const each of notes) {
+      if (each === note || each.age >= LIFE) continue
+      const isOver = Math.abs(each.x - note.x) < 60
+      if (isOver && Math.abs(each.y - note.y) < 36) note.y = each.y - 36
+    }
   }
   const newest = (): Note => {
     next = (next + 1) % MOST

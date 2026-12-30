@@ -1,15 +1,17 @@
 import { Container, Graphics } from "pixi.js"
 import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
-import { createAdvice } from "./draw/advice"
 import { createBackdrop } from "./draw/backdrop"
 import { createCamera } from "./draw/camera"
 import { createEffects } from "./draw/effects"
 import { createFigure, type Figure } from "./draw/figure"
 import { createHud } from "./draw/hud"
+import { createMenu } from "./draw/menu"
+import { createMessage } from "./draw/message"
 import { createNumbers } from "./draw/numbers"
 import { arriving } from "./draw/arrival"
-import { createReactions, STARTLED } from "./draw/reactions"
+import { createReactions } from "./draw/reactions"
+import { createSaying, STARTLED } from "./draw/saying"
 import { arrivesAt, LAST_FIGHT } from "./sim/fights"
 import { createRoom } from "./draw/room"
 import { SOUNDS } from "./draw/sounds"
@@ -45,8 +47,10 @@ export const createView = (field: Container): View<State> => {
   const room = createRoom(world)
   world.addChild(under, figures, over)
   const numbers = createNumbers(world)
-  const advice = createAdvice(world)
   const hud = createHud(field)
+  const menu = createMenu(field)
+  const message = createMessage(field)
+  const sayingFor = createSaying()
   field.addChild(shade)
 
   const effects = createEffects()
@@ -96,7 +100,6 @@ export const createView = (field: Container): View<State> => {
     if (!isStopped) effects.step()
     backdrop.step()
     numbers.step()
-    advice.step(now)
     react(before, now, isNew)
     now.enemies.forEach((each) => {
       if (since !== arrivesAt(each.id)) return
@@ -105,7 +108,9 @@ export const createView = (field: Container): View<State> => {
       SOUNDS.land()
     })
     camera.step(now, isNew)
-    hud.step(now, isNew)
+    hud.step(now)
+    menu.step(fight, since)
+    message.step(sayingFor(now, since))
   }
 
   return {
@@ -134,9 +139,10 @@ export const createView = (field: Container): View<State> => {
       if (isSigned) drawBars(over, fighters)
       effects.draw(under, over, still)
       numbers.draw()
-      advice.draw(now, fighters)
       camera.draw(now, alpha)
       hud.draw(now)
+      menu.draw(now.fight, since + alpha)
+      message.draw(alpha)
     },
   }
 }

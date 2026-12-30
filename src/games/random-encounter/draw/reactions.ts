@@ -5,14 +5,13 @@ import { LAST_FIGHT } from "../sim/fights"
 import { AFTERWARDS, LAST_STOP, type State } from "../sim/rules"
 import type { Backdrop } from "./backdrop"
 import { INTO, type Camera } from "./camera"
+import { STARTLED } from "./saying"
 import type { Effects } from "./effects"
 import type { Numbers } from "./numbers"
 import { SOUNDS } from "./sounds"
 
 /** The calm that is left as one sees the health that was given back */
 const GIVEN_AT = 22
-/** In the middle of the winner's pose, the next ones are there. */
-export const STARTLED = AFTERWARDS - INTO - 16
 
 /** What is seen and heard of what happened in a step. */
 export const createReactions = (
@@ -23,9 +22,6 @@ export const createReactions = (
 ) => {
   /** How much health was given back for this fight */
   let given = 0
-
-  /** The first block is told of. Later ones are known. */
-  let hasBlocked = false
 
   /** What is heard of all blows in one step: each sound once, or it would be loud. */
   const heard = new Set<() => void>()
@@ -40,10 +36,6 @@ export const createReactions = (
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
       heard.add(SOUNDS.block)
-      if (on === 0 && !hasBlocked) {
-        hasBlocked = true
-        numbers.say("Blocked!", x - way * 40, y - 96, "#9fe8ff")
-      }
       return
     }
     if (how === "body") {
