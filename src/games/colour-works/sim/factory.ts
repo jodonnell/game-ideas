@@ -100,7 +100,7 @@ export const isAllPainted = (factory: Factory): boolean =>
   PARTS.every((_, part) => isPainted(factory, part))
 
 /** The lane that takes what comes in by a side. */
-const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
+export const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
   lanes.length === 1
     ? lanes.find(({ to }) => to !== side)
     : lanes.find(({ to }) => to === opposite(side))

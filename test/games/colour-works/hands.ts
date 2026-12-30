@@ -39,8 +39,13 @@ export const dragOver = (state: State, places: readonly Vector[]) =>
 export const drag = (state: State, ...cells: readonly number[]) =>
   dragOver(state, cells.map(centreOf))
 
+/** Clicks with the other button. */
 export const remove = (state: State, cell: number) =>
-  play(state, { pointer: centreOf(cell), secondary: PRESS })
+  play(
+    state,
+    { pointer: centreOf(cell), secondary: PRESS },
+    { pointer: centreOf(cell), secondary: LET_GO },
+  )
 
 export const at = (column: number, row: number) => {
   const cell = cellAt({

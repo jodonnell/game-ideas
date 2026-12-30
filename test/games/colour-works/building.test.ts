@@ -415,6 +415,57 @@ describe("removing", () => {
   })
 })
 
+describe("removing where belts meet", () => {
+  const under = drag(START, at(9, 5), RIGHT)
+  const bridge = at(11, 5)
+  const crossed = drag(under, at(11, 3), at(11, 7))
+  const sweepOver = (state: State, ...places: readonly number[]) =>
+    play(
+      state,
+      ...places.map((cell, i) => ({
+        pointer: centreOf(cell),
+        secondary: i === 0 ? PRESS : HOLD,
+      })),
+      { secondary: LET_GO },
+    )
+
+  it("takes only the belt that is swept along, over or under", () => {
+    const over = sweepOver(crossed, at(11, 3), at(11, 7))
+    expect(over.factory.things).toEqual(under.factory.things)
+    const below = sweepOver(crossed, at(9, 5), RIGHT)
+    expect(read(below, bridge)).toBe("belt down")
+    expect(count(below)).toBe(5)
+  })
+
+  it("takes a whole line with one click, and its pump", () => {
+    const line = drag(START, SHORE, at(9, 2), at(9, 4))
+    expect(count(remove(line, at(8, 2)))).toBe(0)
+  })
+
+  it("leaves what the line crosses", () => {
+    expect(remove(crossed, at(11, 4)).factory.things).toEqual(
+      under.factory.things,
+    )
+    expect(count(remove(crossed, at(10, 5)))).toBe(5)
+    // On the bridge itself it takes the one on top.
+    expect(read(remove(crossed, bridge), bridge)).toBe("belt right")
+  })
+
+  it("leaves the machines at its end, and other lines that it joins", () => {
+    const toMixer = drag(click(START, at(12, 7)), A, at(12, 5), at(12, 7))
+    expect(count(remove(toMixer, A))).toBe(1)
+    const joined = drag(under, at(11, 3), bridge)
+    expect(remove(joined, at(11, 3)).factory.things).toEqual(
+      under.factory.things,
+    )
+  })
+
+  it("takes only a machine if that is clicked", () => {
+    const toMixer = drag(click(START, RIGHT), A, RIGHT)
+    expect(count(remove(toMixer, RIGHT))).toBe(count(toMixer) - 1)
+  })
+})
+
 describe("undoing", () => {
   const tap = { isDown: false, isPressed: true, isReleased: true }
   const undo = (state: State) => play(state, { use: tap })

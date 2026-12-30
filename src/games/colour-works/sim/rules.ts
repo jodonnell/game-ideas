@@ -3,6 +3,7 @@ import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   beginDrag,
   clear,
+  clearLine,
   click,
   dragTo,
   endDrag,
@@ -14,11 +15,13 @@ import {
   cellAt,
   cellNear,
   CELLS,
+  columnOf,
   centreOf,
   inletOf,
   isLand,
   lakeBeside,
   rowOf,
+  type Side,
 } from "./ground"
 
 /** A key that is held moves the cursor again after this, and then ever again. */
@@ -39,8 +42,8 @@ export type State = Readonly<{
   /** The way that the cursor is pushed without a mouse, and for how long. */
   push: Push
   drag: Drag | null
-  /** Where the cursor was if it is removing things. */
-  sweep: Vector | null
+  /** Where the cursor was if it is removing things, and if it left its cell. */
+  sweep: Readonly<{ cursor: Vector; hasMoved: boolean }> | null
   /** What stood there before each thing the player did, to undo it. */
   past: readonly Factory["things"][]
   /** Whether what they are doing now is among it already. */
@@ -120,24 +123,47 @@ const lay = (state: State, { primary }: GameInput): State => {
   return { ...state, drag, factory: { ...state.factory, things } }
 }
 
+/** The way from one cell to another, or the one that is nearest to it. */
+const wayBetween = (from: number, to: number): Side => {
+  const right = columnOf(to) - columnOf(from)
+  const down = rowOf(to) - rowOf(from)
+  if (Math.abs(right) > Math.abs(down)) return right > 0 ? "right" : "left"
+  return down > 0 ? "down" : "up"
+}
+
+/** Clears all cells that the cursor went over, or the line it was pressed on. */
 const sweep = (state: State, { secondary }: GameInput): State => {
   const { cursor, drag } = state
-  if (drag || !(secondary.isDown || secondary.isPressed)) {
-    return { ...state, sweep: null }
-  }
-  const from = secondary.isPressed ? cursor : (state.sweep ?? cursor)
-  const far = Math.hypot(cursor.x - from.x, cursor.y - from.y)
-  const stops = Math.ceil(far / (centreOf(0).x / 2))
   let { things } = state.factory
-  for (let stop = 0; stop <= stops; stop += 1) {
-    const share = stops === 0 ? 1 : stop / stops
-    const cell = cellAt({
-      x: from.x + (cursor.x - from.x) * share,
-      y: from.y + (cursor.y - from.y) * share,
+  const here = cellNear(cursor)
+  const from = secondary.isPressed ? { cursor, hasMoved: false } : state.sweep
+  if (drag || !from) return { ...state, sweep: null }
+
+  let { hasMoved } = from
+  const far = Math.hypot(cursor.x - from.cursor.x, cursor.y - from.cursor.y)
+  const stops = Math.ceil(far / (centreOf(0).x / 2))
+  let last = cellNear(from.cursor)
+  for (let stop = 1; stop <= stops; stop += 1) {
+    const share = stop / stops
+    const cell = cellNear({
+      x: from.cursor.x + (cursor.x - from.cursor.x) * share,
+      y: from.cursor.y + (cursor.y - from.cursor.y) * share,
     })
-    if (cell !== null) things = clear(things, cell)
+    if (cell === last) continue
+    const way = wayBetween(last, cell)
+    if (!hasMoved) things = clear(things, last, way)
+    things = clear(things, cell, way)
+    hasMoved = true
+    last = cell
   }
-  return { ...state, sweep: cursor, factory: { ...state.factory, things } }
+  if (!secondary.isDown && !hasMoved && cellAt(cursor) !== null) {
+    things = clearLine(things, here)
+  }
+  return {
+    ...state,
+    sweep: secondary.isDown ? { cursor, hasMoved } : null,
+    factory: { ...state.factory, things },
+  }
 }
 
 /** Remembers how it was before the first change that a hand makes. */
