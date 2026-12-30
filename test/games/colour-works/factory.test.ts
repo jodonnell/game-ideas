@@ -16,7 +16,6 @@ import {
   GAP,
   isPainted,
   isTaken,
-  MIX_STEPS,
   mixer,
   pump,
   PUMP_STEPS,
@@ -156,14 +155,20 @@ describe("a belt", () => {
 
   it("takes from both sides in turn when they join", () => {
     const joined = build(
-      [along(MIDDLE, "up"), pump(RED, "down")],
-      [along(MIDDLE, "down"), pump(BLUE, "up")],
+      [along(MIDDLE, "up", "up"), pump(RED, "down")],
+      [along(MIDDLE, "up"), belt("down")],
+      [along(MIDDLE, "down", "down"), pump(BLUE, "up")],
+      [along(MIDDLE, "down"), belt("up")],
       [MIDDLE, belt("right")],
       [next, belt("right")],
     )
-    const full = run(joined, LONG)
-    const colours = [...coloursAt(full, next), ...coloursAt(full, MIDDLE)]
-    expect(colours.length).toBeGreaterThan(2)
+    // Both wait in full belts, until there is a way on.
+    let now = run(joined, LONG)
+    const end = along(next, "right")
+    now = { ...now, things: now.things.with(end, belt("right")) }
+    now = run(now, LONG)
+    const colours = [end, next, MIDDLE].flatMap((cell) => coloursAt(now, cell))
+    expect(colours.length).toBeGreaterThan(4)
     colours
       .slice(1)
       .forEach((colour, i) => expect(colour).not.toEqual(colours[i]))
@@ -384,15 +389,16 @@ describe("the belts that paint can reach", () => {
   })
 
   it("don't go on after a mixer before all its sides get paint", () => {
-    const one = [
+    const two = [
       [along(MIDDLE, "up"), pump(BLUE, "down")],
+      [along(MIDDLE, "down"), pump(YELLOW, "up")],
       [along(MIDDLE, "left"), belt("right")],
       [MIDDLE, mixer("right")],
       [next, belt("right")],
     ] as const
-    expect(reaches(build(...one), next)).toEqual([false])
-    const both = build(...one, [along(MIDDLE, "left"), pump(RED, "right")])
-    expect(reaches(both, next)).toEqual([true])
+    expect(reaches(build(...two), next)).toEqual([false])
+    const all = build(...two, [along(MIDDLE, "left"), pump(RED, "right")])
+    expect(reaches(all, next)).toEqual([true])
   })
 
   it("end where belts lead round in a ring", () => {
@@ -470,8 +476,19 @@ describe("a mixer", () => {
     ).toContainEqual(blend([RED, blend([BLUE, YELLOW])]))
   })
 
-  it("keeps up with two pumps on each side", () => {
-    expect(MIX_STEPS).toBeLessThanOrEqual(PUMP_STEPS / 2)
+  it("keeps up with the pumps that feed it", () => {
+    const leaves = inletOf(1)
+    const middle = along(leaves, "left")
+    const mixing = build(
+      [along(middle, "up"), pump(BLUE, "down")],
+      [along(middle, "down"), pump(YELLOW, "up")],
+      [middle, mixer("right")],
+    )
+    const straight = build([middle, pump(PARTS[1].wants, "right")])
+    const filled = (factory: Factory, pumps: number) =>
+      run(factory, pumps * PUMP_STEPS).parts[1].filled
+    // It may begin a little later, but doesn't fall behind.
+    expect(filled(mixing, 10)).toBeGreaterThanOrEqual(filled(straight, 8))
   })
 })
 

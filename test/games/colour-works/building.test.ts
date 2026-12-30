@@ -8,10 +8,13 @@ import {
 import {
   BELT_STEPS,
   flow,
+  hasWay,
+  isTaken,
   PUMP_STEPS,
   type Belt,
   type Blob,
   type Factory,
+  type Mixer,
 } from "@/src/games/colour-works/sim/factory"
 import {
   CELL,
@@ -111,6 +114,20 @@ describe("a click", () => {
       const isWet = wetSides(cell).includes("right")
       expect(read(click(START, cell), cell) === "pump right").toBe(!isWet)
     }
+  })
+
+  it("puts a mixer where a line splits, and keeps both ways out", () => {
+    const middle = at(12, 6)
+    const line = drag(START, at(8, 6), at(16, 6))
+    const split = drag(line, middle, at(12, 10))
+    const mixing = click(split, middle)
+    expect(read(mixing, middle)).toContain("mixer")
+    for (const side of ["right", "down"] as const) {
+      expect(isTaken(mixing.factory.things, middle, side)).toBe(true)
+      expect(hasWay(mixing.factory.things[middle] as Mixer, side)).toBe(true)
+    }
+    const less = remove(mixing, neighbour(middle, "down")!)
+    expect((less.factory.things[middle] as Mixer).fork).toBeNull()
   })
 
   it("puts a mixer on open land", () => {
@@ -752,17 +769,16 @@ describe("a drag over other belts", () => {
   })
 
   it("keeps the paint that is on a belt which it crosses", () => {
-    const line = drag(START, SHORE, at(12, 2))
-    const running = play(line, ...Array(6 * BELT_STEPS).fill({}))
-    const crossed = drag(running, at(9, 0), at(9, 4))
-    const blobs = ({ factory }: State) => {
-      const thing = factory.things[at(9, 2)]
-      return thing?.kind === "belt" ? thing.lanes[0].blobs.length : 0
-    }
-    const seen = [crossed]
-    for (let i = 0; i < 2 * BELT_STEPS; i += 1)
-      seen.push(play(seen.at(-1)!, {}))
-    expect(seen.some((state) => blobs(state) > 0)).toBe(true)
+    const line = drag(START, SHORE, at(12, rowOf(SHORE)))
+    const crossed = at(9, rowOf(SHORE))
+    const running = play(line, ...Array(20 * BELT_STEPS).fill({}))
+    const crossing = drag(running, at(9, 0), at(9, rowOf(SHORE) + 2))
+    const steps = crossing.steps - running.steps
+    const alone = play(running, ...Array(steps).fill({}))
+    expect(read(crossing, crossed)).toContain("+")
+    const blobs = blobsAt(alone.factory, crossed)
+    expect(blobs.length).toBeGreaterThan(0)
+    expect(blobsAt(crossing.factory, crossed)).toEqual(blobs)
   })
 })
 
