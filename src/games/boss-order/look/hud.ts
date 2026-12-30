@@ -4,7 +4,7 @@ import { BOSS, peeksFor } from "../sim/boss"
 import { PLAYER } from "../sim/player"
 import { outcome, type State } from "../sim/rules"
 import { COLORS } from "./colors"
-import { between, smooth } from "./motion"
+import { smooth } from "./motion"
 import { show } from "./show"
 
 const BAR = {
@@ -38,7 +38,9 @@ export const createHud = () => {
   const bars = new Graphics()
   const name = drawName(1)
   const card = drawName(CARD.size)
-  card.visible = false
+  show(card, 0)
+  card.anchor.x = 0.5
+  card.position.set(FIELD.width / 2, 366)
   // The page writes the outcome over this.
   const band = new Graphics().rect(0, 198, FIELD.width, 96).fill(COLORS.outline)
   show(band, 0)
@@ -76,15 +78,9 @@ export const createHud = () => {
         ? 1 - smooth((named - CARD.comes - CARD.stays) / CARD.goes)
         : 0
       const comes = Math.min(1, named / CARD.comes)
-      name.alpha = large > 0 ? 0 : shownHealth
-      show(card, large > 0 ? comes : 0)
-      card.scale.set(
-        (1 / CARD.size + large * (1 - 1 / CARD.size)) * (2 - comes),
-      )
-      card.position.set(
-        between(NAME.x, FIELD.width / 2 - card.width / 2, large),
-        between(NAME.y, 200, large),
-      )
+      name.alpha = shownHealth * (1 - large)
+      show(card, comes * large)
+      card.scale.set(1.3 - 0.3 * comes)
       const wide = (health: number) =>
         BAR.width * Math.min(health / BOSS.health, shownHealth)
       bars.clear()
