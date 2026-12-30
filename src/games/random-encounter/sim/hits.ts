@@ -1,4 +1,12 @@
-import { ATTACKS, BLOCK_STOP, BODY, DAZED, SHOT, type Blow } from "./attacks"
+import {
+  ATTACKS,
+  BLOCK_STOP,
+  BODY,
+  DAZED,
+  SHOT,
+  type AttackName,
+  type Blow,
+} from "./attacks"
 import {
   attackOf,
   beginAct,
@@ -70,6 +78,30 @@ const grab = (fighters: readonly Fighter[]): readonly Fighter[] => {
   })
 }
 
+/** A blow that has just landed. */
+export type Landing = Readonly<{
+  how: AttackName | "body"
+  by: number
+  on: number
+  x: number
+  height: number
+  way: Side
+  isBlocked: boolean
+}>
+
+/** Where one's blow lands: at the near side of the other, chest-high. */
+const landing = (
+  how: Landing["how"],
+  by: number,
+  to: Fighter,
+  way: Side,
+  isBlocked = false,
+): Landing => {
+  const { half, tall } = BODIES[to.kind]
+  const height = to.height + tall * 0.6
+  return { how, by, on: to.id, x: to.x - way * half, height, way, isBlocked }
+}
+
 /** Somebody after a blow that drives them the given way. */
 export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => {
   const health = Math.max(0, target.health - blow.damage)
@@ -106,9 +138,10 @@ const bounced = (from: Fighter): Fighter => ({
   rise: 4,
 })
 
-/** Lands every blow that reaches somebody, and says how long all stops for it. */
+/** Lands every blow that reaches somebody. */
 export const landBlows = (fighters: readonly Fighter[]) => {
   const now = [...grab(fighters)]
+  const landed: Landing[] = []
   let stop = 0
   for (let i = 0; i < now.length; i += 1) {
     for (let j = 0; j < now.length; j += 1) {
@@ -122,7 +155,9 @@ export const landBlows = (fighters: readonly Fighter[]) => {
           vx: from.vx / 2,
           hit: [...from.hit, to.id],
         }
-        now[j] = strike(to, BODY, from.vx < 0 ? -1 : 1)
+        const way = from.vx < 0 ? -1 : 1
+        now[j] = strike(to, BODY, way)
+        landed.push(landing("body", from.id, to, way))
         stop = Math.max(stop, BODY.stop)
         continue
       }
@@ -134,10 +169,12 @@ export const landBlows = (fighters: readonly Fighter[]) => {
       const after = { ...from, isBlocked, hit: [...from.hit, to.id] }
       now[i] = attack.leap > 0 ? bounced(after) : after
       now[j] = struck.fighter
+      const how = from.act as AttackName
+      landed.push(landing(how, from.id, to, from.facing, isBlocked))
       stop = Math.max(stop, struck.stop)
     }
   }
-  return { fighters: now, stop }
+  return { fighters: now, landed, stop }
 }
 
 const isShotIn = (shot: Shot, { kind, x, height }: Fighter): boolean =>
@@ -151,6 +188,7 @@ export const landShots = (
   shots: readonly Shot[],
 ) => {
   const now = [...fighters]
+  const landed: Landing[] = []
   let stop = 0
   const flying = shots.filter((shot) => {
     const who = now.findIndex(
@@ -160,7 +198,9 @@ export const landShots = (
     const struck = strikeOrBlock(now[who], ATTACKS.cast, shot.way)
     now[who] = struck.fighter
     stop = Math.max(stop, struck.stop)
+    const { from, way } = shot
+    landed.push(landing("cast", from, now[who], way, struck.isBlocked))
     return false
   })
-  return { fighters: now, shots: flying, stop }
+  return { fighters: now, shots: flying, landed, stop }
 }

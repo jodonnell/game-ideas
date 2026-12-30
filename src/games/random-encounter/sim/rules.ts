@@ -6,7 +6,7 @@ import { keepApart } from "./apart"
 import { decide } from "./enemies"
 import { BODIES, moveOn, newFighter, type Fighter } from "./fighter"
 import { enemiesFor, LAST_FIGHT } from "./fights"
-import { landBlows, landShots } from "./hits"
+import { landBlows, landShots, type Landing } from "./hits"
 import { holdOrThrow } from "./holding"
 import { control, IDLE_HANDS, readHands, type Hands } from "./player"
 import { flyOn, type Shot } from "./shots"
@@ -25,6 +25,8 @@ export type State = Readonly<{
   hands: Hands
   enemies: readonly Fighter[]
   shots: readonly Shot[]
+  /** The blows that landed in this step. */
+  landed: readonly Landing[]
   /** Which of the fights it is, from 0. */
   fight: number
   /** For how many steps it has been decided. While it isn't, 0. */
@@ -42,6 +44,7 @@ export const begin = (seed: number): State => ({
   player: newFighter("player", 0, FIELD.width / 2, 1),
   hands: IDLE_HANDS,
   shots: [],
+  landed: [],
   fight: 0,
   decided: 0,
   time: 0,
@@ -82,15 +85,16 @@ const fightOn = (state: State, input: GameInput, hands: Hands): State => {
       : decide(state.enemies, shots, next.player, state.random)
   const moved = keepApart(holdOrThrow([next.player, ...ready].map(moveOn)))
   const blows = landBlows(moved)
-  const landed = landShots(blows.fighters, flyOn(shots, moved))
-  const [player, ...enemies] = landed.fighters
+  const hits = landShots(blows.fighters, flyOn(shots, moved))
+  const [player, ...enemies] = hits.fighters
   return {
     ...state,
     player,
     hands: next.hands,
     enemies,
-    shots: landed.shots,
-    stop: Math.max(blows.stop, landed.stop),
+    shots: hits.shots,
+    landed: [...blows.landed, ...hits.landed],
+    stop: Math.max(blows.stop, hits.stop),
     calm: Math.max(0, state.calm - 1),
     random,
   }
@@ -100,7 +104,9 @@ export const step = (state: State, input: GameInput): State => {
   const wasDecided = isDecided(state)
   const time = state.time + (wasDecided ? 0 : 1)
   const hands = readHands(state.hands, input)
-  if (state.stop > 0) return { ...state, hands, time, stop: state.stop - 1 }
+  if (state.stop > 0) {
+    return { ...state, hands, time, landed: [], stop: state.stop - 1 }
+  }
 
   const next = { ...fightOn(state, input, hands), time }
   if (!isDecided(next)) return next
