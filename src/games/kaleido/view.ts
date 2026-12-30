@@ -52,6 +52,9 @@ const RIMS = [330, 690]
 /** All is drawn in by surges, in each beat most at its beginning. */
 const surge = (beat: number) => 0.5 + 2.4 * Math.exp(-5 * (beat % 1))
 
+/** How large the ring is that shows how near to the best a run came. */
+const SHARE = 95
+
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)")
 
 /** From one place to another, the short way round. */
@@ -90,9 +93,12 @@ export const createView = (field: Container): View<State> => {
   record.y = -66
   const hint = createWords("space", 18, 0.5)
   hint.y = 46
+  /** How much of the best this run was. */
+  const share = new Graphics()
   const end = new Container({
     children: [
       new Graphics().circle(0, 0, 104).fill({ color: "#07060c", alpha: 0.85 }),
+      share,
       ended.element,
       record,
       hint,
@@ -205,6 +211,14 @@ export const createView = (field: Container): View<State> => {
     splinters.burst({ at, count: 18, speed: 7, size: 10, color: "#ffb13d" })
     bloom(40, 14)
     punch = 1
+    const part = lasted / Math.max(best, lasted)
+    share
+      .clear()
+      .circle(0, 0, SHARE)
+      .stroke({ width: 5, color: "#4f6ea8", alpha: 0.35 })
+      .moveTo(0, -SHARE)
+      .arc(0, 0, SHARE, -Math.PI / 2, (2 * part - 0.5) * Math.PI)
+      .stroke({ width: 5, color: "#a9c4f2" })
   }
   const onCrack = (state: State, stage: number) => {
     changeGlass(stage, "breaks")
@@ -314,6 +328,8 @@ export const createView = (field: Container): View<State> => {
       end.visible = now.hit !== null
       if (!end.visible) return
       ended.show(now.lasted, STEPS_PER_SECOND)
+      const { width } = ended.element.getLocalBounds()
+      ended.element.scale.set(Math.min(1, (1.6 * SHARE) / width))
       record.visible = isRecord
     },
     onStep(before, now) {
