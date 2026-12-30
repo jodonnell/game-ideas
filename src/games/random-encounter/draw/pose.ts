@@ -69,9 +69,9 @@ export const mix = (from: Pose, to: Pose, share: number): Pose => {
 /** The feet of a pose, stepping. A whole turn of `phase` is two steps. */
 export const stride = (phase: number, length: number): Partial<Pose> => ({
   footX: Math.cos(phase) * length,
-  footY: Math.max(0, Math.sin(phase)) * length * 0.55,
+  footY: Math.max(0, -Math.sin(phase)) * length * 0.55,
   footBackX: -Math.cos(phase) * length,
-  footBackY: Math.max(0, -Math.sin(phase)) * length * 0.55,
+  footBackY: Math.max(0, Math.sin(phase)) * length * 0.55,
   hipY: STAND.hipY + Math.abs(Math.sin(phase)) * 4,
 })
 
