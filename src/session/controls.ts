@@ -69,6 +69,12 @@ const atMostOne = ({ x, y }: Vector): Vector => {
   return length > 1 ? { x: x / length, y: y / length } : { x, y }
 }
 
+/** Of two opposite ways the later one counts, as fast fingers overlap. */
+const lastOf = (ways: readonly Vector[]): Vector => ({
+  x: ways.findLast(({ x }) => x !== 0)?.x ?? 0,
+  y: ways.findLast(({ y }) => y !== 0)?.y ?? 0,
+})
+
 const stickAt = (x = 0, y = 0): Vector =>
   Math.hypot(x, y) < DEAD_ZONE ? { x: 0, y: 0 } : atMostOne({ x, y })
 
@@ -85,6 +91,8 @@ export const createControls = ({
 }: ControlsOptions): Controls => {
   /** Every key and button that is down. */
   const down = new Set<string>()
+  /** What went down since the last step, even if it is up again. */
+  const tapped = new Set<string>()
   const pressed = new Set<ButtonName>()
   const released = new Set<ButtonName>()
   /** Where the mouse is in the window, unless a gamepad was used since. */
@@ -102,6 +110,7 @@ export const createControls = ({
     const name = BUTTONS.get(source)
     if (name && !isDown(name)) pressed.add(name)
     down.add(source)
+    tapped.add(source)
     const command = COMMANDS.get(source)
     if (command) onCommand(command)
   }
@@ -110,7 +119,10 @@ export const createControls = ({
     const name = BUTTONS.get(source)
     if (name && !isDown(name)) released.add(name)
   }
-  const letGoOfAll = () => [...down].forEach(letGo)
+  const letGoOfAll = () => {
+    ;[...down].forEach(letGo)
+    tapped.clear()
+  }
 
   const readPads = () => {
     const seen = hasFocus() ? gamepads().filter((pad) => pad !== null) : []
@@ -180,15 +192,18 @@ export const createControls = ({
   return {
     update,
     takeInput() {
-      const ways = [...down].flatMap((each) => WAYS.get(each) ?? [])
+      const ways = [...down.union(tapped)].flatMap(
+        (each) => WAYS.get(each) ?? [],
+      )
       const input: GameInput = {
-        move: atMostOne(sum([...ways, sticks.move])),
+        move: atMostOne(sum([lastOf(ways), sticks.move])),
         stick: sticks.aim,
         pointer: mouse && toField(mouse),
         primary: buttonOf("primary"),
         secondary: buttonOf("secondary"),
         use: buttonOf("use"),
       }
+      tapped.clear()
       pressed.clear()
       released.clear()
       return input

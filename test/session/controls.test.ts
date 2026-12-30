@@ -73,6 +73,22 @@ describe("controls", () => {
     })
   })
 
+  it("don't miss a tap on a way either", () => {
+    key("keydown", "ArrowUp")
+    key("keyup", "ArrowUp")
+    expect(controls.takeInput().move).toEqual({ x: 0, y: -1 })
+    expect(controls.takeInput().move).toEqual({ x: 0, y: 0 })
+  })
+
+  it("go the way that was pressed last while its opposite is still held", () => {
+    key("keydown", "ArrowDown")
+    controls.takeInput()
+    key("keydown", "ArrowUp")
+    expect(controls.takeInput().move).toEqual({ x: 0, y: -1 })
+    key("keyup", "ArrowUp")
+    expect(controls.takeInput().move).toEqual({ x: 0, y: 1 })
+  })
+
   it("hold a button until the last key for it is let go", () => {
     key("keydown", "Space")
     mouse("mousedown", { button: 0 })
