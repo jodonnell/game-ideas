@@ -4,7 +4,7 @@ import { Text } from "pixi.js"
 export const createWords = (
   words: string,
   fontSize: number,
-  onReady: () => void,
+  onReady?: () => void,
 ) => {
   const text = new Text({
     text: words,
@@ -16,7 +16,7 @@ export const createWords = (
     if (text.destroyed) return
     // Only a change makes it draw itself again.
     text.style.fontSize = fontSize + 0.01
-    onReady()
+    onReady?.()
   })
   return text
 }

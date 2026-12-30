@@ -16,7 +16,7 @@ import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
 import { isPainted } from "./sim/factory"
 import { PARTS } from "./sim/picture"
-import { outcome, type State } from "./sim/rules"
+import type { State } from "./sim/rules"
 
 /** Marks the cell that the player points at, and shows what a click does there. */
 const createCursor = () => {
@@ -122,7 +122,7 @@ export const createView = (field: Container): View<State> => {
         alpha,
         (cell) => now.drag !== null || cell === pointed,
       )
-      picture.draw(now.factory, outcome(now), moment)
+      picture.draw(now.factory, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
       hints.draw(now, moment)

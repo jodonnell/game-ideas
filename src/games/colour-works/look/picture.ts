@@ -185,7 +185,7 @@ export const createPicture = () => {
     ages[PARTS.findIndex((part) => part.id === id)]
   return {
     picture,
-    draw(factory: Factory, words: string | null, moment: Moment) {
+    draw(factory: Factory, moment: Moment) {
       const { ages, seconds, sinceEnd } = moment
       for (const part of parts) part.draw(factory, moment)
       for (const { draw } of clouds) draw((ageOf("sky", ages) ?? 0) / 60)
@@ -194,7 +194,7 @@ export const createPicture = () => {
       sun.draw(sinceEnd, seconds)
       for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)
-      plate.draw(words, sinceEnd ?? 0)
+      plate.draw(sinceEnd)
     },
   }
 }

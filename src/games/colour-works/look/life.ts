@@ -1,7 +1,8 @@
-import { Container, Graphics, Text } from "pixi.js"
+import { Container, Graphics } from "pixi.js"
 import { BLUE, blend, RED, YELLOW } from "../sim/colour"
 import { fade, paintOf } from "./paint"
 import { HEIGHT, WIDTH } from "./shapes"
+import { createWords } from "./words"
 
 /*
  * What comes alive in the picture once parts of it are painted. An age is how many
@@ -194,25 +195,16 @@ export const createPlate = () => {
     .circle(-73, -1, 2.5)
     .circle(73, -1, 2.5)
     .fill(0x8a6a2c)
-  const text = new Text({
-    style: {
-      fontFamily: "Open Sans, sans-serif",
-      fontSize: 15,
-      fill: 0x4a3510,
-    },
-    anchor: 0.5,
-    resolution: 2,
-  })
+  const text = createWords("Mixed by you", 15)
+  text.tint = 0x4a3510
   text.y = -1
   plate.addChild(back, text)
   plate.position.set(WIDTH / 2, HEIGHT + 3)
   return {
     plate,
-    draw(words: string | null, age: number) {
-      plate.visible = words !== null
-      if (!words) return
-      if (text.text !== words) text.text = words
-      const share = Math.min(1, age / 20)
+    draw(sinceEnd: number | null) {
+      plate.visible = sinceEnd !== null
+      const share = Math.min(1, (sinceEnd ?? 0) / 20)
       plate.scale.set(1 + (1 - share) ** 2 * 1.5)
       plate.alpha = share
     },
