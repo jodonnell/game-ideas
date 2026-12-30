@@ -13,13 +13,13 @@ type Stage = Readonly<{
 }>
 
 const STAGES: readonly Stage[] = [
-  { beatSteps: 28, speed: 2.2 },
-  { beatSteps: 27, speed: 2.2 },
-  { beatSteps: 26, speed: 2.3 },
-  { beatSteps: 25, speed: 2.7 },
-  { beatSteps: 24, speed: 3.1 },
-  { beatSteps: 23, speed: 3.5 },
-  { beatSteps: 22, speed: 4 },
+  { beatSteps: 28, speed: 2.8 },
+  { beatSteps: 27, speed: 2.8 },
+  { beatSteps: 26, speed: 2.8 },
+  { beatSteps: 25, speed: 3.1 },
+  { beatSteps: 24, speed: 3.5 },
+  { beatSteps: 23, speed: 3.9 },
+  { beatSteps: 22, speed: 4.4 },
 ]
 
 /** The last one goes on and on. */

@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest"
+import { TURN } from "@/src/games/kaleido/sim/circle"
+import {
+  BAR_BEATS,
+  patternsIn,
+  shapesOf,
+  turnsIn,
+} from "@/src/games/kaleido/sim/patterns"
+import { isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
+import { stageAt } from "@/src/games/kaleido/sim/stages"
+import { dangerIn, placesHit, placesWithAWay } from "./wayThrough"
+
+/** From the eighth on, only the mirrors turn, and the patterns turn with them. */
+const STAGES = [0, 1, 2, 3, 4, 5, 6, 7]
+
+/** Each pattern of a stage, each way it can come, in a bar that begins at step 0. */
+const allIn = (stage: number) =>
+  patternsIn(stage).flatMap((pattern) =>
+    turnsIn(stage).flatMap((turned) =>
+      [false, true].map((isFlipped) => ({
+        name: `${pattern.name}, turned by ${turned}${isFlipped ? ", flipped" : ""}`,
+        shapes: shapesOf(pattern, { stage, starts: 0, turned, isFlipped }),
+      })),
+    ),
+  )
+
+const pastAt = (shapes: readonly Shape[]) => {
+  let step = 0
+  while (shapes.some((shape) => !isPast(shape, step))) step += 1
+  return step
+}
+
+describe.each(STAGES)("the patterns of stage %i", (stage) => {
+  const all = allIn(stage)
+  const bar = BAR_BEATS * stageAt(stage).beatSteps
+  // By then all that any of them has is past, so that the next one is alone.
+  const to = Math.max(...all.map(({ shapes }) => pastAt(shapes)))
+  const from = to - bar
+  const patterns = all.map(({ name, shapes }) => ({
+    name,
+    before: dangerIn(shapes, stage, { from: from - bar, to: from }),
+    danger: dangerIn(shapes, stage, { from, to }),
+  }))
+
+  it("each leave the circle before the next one gets there", () => {
+    const early = patterns.filter(({ before }) => placesHit(before).length > 0)
+    expect(early.map(({ name }) => name)).toEqual([])
+  })
+
+  // So any of them can follow any other, whichever way out of it was taken.
+  it("each have a way through for all selves, from wherever the last one left them", () => {
+    const stuck = patterns.filter(
+      ({ danger }) => placesWithAWay(danger).length < TURN,
+    )
+    expect(stuck.map(({ name }) => name)).toEqual([])
+  })
+
+  it("each hit who only stands still", () => {
+    const harmless = patterns.filter(
+      ({ danger }) => placesHit(danger).length < TURN,
+    )
+    expect(harmless.map(({ name }) => name)).toEqual([])
+  })
+})

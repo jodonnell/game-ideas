@@ -1,0 +1,200 @@
+import { placeAt, SECTOR, TURN } from "./circle"
+import { mirrorsAt } from "./mirrors"
+import type { Shape } from "./shapes"
+import { stageAt } from "./stages"
+
+/** Each pattern fills a bar, and leaves its last beat free. */
+export const BAR_BEATS = 4
+
+const SECTORS = TURN / SECTOR
+
+/**
+ * What arrives on the circle at once, in sectors clockwise from the first mirror.
+ * So with three selves, the mirrors stand at 0 and 6, and at 3 and 9.
+ */
+type Row = Readonly<{
+  beat: number
+  blocked: readonly number[]
+  beats?: number
+}>
+
+export type Pattern = Readonly<{ name: string; rows: readonly Row[] }>
+
+const sectorAt = (sector: number) => (sector + SECTORS) % SECTORS
+
+/** From one sector clockwise to another, with both. */
+const arc = (from: number, to: number): readonly number[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => sectorAt(from + i))
+
+const allBut = (open: readonly number[]): readonly number[] =>
+  arc(0, SECTORS - 1).filter((sector) => !open.includes(sector))
+
+const FOR_ONE: readonly Pattern[] = [
+  {
+    name: "crescents",
+    rows: [
+      { beat: 0, blocked: arc(-3, 3) },
+      { beat: 2, blocked: arc(3, 9) },
+    ],
+  },
+  {
+    name: "stairs",
+    rows: [
+      { beat: 0, blocked: allBut([0, 1, 2]) },
+      { beat: 1, blocked: allBut([2, 3, 4]) },
+      { beat: 2, blocked: allBut([4, 5, 6]) },
+    ],
+  },
+  {
+    name: "wheel",
+    rows: [
+      { beat: 0, blocked: [0, 3, 6, 9] },
+      { beat: 1, blocked: [1, 4, 7, 10] },
+      { beat: 2, blocked: [2, 5, 8, 11] },
+    ],
+  },
+  {
+    name: "doors",
+    rows: [
+      { beat: 0, blocked: [...arc(-2, 1), ...arc(4, 7)] },
+      { beat: 2, blocked: [...arc(1, 4), ...arc(7, 10)] },
+    ],
+  },
+]
+
+const FOR_TWO: readonly Pattern[] = [
+  {
+    // Onto the mirror, off it, and onto it again
+    name: "fold",
+    rows: [
+      { beat: 0, blocked: arc(1, 5) },
+      { beat: 1, blocked: [...arc(-1, 1), ...arc(5, 7)] },
+      { beat: 2, blocked: arc(7, 11) },
+    ],
+  },
+  {
+    name: "wings",
+    rows: [
+      { beat: 0, blocked: allBut([1, 2, 10, 11]) },
+      { beat: 1, blocked: allBut([2, 3, 9, 10]) },
+      { beat: 2, blocked: allBut([3, 4, 8, 9]) },
+    ],
+  },
+  {
+    name: "seesaw",
+    rows: [
+      { beat: 0, blocked: arc(0, 3) },
+      { beat: 2, blocked: arc(6, 9) },
+    ],
+  },
+  {
+    name: "knock",
+    rows: [
+      { beat: 0, blocked: [3], beats: 2 },
+      { beat: 0, blocked: [0, 6] },
+      { beat: 1, blocked: [1, 2, 4, 5] },
+      { beat: 2, blocked: [0, 6] },
+    ],
+  },
+]
+
+const FOR_THREE: readonly Pattern[] = [
+  {
+    name: "bells",
+    rows: [
+      { beat: 0, blocked: arc(-1, 1) },
+      { beat: 1, blocked: arc(2, 4) },
+      { beat: 2, blocked: arc(-1, 1) },
+    ],
+  },
+  {
+    // Onto one mirror, onto the other, and back
+    name: "quarters",
+    rows: [
+      { beat: 0, blocked: arc(1, 5) },
+      { beat: 1, blocked: arc(-2, 2) },
+      { beat: 2, blocked: arc(7, 11) },
+    ],
+  },
+  {
+    name: "corners",
+    rows: [
+      { beat: 0, blocked: allBut([1, 5, 7, 11]) },
+      { beat: 1, blocked: allBut([2, 4, 8, 10]) },
+      { beat: 2, blocked: allBut([1, 5, 7, 11]) },
+    ],
+  },
+  {
+    name: "rooms",
+    rows: [
+      { beat: 0, blocked: [0, 3, 6, 9], beats: 2 },
+      { beat: 1, blocked: [1, 7] },
+      { beat: 2, blocked: [2, 8] },
+    ],
+  },
+]
+
+/** They have only three ways open, and the closed corner is opposite the player. */
+const KEYS: readonly Pattern[] = [
+  {
+    name: "key",
+    rows: [
+      { beat: 0, blocked: allBut([1, 5, 11]) },
+      { beat: 2, blocked: allBut([2, 4, 10]) },
+    ],
+  },
+]
+const KEYS_FROM = 4
+
+export const patternsIn = (stage: number): readonly Pattern[] => {
+  if (stage === 0) return FOR_ONE
+  if (stage === 1) return FOR_TWO
+  return stage < KEYS_FROM ? FOR_THREE : [...FOR_THREE, ...KEYS]
+}
+
+/**
+ * By how many sectors a pattern can come turned. With a mirror, only as far as it
+ * leaves the mirrors where they are.
+ */
+export const turnsIn = (stage: number): readonly number[] =>
+  stage === 0 ? arc(0, SECTORS - 1) : [0, SECTORS / 2]
+
+type Coming = Readonly<{
+  stage: number
+  /** The step in which its bar begins. */
+  starts: number
+  turned: number
+  /** Whether left and right are swapped. */
+  isFlipped: boolean
+}>
+
+/** Neighbours come in together, as one shape with several teeth. */
+const together = (sectors: readonly number[]) =>
+  sectors
+    .filter((sector) => !sectors.includes(sectorAt(sector - 1)))
+    .map((first) => {
+      let teeth = 1
+      while (sectors.includes(sectorAt(first + teeth))) teeth += 1
+      return { first, teeth }
+    })
+
+export const shapesOf = (
+  { rows }: Pattern,
+  { stage, starts, turned, isFlipped }: Coming,
+): readonly Shape[] => {
+  const { beatSteps, speed } = stageAt(stage)
+  const [mirror = 0] = mirrorsAt(stage)
+  return rows.flatMap(({ beat, blocked, beats = 0 }) =>
+    together(
+      blocked.map((sector) =>
+        sectorAt((isFlipped ? SECTORS - sector : sector) + turned),
+      ),
+    ).map(({ first, teeth }) => ({
+      place: placeAt(mirror + (first + (teeth - 1) / 2) * SECTOR),
+      teeth,
+      arrives: starts + beat * beatSteps,
+      speed,
+      lasts: beats * beatSteps,
+    })),
+  )
+}

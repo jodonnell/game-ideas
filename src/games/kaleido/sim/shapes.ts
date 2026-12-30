@@ -15,19 +15,18 @@ export type Shape = Readonly<{
 }>
 
 /** How far a tooth is cut in at its sides. */
-export const CUT = 16
+const CUT = 14
 /** How long a short shape is from its points to its back. */
-export const DEPTH = 34
+const DEPTH = 30
 /** How far a self reaches in and out. It is a little less than it looks. */
 const REACH = 8
 
 /** How far a shape's points are from the middle. */
-export const pointsAt = ({ arrives, speed }: Shape, step: number): number =>
+const pointsAt = ({ arrives, speed }: Shape, step: number): number =>
   ORBIT + (arrives - step) * speed
 
 /** How far its back is behind its points. */
-export const depthOf = ({ lasts, speed }: Shape): number =>
-  DEPTH + lasts * speed
+const depthOf = ({ lasts, speed }: Shape): number => DEPTH + lasts * speed
 
 /** Whether a shape hits a self at a place. */
 export const hits = (shape: Shape, place: number, step: number): boolean => {
