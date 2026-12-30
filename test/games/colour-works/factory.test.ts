@@ -313,4 +313,16 @@ describe("a part of the picture", () => {
     expect(isPainted(painted, 1)).toBe(false)
     expect(run(withPump(painted, wrong), LONG).parts).toEqual(painted.parts)
   })
+
+  it("lets all paint run on once the whole picture is painted", () => {
+    const parts = PARTS.map(({ amount }) => ({ filled: amount, wrong: null }))
+    const over = run({ ...fed(wrong), parts }, LONG)
+    expect(over.parts).toEqual(parts)
+    // The pump goes on working, so it isn't always ready.
+    const waits = [over, flow(over), flow(flow(over))].map(({ things }) => {
+      const thing = things[along(inletOf(0), "left")]
+      return thing?.kind === "pump" && thing.wait
+    })
+    expect(new Set(waits).size).toBeGreaterThan(1)
+  })
 })

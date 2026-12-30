@@ -94,6 +94,9 @@ export const mixer = (to: Side): Mixer => ({
 export const isPainted = ({ parts }: Factory, part: number): boolean =>
   parts[part].filled >= PARTS[part].amount
 
+export const isAllPainted = (factory: Factory): boolean =>
+  PARTS.every((_, part) => isPainted(factory, part))
+
 /** The lane that takes what comes in by a side. */
 const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
   lanes.length === 1
@@ -239,10 +242,12 @@ export const flow = (factory: Factory): Factory => {
       things[cell] = mapLanes(thing, (lane) => fill(cell, thing, lane))
     }
   })
+  const isOver = isAllPainted(factory)
   const parts = factory.parts.map((state, part) => {
-    if (isPainted(factory, part)) return state
+    const isFull = isPainted(factory, part)
+    if (isFull && !isOver) return state
     const colour = take(inletOf(part), "left")
-    return colour ? paint(state, part, colour) : state
+    return colour && !isFull ? paint(state, part, colour) : state
   })
   return { things, parts }
 }

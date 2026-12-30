@@ -1,7 +1,7 @@
 import type { GameInput, Vector } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { beginDrag, clear, click, dragTo, type Drag } from "./building"
-import { EMPTY, flow, isPainted, type Factory } from "./factory"
+import { EMPTY, flow, isAllPainted, type Factory } from "./factory"
 import {
   cellAt,
   cellNear,
@@ -12,7 +12,6 @@ import {
   lakeBeside,
   rowOf,
 } from "./ground"
-import { PARTS } from "./picture"
 
 /** A key that is held moves the cursor again after this, and then ever again. */
 const FIRST_REPEAT = Math.round(0.22 * STEPS_PER_SECOND)
@@ -54,9 +53,6 @@ export const begin = (_seed: number): State => ({
   sweep: null,
   steps: 0,
 })
-
-const isAllPainted = (factory: Factory) =>
-  PARTS.every((_, part) => isPainted(factory, part))
 
 /** Moves the cursor from cell to cell, or to where the mouse has moved. */
 const point = (state: State, { pointer, move }: GameInput): State => {
