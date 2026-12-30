@@ -2,7 +2,7 @@ import type { Graphics } from "pixi.js"
 import { cutAt, cutOnTheWay, type Way } from "./cuts"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
-import { CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
+import { covers, CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
 import { beatAt, stageAt } from "./sim/stages"
 
 const DARK = "#07060c"
@@ -142,25 +142,59 @@ export const drawShape = (
 /** For how many steps before it arrives a row shows on the circle where it will hit. */
 const AIMS = 45
 
-/** Lights the parts of the circle that the next row will hit, more as it nears. */
+/** How near it is to arriving, from 0 to 1. */
+const nearness = ({ arrives }: Shape, time: number) =>
+  Math.max(0, Math.min(1, 1 - (arrives - time) / AIMS))
+
+/** Lights the parts of the circle that the next rows will hit, more as they near. */
 export const drawTargets = (
   graphics: Graphics,
-  row: readonly Shape[],
+  next: readonly Shape[],
   time: number,
 ) => {
-  for (const { place, stones, arrives } of row) {
-    const near = 1 - (arrives - time) / AIMS
-    if (near <= 0) continue
-    const half = (stones * SECTOR) / 2
-    const [from, to] = [angleOf(place - half), angleOf(place + half)]
+  for (const shape of next) {
+    const near = nearness(shape, time)
+    if (near === 0) continue
+    const half = (shape.stones * SECTOR) / 2
+    const from = angleOf(shape.place - half)
     const start = pointAt(from, ORBIT)
     graphics
       .moveTo(start.x, start.y)
-      .arc(0, 0, ORBIT, from - Math.PI / 2, to - Math.PI / 2)
+      .arc(
+        0,
+        0,
+        ORBIT,
+        from - Math.PI / 2,
+        angleOf(shape.place + half) - Math.PI / 2,
+      )
       .stroke({
         width: 5 + 3 * near,
         color: NEXT[1],
         alpha: Math.min(1, 6 * near) * (0.6 + 0.4 * near),
       })
+  }
+}
+
+/** Glows behind each self that stands where the next rows will hit. */
+export const drawThreats = (
+  graphics: Graphics,
+  next: readonly Shape[],
+  selves: readonly number[],
+  time: number,
+) => {
+  for (const self of selves) {
+    const near = Math.max(
+      0,
+      ...next
+        .filter((shape) => covers(shape, self))
+        .map((shape) => nearness(shape, time)),
+    )
+    if (near === 0) continue
+    const { x, y } = pointAt(angleOf(self), ORBIT)
+    graphics
+      .circle(x, y, 36)
+      .fill({ color: LATER[3], alpha: Math.min(1, 6 * near) * 0.9 })
+      .circle(x, y, 22 + 6 * near)
+      .fill({ color: NEXT[3], alpha: Math.min(1, 6 * near) })
   }
 }

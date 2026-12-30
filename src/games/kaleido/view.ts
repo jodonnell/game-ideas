@@ -3,7 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { drawCrack } from "./cracks"
-import { drawShape, drawTargets, smooth } from "./danger"
+import { drawShape, drawTargets, drawThreats, smooth } from "./danger"
 import { createFigures, createWords } from "./figures"
 import { theGlass } from "./glass"
 import { angleOf, pointAt } from "./polar"
@@ -19,7 +19,7 @@ import {
 import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
 import type { State } from "./sim/rules"
-import { isPast } from "./sim/shapes"
+import { isPast, type Shape } from "./sim/shapes"
 import { BAR_BEATS, beatAt, stageAt, stageStart } from "./sim/stages"
 import { theMusic } from "./speakers"
 import { createSplinters } from "./splinters"
@@ -300,11 +300,19 @@ export const createView = (field: Container): View<State> => {
       }
 
       danger.clear()
-      const next = Math.min(
+      const first = Math.min(
         ...now.shapes.map(({ arrives }) => arrives).filter((each) => each > at),
       )
-      const row = now.shapes.filter(({ arrives }) => arrives === next)
-      if (!now.hit) drawTargets(danger, row, at)
+      // Two rows in less than a beat are one danger: there is no time to look twice.
+      const isNext = ({ arrives }: Shape) =>
+        arrives < first + stageAt(stage).beatSteps
+      if (!now.hit) {
+        const next = now.shapes.filter(
+          (shape) => isNext(shape) && shape.arrives > at,
+        )
+        drawThreats(wakes, next, selvesAt(place, stage), at)
+        drawTargets(danger, next, at)
+      }
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
         // At the end only what ended it is left.
@@ -313,7 +321,7 @@ export const createView = (field: Container): View<State> => {
             time: at,
             hasHit,
             isCalm: isCalm.matches,
-            isNext: shape.arrives <= next,
+            isNext: isNext(shape),
           })
         }
       })

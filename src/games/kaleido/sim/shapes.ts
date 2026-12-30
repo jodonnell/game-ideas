@@ -23,13 +23,19 @@ const REACH = 8
 export const pointsAt = ({ arrives, speed }: Shape, step: number): number =>
   ORBIT + (arrives - step) * speed
 
+/** How far within its two ends a place is. Outside of them it is less than 0. */
+const within = ({ place, stones }: Shape, self: number) =>
+  (stones * SECTOR) / 2 - distance(place, self)
+
+/** Whether it hits who stays at a place, once it arrives. */
+export const covers = (shape: Shape, place: number): boolean =>
+  within(shape, place) >= 0
+
 /** Whether a shape hits a self at a place. */
 export const hits = (shape: Shape, place: number, step: number): boolean => {
-  const half = (shape.stones * SECTOR) / 2
-  const aside = distance(shape.place, place)
-  if (aside > half) return false
+  if (!covers(shape, place)) return false
   // From the middle of the nearest stone, from 0 to 1
-  const inStone = (half - aside) % SECTOR
+  const inStone = within(shape, place) % SECTOR
   const fromPoint = Math.abs(inStone - SECTOR / 2) / (SECTOR / 2)
   const cut = fromPoint * CUT
   const points = pointsAt(shape, step)
