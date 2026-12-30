@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import type { Factory } from "../sim/factory"
 import { PARTS } from "../sim/picture"
+import type { State } from "../sim/rules"
 import {
   createApples,
   createBirds,
@@ -182,7 +183,7 @@ export const createPicture = () => {
     ages[PARTS.findIndex((part) => part.id === id)]
   return {
     picture,
-    draw(factory: Factory, moment: Moment) {
+    draw({ factory, mixers }: State, moment: Moment) {
       const { ages, seconds, sinceEnd } = moment
       for (const part of parts) part.draw(factory, moment)
       const left = frameLeft(moment)
@@ -205,7 +206,7 @@ export const createPicture = () => {
       sun.draw(sinceEnd, seconds)
       for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)
-      plate.draw(sinceEnd)
+      plate.draw(mixers, sinceEnd)
     },
   }
 }

@@ -285,29 +285,32 @@ export const createApples = () =>
     }
   })
 
-/** A brass plate on the frame, for how long the picture took. */
+/** A brass plate on the frame, for who painted it, and how cleverly. */
 export const createPlate = () => {
   const plate = new Container()
   const back = new Graphics()
-    .roundRect(-84, -13, 168, 28, 6)
+    .roundRect(-124, -13, 248, 28, 6)
     .fill({ color: 0x000000, alpha: 0.3 })
-    .roundRect(-84, -15, 168, 28, 6)
+    .roundRect(-124, -15, 248, 28, 6)
     .fill(0x8a6a2c)
-    .roundRect(-82, -13, 164, 24, 5)
+    .roundRect(-122, -13, 244, 24, 5)
     .fill(0xe2bd63)
-    .circle(-73, -1, 2.5)
-    .circle(73, -1, 2.5)
+    .circle(-113, -1, 2.5)
+    .circle(113, -1, 2.5)
     .fill(0x8a6a2c)
-  const text = createWords("Mixed by you", 15)
+  const text = createWords("", 15)
   text.tint = 0x4a3510
   text.y = -1
   plate.addChild(back, text)
   plate.position.set(WIDTH / 2, HEIGHT + 3)
   return {
     plate,
-    draw(sinceEnd: number | null) {
+    draw(mixers: number, sinceEnd: number | null) {
       plate.visible = sinceEnd !== null
-      const share = Math.min(1, (sinceEnd ?? 0) / 20)
+      if (sinceEnd === null) return
+      const used = mixers === 1 ? "1 mixer" : `${mixers} mixers`
+      text.text = `Mixed by you, with ${used}`
+      const share = Math.min(1, sinceEnd / 20)
       plate.scale.set(1 + (1 - share) ** 2 * 1.5)
       plate.alpha = share
     },

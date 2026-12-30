@@ -177,7 +177,7 @@ export const createView = (field: Container): View<State> => {
       )
       panorama.draw(moment)
       butterflies.draw(moment)
-      picture.draw(now.factory, moment)
+      picture.draw(now, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
       inlets.inlets.alpha = frameLeft(moment)

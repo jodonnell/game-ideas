@@ -38,12 +38,9 @@ describe("the end", () => {
     )
   })
 
-  it("shows the most mixers that stood there at once", () => {
+  it("counts the most mixers that stood there at once", () => {
     const two = click(click(begin(1), at(10, 5)), at(12, 5))
-    const one = remove(two, at(12, 5))
-    expect(outcome(painted(one))).toContain("2 mixers")
-    const single = click(begin(1), at(10, 5))
-    expect(outcome(painted(single))).toMatch(/1 mixer$/)
+    expect(remove(two, at(12, 5)).mixers).toBe(2)
   })
 
   it("counts the steps until then", () => {

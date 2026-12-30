@@ -220,10 +220,9 @@ export const step = (state: State, input: GameInput): State => {
   }
 }
 
-export const outcome = ({ factory, steps, mixers }: State): string | null => {
+export const outcome = ({ factory, steps }: State): string | null => {
   if (!isAllPainted(factory)) return null
   const seconds = Math.floor(steps / STEPS_PER_SECOND)
   const rest = `${seconds % 60}`.padStart(2, "0")
-  const used = mixers === 1 ? "1 mixer" : `${mixers} mixers`
-  return `Painted in ${Math.floor(seconds / 60)}:${rest} with ${used}`
+  return `Painted in ${Math.floor(seconds / 60)}:${rest}`
 }
