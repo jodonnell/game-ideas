@@ -250,7 +250,7 @@ void main() {
   float ripple = pane.edge * life.z - flowed.x * 1.1;
   float soft = min(fwidth(ripple), 0.5);
   float wave = abs(fract(ripple) - 0.5) * 2.0;
-  color *= 1.0 - 0.44 * lit * smoothstep(150.0, 330.0, radius) * smoothstep(0.5 - soft, 0.5 + soft, wave);
+  color *= 1.0 - 0.2 * lit * smoothstep(150.0, 330.0, radius) * smoothstep(0.5 - soft, 0.5 + soft, wave);
 
   // As the look changes, the old panes shrink into nothing and the new ones grow.
   float gone = uOver.y > 0.0 ? 0.0 : 1.0 - smoothstep(0.0, 80.0, abs(radius - uWave));
