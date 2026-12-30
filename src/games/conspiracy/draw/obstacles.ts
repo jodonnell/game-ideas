@@ -41,6 +41,7 @@ import {
   smooth,
   taper,
 } from "./shapes"
+import { backAt, FLIGHT, hitAt, mouthAt, SPAT } from "./king"
 import { createTroll } from "./troll"
 
 const WHITE = 0xffffff
@@ -419,7 +420,11 @@ const arc = (from: Place, to: Place, share: number, high: number): Place => ({
 type Missile = Readonly<{
   container: Container
   /** Draws it where it is at a beat, with a trail that shows where from. */
-  draw: (beat: number, placeAt: (beat: number) => Place, spin: number) => void
+  draw: (
+    beat: number,
+    placeAt: (beat: number) => Place & Readonly<{ size?: number }>,
+    spin: number,
+  ) => void
   /** Draws what is left of it, so many beats after it broke. */
   breakAt: (place: Place, after: number) => void
 }>
@@ -449,13 +454,15 @@ const createMissile = (
     container,
     draw(beat, placeAt, spin) {
       show(true)
-      const { x, y } = placeAt(beat)
+      const { x, y, size = 1 } = placeAt(beat)
       body.position.set(x, y)
+      body.scale.set(size)
       body.rotation = spin
       trail.clear()
       for (let i = 1; i <= 7; i += 1) {
         const place = placeAt(beat - i * 0.07)
-        trail.circle(place.x, place.y, radius * (0.8 - i * 0.1))
+        const { size: wide = 1 } = place
+        trail.circle(place.x, place.y, radius * wide * (0.8 - i * 0.1))
         trail.fill({ color: WEAK, alpha: 0.3 - i * 0.035 })
       }
     },
@@ -569,32 +576,52 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
 /** From here on, the stones come one after the other. */
 const FLURRY = 83 * 4
 
-/** The king spits his own halls at them, as he has nothing else left. */
+/**
+ * The king spits his own halls at them, as he has nothing else left. What is struck
+ * goes back to where it came from.
+ */
 const createBoulder = (cue: Cue, index: number): Obstacle => {
   const isFlurry = cue.at >= FLURRY
-  const radius = isFlurry ? 46 : 74
+  const radius = isFlurry ? 56 : 74
+  const stone = SPAT.indexOf(cue)
   const missile = createMissile(index, radius, true)
-  const lasts = isFlurry ? 3 : 2.6
-  const from: Place = {
-    x: (cue.at + 3.6) * BEAT_WIDTH,
-    y: isFlurry ? 300 + 60 * scatter(index) : 210,
-  }
+  const from = mouthAt(cue.at - FLIGHT)
   const meets: Place = {
-    x: cue.at * BEAT_WIDTH + REACH + radius * 0.4,
+    x: RUNNER_X + REACH + radius * 0.4,
     y: CHEST - radius * 0.2,
   }
-  const placeAt = (beat: number) =>
-    arc(from, meets, (beat - cue.at + lasts) / lasts, isFlurry ? 100 : 70)
+  // Far away it is small, and hardly seems to move.
+  const placeAt = (beat: number) => {
+    const share = ramp(beat, cue.at - FLIGHT, cue.at) ** 1.7
+    const late = Math.max(0, beat - cue.at) * BEAT_WIDTH
+    const { x, y } = arc(from, meets, share, isFlurry ? 90 : 60)
+    return { x: x - late, y, size: mix(0.16, 1, share) }
+  }
   return {
     container: missile.container,
-    draw({ beat, camera, state }) {
-      missile.container.x = -camera
-      missile.container.visible = beat > cue.at - lasts
+    draw({ beat, state }) {
+      missile.container.visible = beat > cue.at - FLIGHT
       const hit = answeredAt(state, index)
-      const broken = hit ?? MET_AT[index]
-      if (beat < broken || (hit === null && !state.dodges[index])) {
-        missile.draw(beat, placeAt, -3 * (beat - cue.at))
-      } else missile.breakAt(placeAt(broken), beat - broken)
+      if (hit === null) {
+        const met = MET_AT[index]
+        if (beat < met || !state.dodges[index]) {
+          missile.draw(beat, placeAt, -3 * (beat - cue.at))
+        } else missile.breakAt(placeAt(met), beat - met)
+        return
+      }
+      const back = backAt(hit)
+      const target = hitAt(back, stone)
+      if (beat >= back) {
+        missile.breakAt(target, beat - back)
+        return
+      }
+      const struck = placeAt(hit)
+      const flyBack = (at: number) => {
+        if (at < hit) return placeAt(at)
+        const share = ramp(at, hit, back)
+        return { ...arc(struck, target, share, 0), size: mix(1, 0.5, share) }
+      }
+      missile.draw(beat, flyBack, (beat - hit) * 16)
     },
   }
 }
@@ -720,7 +747,7 @@ export const createBank = () => {
       container.x = -camera
       container.visible = from - camera < FIELD.width + MARGIN
       meadow.alpha = escape
-      rock.tint = palette.ground
+      rock.tint = mixColors(palette.ground, palette.middle, 0.4 * (1 - escape))
       rim.tint = palette.rim
     },
   }

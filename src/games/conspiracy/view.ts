@@ -3,11 +3,12 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
 import { createFarce } from "./draw/farce"
-import { createKing } from "./draw/king"
+import { backAt, createKing, SPAT } from "./draw/king"
 import { createLesson } from "./draw/lesson"
 import { createMemory } from "./draw/memory"
 import type { Obstacle } from "./draw/obstacle"
 import { createBank, createObstacle } from "./draw/obstacles"
+import { createCollapse } from "./draw/collapse"
 import { createDarkness } from "./draw/darkness"
 import { mixColors, paletteAt } from "./draw/palette"
 import {
@@ -67,7 +68,8 @@ export const createView = (field: Container): View<State> => {
   const world = new Container()
   const scenery = createScenery()
   const king = createKing()
-  scenery.king.addChild(king.container)
+  const collapse = createCollapse(SPAT.length)
+  scenery.king.addChild(king.container, collapse.container)
   const course = new Container()
   const band = createBand()
   const orchestra = createPlaying()
@@ -111,6 +113,8 @@ export const createView = (field: Container): View<State> => {
 
   const obstacles = new Map<number, Obstacle>()
   let shake = 0
+  /** How much nearer it all is for a moment, after a crash */
+  let punch = 0
   let memory: ReturnType<typeof createMemory> | null = null
   let overAt: number | null = null
   /** How many instruments had dropped out from when on */
@@ -215,7 +219,12 @@ export const createView = (field: Container): View<State> => {
     const blow = now.dodges[LAST_BLOW]
     const struck = blow && !blow.isHit ? beatAt(blow.at) : null
     if (beat >= CUES[LEAP].at) giant.addChild(king.container)
-    king.draw(beat, palette, RUNNER_X, struck)
+    const blows = SPAT.map((cue) => {
+      const dodge = now.dodges[CUES.indexOf(cue)]
+      return dodge && !dodge.isHit ? backAt(beatAt(dodge.at)) : null
+    })
+    king.draw(beat, palette, RUNNER_X, struck, blows)
+    collapse.draw(beat, palette, blows, escape)
     bank.draw(camera, palette, escape)
     drawCrowd(beat, camera, palette, wildness)
     placeObstacles(beat)
@@ -238,12 +247,14 @@ export const createView = (field: Container): View<State> => {
     sparks.draw(time, camera)
 
     shake *= 0.86
+    punch *= 0.86
     const lean = wildness * 0.011 * Math.sin((beat * Math.PI) / 2)
     world.rotation = lean
     const nearer = caughtFor === null ? 0 : smooth(ramp(caughtFor, 6, 44))
     const size =
       mix(CLOSEST, 1.02, smooth(ramp(bar, 6, 26))) +
       0.008 * wildness * pulse(beat) +
+      punch +
       0.14 * nearer * smooth(ramp(bar, 6, 26))
     world.scale.set(size)
     world.position.set(
@@ -290,7 +301,8 @@ export const createView = (field: Container): View<State> => {
           )
         } else if (cue.action === "strike") {
           const isCrash = cue.at >= barStart(74)
-          shake = isCrash ? 12 : 4
+          shake = isCrash ? 15 : 4
+          if (isCrash) punch = 0.045
           sparks.burst(
             {
               x: camera + REACH + 10,

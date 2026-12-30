@@ -116,6 +116,18 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     rim: 0xff8f5e,
     glow: 0xfff2b0,
   },
+  // The day comes in through the cracks.
+  {
+    bar: 85.4,
+    high: 0x8a3418,
+    low: 0xffc766,
+    far: 0xc8642e,
+    middle: 0x964224,
+    near: 0x5a2418,
+    ground: 0x2c100c,
+    rim: 0xfff0b8,
+    glow: 0xfffbe0,
+  },
   {
     bar: 88.3,
     high: 0x5b8fc4,

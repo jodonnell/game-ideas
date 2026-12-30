@@ -2,10 +2,94 @@ import { Container, Graphics } from "pixi.js"
 import { CUES } from "../sim/course"
 import { mixColors, type paletteAt } from "./palette"
 import { WEAK } from "./place"
-import { clamp, cut, mix, pulse, ramp, smooth, taper } from "./shapes"
+import { clamp, cut, mix, pulse, ramp, scatter, smooth, taper } from "./shapes"
 
 const LEAP = CUES[CUES.length - 2]
 const LAST_BLOW = CUES[CUES.length - 1]
+
+/** The stones that he spits, and where on his face each comes back to. */
+export const SPAT = CUES.filter(({ kind }) => kind === "boulder")
+const HITS = [
+  { x: 4, y: -128 },
+  { x: 74, y: 150 },
+  { x: 240, y: 60 },
+  { x: -142, y: -42 },
+  { x: 176, y: -118 },
+  { x: -76, y: 150 },
+  { x: -246, y: 90 },
+  { x: 70, y: -150 },
+  { x: -230, y: -110 },
+  { x: 250, y: 200 },
+  { x: -90, y: 66 },
+  { x: -260, y: 230 },
+  { x: 130, y: 60 },
+]
+/** Which of them knock out a tooth, and which closes an eye */
+const TEETH_OUT = new Map([
+  [1, [2]],
+  [5, [-2, -1]],
+])
+const SHINER = 3
+
+/** For how many beats a stone flies before it is there, and then back again. */
+export const FLIGHT = 2.6
+const RETURN = 0.24
+/** The beat at which a stone that was struck at a beat is in his face */
+export const backAt = (struck: number) => struck + RETURN
+
+/** Where he is while they run from him, from which bar on. He won't keep still. */
+const PLACES = [
+  { bar: 1, x: 880, y: 350, size: 0.72 },
+  { bar: 50, x: 812, y: 262, size: 1 },
+  { bar: 54, x: 800, y: 240, size: 1.1 },
+  // He bends down to them,
+  { bar: 58, x: 960, y: 330, size: 1.62 },
+  { bar: 62, x: 1010, y: 300, size: 1.3 },
+  // dances when his tune is back,
+  { bar: 66, x: 800, y: 236, size: 1.08 },
+  { bar: 70, x: 900, y: 300, size: 1.4 },
+  // and gets ready to spit.
+  { bar: 74, x: 830, y: 226, size: 1.1 },
+  { bar: 84, x: 850, y: 236, size: 1.2 },
+] as const
+
+const placeAt = (beat: number) => {
+  const bar = beat / 4 + 1
+  const i = Math.max(
+    0,
+    PLACES.findLastIndex((each) => each.bar <= bar),
+  )
+  const to = PLACES[i]
+  const from = PLACES[i - 1] ?? to
+  const next = PLACES[1]
+  // He comes nearer all the time at first, and later he leaps from place to place.
+  const share =
+    i === 0 ? ramp(bar, 1, next.bar) : smooth(ramp(bar, to.bar, to.bar + 0.75))
+  const [a, b] = i === 0 ? [to, next] : i === 1 ? [to, to] : [from, to]
+  const dances = ramp(bar, 66, 67) * (1 - ramp(bar, 69.5, 70))
+  const rage = ramp(bar, 42, 52)
+  return {
+    x:
+      mix(a.x, b.x, share) +
+      26 * Math.sin(beat * 0.11) +
+      70 * dances * Math.sin((beat * Math.PI) / 2),
+    y:
+      mix(a.y, b.y, share) +
+      rage * 9 * pulse(beat, 3) -
+      34 * dances * Math.abs(Math.sin((beat * Math.PI) / 2)),
+    size: mix(a.size, b.size, share),
+    turn: 0.07 * dances * Math.sin((beat * Math.PI) / 2),
+  }
+}
+
+type Spot = Readonly<{ x: number; y: number }>
+const onFace = (beat: number, { x, y }: Spot): Spot => {
+  const place = placeAt(beat)
+  return { x: place.x + x * place.size, y: place.y + y * place.size }
+}
+/** Where his mouth is, and where the stone comes back to him. */
+export const mouthAt = (beat: number) => onFace(beat, { x: 0, y: 190 })
+export const hitAt = (beat: number, stone: number) => onFace(beat, HITS[stone])
 
 const WHITE = 0xffffff
 const SHADE = 0xcfcfda
@@ -68,12 +152,17 @@ export const createKing = () => {
       ),
     )
     .fill(WHITE)
-  const teeth = new Graphics()
-  for (let i = -4; i <= 4; i += 1) {
+  const teeth = new Container()
+  const upper = Array.from({ length: 9 }, (_, k) => {
+    const i = k - 4
     const high = 34 + 9 * Math.cos(i * 1.9)
-    teeth.poly([i * 38 - 17, -18, i * 38 + 17, -18, i * 38 + 3, high - 14])
-  }
-  teeth.fill(WHITE)
+    const tooth = new Graphics()
+      .poly([-17, -18, 17, -18, 3, high - 14])
+      .fill(WHITE)
+    tooth.x = i * 38
+    teeth.addChild(tooth)
+    return tooth
+  })
   const lowTeeth = new Graphics()
   for (let i = -3; i <= 3; i += 1) {
     lowTeeth.poly([i * 40 - 15, 104, i * 40 + 15, 104, i * 40 - 4, 66])
@@ -170,6 +259,82 @@ export const createKing = () => {
   // The day shines in through them.
   for (const crack of cracks) wounds.poly(taper(crack, 17))
   wounds.fill(WEAK)
+  /** Where his own stones hit him: the day shines in there too. */
+  const scars = HITS.map(({ x, y }, k) => {
+    const scar = new Graphics()
+    const isLarge = k < 6
+    const arms = Array.from({ length: isLarge ? 4 : 3 }, (_, i) => {
+      const ways = isLarge ? 4 : 3
+      const angle = ((i + 0.7 * scatter(k, i)) / ways) * 2 * Math.PI + k
+      const long = (isLarge ? 120 : 84) * (0.55 + 0.7 * scatter(k, i + 9))
+      // It goes on in jerks, now to the one side and now to the other.
+      const joints = [0, 1, 2, 3, 4].map((joint) => {
+        const aside = joint === 0 ? 0 : (joint % 2 === 0 ? 1 : -1) * 0.13 * long
+        const along = (joint / 4) * long
+        return [
+          Math.cos(angle) * along - Math.sin(angle) * aside,
+          Math.sin(angle) * along + Math.cos(angle) * aside,
+        ]
+      })
+      return joints.flat()
+    })
+    for (const arm of arms) scar.poly(taper(arm, 19))
+    scar.fill(DARK)
+    for (const arm of arms) scar.poly(taper(arm, 9))
+    scar.fill(WEAK)
+    scar.position.set(x, y)
+    return scar
+  })
+  /** What is left of him: the same face, in pieces that fit together */
+  const columns = 4
+  const outline = [
+    [-215, 230, -330],
+    [-290, 285, -170],
+    [-330, 330, -20],
+    [-355, 360, 130],
+    [-380, 385, 280],
+    [-400, 410, 430],
+  ]
+  const corner = (row: number, column: number): Spot => {
+    const [left, right, y] = outline[row]
+    const isEdge = column === 0 || column === columns
+    return {
+      x:
+        mix(left, right, column / columns) +
+        (isEdge ? 0 : 110 * (scatter(row, column) - 0.5)),
+      y: y + 90 * (scatter(row, column + 9) - 0.5),
+    }
+  }
+  const pieces = outline.slice(1).flatMap((_, row) =>
+    Array.from({ length: columns }, (__, column) => {
+      const corners = [
+        corner(row, column),
+        corner(row, column + 1),
+        corner(row + 1, column + 1),
+        corner(row + 1, column),
+      ]
+      // It splits from corner to corner, this way or that way.
+      const [a, b, c, d] =
+        scatter(row, column + 30) < 0.5
+          ? corners
+          : [...corners.slice(1), corners[0]]
+      return [
+        [a, b, c],
+        [a, c, d],
+      ].map((shard, i) => {
+        const x = shard.reduce((sum, each) => sum + each.x, 0) / 3
+        const y = shard.reduce((sum, each) => sum + each.y, 0) / 3
+        const graphics = new Graphics()
+          .poly(shard.flatMap((each) => [each.x - x, each.y - y]))
+          .fill((row + column + i) % 3 === 0 ? SHADE : WHITE)
+          .stroke({ width: 5, color: DARK, join: "round" })
+        return { graphics, x, y, salt: (row * columns + column) * 2 + i }
+      })
+    }).flat(),
+  )
+  const ruins = new Container()
+  ruins.addChild(...pieces.map(({ graphics }) => graphics))
+  ruins.visible = false
   /** Where he can be broken: on his nose */
   const weak = new Graphics()
   const small = [
@@ -181,13 +346,22 @@ export const createKing = () => {
   weak.fill(DARK)
   for (const crack of small) weak.poly(taper(crack, 13))
   weak.fill(WEAK)
+  const lump = new Graphics()
+    .ellipse(0, 0, 84, 58)
+    .fill(WHITE)
+    .poly([-74, 4, 70, -2, 66, 9, -70, 14])
+    .fill(DARK)
+  lump.position.set(-142, -42)
   container.addChild(
+    ruins,
     rock,
     light,
     jaw,
     ...eyes.map(({ eye }) => eye),
     nose,
+    lump,
     ...brows,
+    ...scars,
     weak,
     wounds,
   )
@@ -200,6 +374,8 @@ export const createKing = () => {
       runnerX: number,
       /** The beat at which he was struck, or null. */
       struck: number | null,
+      /** The beat at which each of his stones came back to him, or null */
+      blows: readonly (number | null)[],
     ) {
       const bar = beat / 4 + 1
       // One eye first: a crack of light that wasn't there a moment ago
@@ -208,28 +384,59 @@ export const createKing = () => {
         mix(ramp(bar, 21, 23) * 0.3, 1, smooth(ramp(bar, 36, 50))),
       ]
       const rage = ramp(bar, 42, 52)
-      const near = smooth(ramp(bar, 1, 74))
       const beating = pulse(beat, 3)
-      container.position.set(
-        mix(880, 800, near) + 26 * Math.sin(beat * 0.11),
-        mix(350, 236, near) + rage * 9 * beating,
+      const place = placeAt(beat)
+      // How hard he is still shaken by what came back
+      const jolt = blows.reduce<number>(
+        (sum, at) =>
+          at === null || beat < at
+            ? sum
+            : Math.max(sum, Math.exp(-2.6 * (beat - at))),
+        0,
       )
-      container.scale.set(mix(0.72, 1.12, near))
+      container.position.set(place.x + 46 * jolt, place.y - 20 * jolt)
+      container.scale.set(place.size)
+      container.rotation = place.turn + 0.09 * jolt
 
       // In the end he comes himself, nose first.
       const comes = smooth(ramp(beat, LEAP.at, LEAP.until))
       const blow = struck ?? LAST_BLOW.at + 1
       const falls = Math.max(0, beat - blow)
       if (comes > 0) {
-        const large = mix(1.12, 1.5, comes)
+        const large = mix(place.size, 1.5, comes)
         container.scale.set(large)
         container.position.set(
-          mix(container.x, runnerX + 212, comes) + 420 * falls ** 1.3,
-          mix(container.y, 292, comes) + 130 * falls ** 2,
+          mix(container.x, runnerX + 212, comes) + 40 * falls,
+          mix(container.y, 292, comes),
         )
-        container.rotation = 0.16 * falls
-        container.visible = falls < 3
+        container.rotation *= 1 - comes
       }
+      // The day bursts through him, and he goes to pieces.
+      const bursts = Math.max(0, falls - 0.35)
+      const isBroken = bursts > 0
+      ruins.visible = isBroken
+      container.visible = bursts < 5
+      for (const part of [rock, light, jaw, nose, wounds]) {
+        part.visible = !isBroken
+      }
+      scars.forEach((scar, i) => {
+        const at = blows[i] ?? null
+        const grown = at === null ? 0 : ramp(beat, at, at + 0.2)
+        scar.visible = grown > 0 && !isBroken
+        scar.scale.set(grown * (1 + 0.12 * beating))
+      })
+      const isOutAt = (i: number) => {
+        const at = blows[i] ?? null
+        return at !== null && beat >= at
+      }
+      upper.forEach((tooth) => {
+        tooth.visible = true
+      })
+      for (const [i, out] of TEETH_OUT) {
+        if (!isOutAt(i)) continue
+        for (const each of out) upper[each + 4].visible = false
+      }
+      lump.visible = isOutAt(SHINER) && !isBroken
       // While he is only behind it all, he is as pale as what is far away.
       const haze = rage * (1 - comes)
       const color = mixColors(
@@ -239,18 +446,40 @@ export const createKing = () => {
       )
       rock.tint = color
       light.tint = mixColors(color, palette.low, 0.3)
-      wounds.visible = struck !== null
+      lump.tint = mixColors(color, 0x7a3aa0, 0.5)
+      wounds.visible = struck !== null && falls > 0 && !isBroken
+      for (const { graphics, x, y, salt } of pieces) {
+        if (!isBroken) break
+        const away = 1 + 0.5 * scatter(salt, 3)
+        graphics.position.set(
+          x * (1 + 0.75 * bursts * away) + 90 * bursts,
+          y * (1 + 0.55 * bursts * away) -
+            150 * bursts * scatter(salt, 4) +
+            62 * bursts ** 2,
+        )
+        graphics.rotation = (scatter(salt, 5) - 0.5) * 2.6 * bursts
+        graphics.tint = mixColors(color, palette.low, 0.4 * scatter(salt, 6))
+      }
       weak.visible = comes > 0 && struck === null
       nose.tint = mixColors(color, palette.low, 0.12)
       for (const brow of brows) brow.tint = mixColors(color, palette.high, 0.25)
       const isBlinking = Math.floor(beat) % 14 === 0 && rage < 1
       eyes.forEach(({ eye, ball, pupil }, i) => {
-        const isOut = falls > 0
-        const open = isOut
-          ? 0.12
-          : awake[i] * (isBlinking ? clamp(beat % 1) : 1)
+        // His eyes are the last to know.
+        const side = i === 0 ? -1 : 1
+        eye.position.set(
+          side * (142 + 26 * bursts) + 60 * bursts,
+          -42 - 190 * bursts + 88 * bursts ** 2,
+        )
+        eye.rotation = side * 0.5 * bursts
+        const isShut = i === 0 && isOutAt(SHINER)
+        const open = isBroken
+          ? 1.35
+          : isShut
+            ? 0.3
+            : awake[i] * (isBlinking ? clamp(beat % 1) : 1)
         eye.scale.y = Math.max(0.02, open)
-        eye.visible = awake[i] > 0.01
+        eye.visible = awake[i] > 0.01 && (!isShut || isBroken)
         ball.tint = mixColors(palette.glow, color, 0.22 * haze)
         const to = clamp((runnerX - container.x - eye.x) / 14, -40, 40)
         pupil.x = to + 6 * Math.sin(beat * 0.7) * (1 - rage)
@@ -259,16 +488,36 @@ export const createKing = () => {
       brows.forEach((brow, i) => {
         const side = i === 0 ? 1 : -1
         brow.rotation = side * mix(-0.05, 0.3, rage)
-        brow.y = -90 + 34 * (1 - awake[i]) + 14 * rage - 5 * beating * rage
+        brow.y =
+          -90 +
+          34 * (1 - awake[i]) +
+          14 * rage -
+          5 * beating * rage -
+          40 * jolt -
+          260 * bursts +
+          88 * bursts ** 2
+        if (isBroken) brow.rotation = -side * 0.35
+        brow.x = -side * 142 + 60 * bursts
       })
       // From the chase on, it sings along with all of its teeth.
-      jaw.visible = bar > 41
+      jaw.visible = bar > 41 && !isBroken
       const sings = mix(0.5, 0.35 + 0.65 * beating, rage)
-      const mouth = ramp(bar, 41, 50) * mix(sings, 1.25, comes)
+      // He opens it wide for each stone.
+      const spits = SPAT.reduce(
+        (sum, { at }) =>
+          Math.max(
+            sum,
+            ramp(beat, at - FLIGHT - 0.5, at - FLIGHT) *
+              (1 - ramp(beat, at - FLIGHT + 0.2, at - FLIGHT + 0.8)),
+          ),
+        0,
+      )
+      const mouth = ramp(bar, 41, 50) * mix(mix(sings, 1.5, spits), 1.25, comes)
       jaw.scale.y = Math.max(0.02, mouth)
       gap.tint = mixColors(DARK, color, 0.55 * haze)
-      teeth.tint = mixColors(palette.rim, color, 0.5 * haze)
-      lowTeeth.tint = teeth.tint
+      const enamel = mixColors(palette.rim, color, 0.5 * haze)
+      for (const tooth of upper) tooth.tint = enamel
+      lowTeeth.tint = enamel
     },
   }
 }
