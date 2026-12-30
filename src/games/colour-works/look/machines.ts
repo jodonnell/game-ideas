@@ -54,6 +54,9 @@ const pumpBody = new GraphicsContext()
 /** A mixer that has waited for as long calls for what it lacks. */
 const PATIENCE = 2.5 * STEPS_PER_SECOND
 
+/** The rim of a mixer where it waits for paint. */
+const PALE = 0.15
+
 /** From the lake to a pump. */
 const hose = new GraphicsContext()
   .moveTo(8, 0)
@@ -133,6 +136,7 @@ const createMixing = (paint: Graphics, since: number) => {
   let turned = 0
   /** When it last had all it needs, or nothing at all, or was mixing. */
   let contentAt = since
+  let drawnAt = since
 
   const drawMixer = (
     things: Things,
@@ -163,12 +167,19 @@ const createMixing = (paint: Graphics, since: number) => {
       contentAt = time
     }
     const isCalling = !isOver && time - contentAt > PATIENCE
+    const elapsed = Math.max(0, time - drawnAt)
+    drawnAt = time
     SIDES.forEach((side, i) => {
       const isFed = feeds.includes(side)
       const beside = neighbour(cell, side)
       const comes = isFed ? incoming(things, cell, side) : null
       segments[i].visible = isFed
       if (comes) segments[i].tint = paintOf(comes)
+      // It pales while nothing is ready there: that side holds up the others.
+      const isReady =
+        waiting.includes(side) || wait > 0 || !isTaken(things, cell, to)
+      const goal = isReady || colour ? 1 : PALE
+      segments[i].alpha += (goal - segments[i].alpha) * (1 - 0.95 ** elapsed)
       // It asks for a second paint, and shows that it has room for a third.
       asks[i].visible =
         !isOver &&
