@@ -4,7 +4,8 @@ import type { paletteAt } from "./palette"
 import { createGiantHand, giantSkin } from "./giant"
 import { FIELD_MIDDLE, GROUND, RUNNER_SIZE, RUNNER_X } from "./place"
 import { drawHat, drawSpoon, type createRunner } from "./runner"
-import { clamp, mix, overshoot, ramp, smooth } from "./shapes"
+import { drawIris, WIDE_OPEN } from "./iris"
+import { mix, overshoot, ramp, smooth } from "./shapes"
 
 type Runner = ReturnType<typeof createRunner>
 
@@ -14,7 +15,6 @@ const { grabs, lifts, shakes, drops, lands, shows, flicks, closes, until } =
 const SITS = 40
 /** Where the end of the spoon is, above the feet of who holds it. */
 const SITTING = 34 + 80
-const FAR = 1300
 const HANGING = 114 + 80
 /** How far up they are lifted. */
 const LIFT = HANGING - SITTING + 62
@@ -180,14 +180,11 @@ export const createFarce = () => {
       const first = smooth(ramp(time, closes - 2, closes + 22))
       const last = smooth(ramp(time, until - 26, until - 8))
       if (first > 0) {
-        const radius = clamp(mix(mix(1150, 105, first), 0, last), 0, 1150)
-        curtain
-          // Larger than the hole in it, wherever that is
-          .rect(-FAR, -FAR, 3 * FAR, 3 * FAR)
-          .fill("#07050a")
-        if (radius > 1) {
-          curtain.circle(RUNNER_X - 4, GROUND - 26, radius).cut()
-        }
+        drawIris(
+          curtain,
+          { x: RUNNER_X - 4, y: GROUND - 26 },
+          mix(mix(WIDE_OPEN, 105, first), 0, last),
+        )
       }
     },
   }

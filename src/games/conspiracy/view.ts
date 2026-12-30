@@ -3,6 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { createBand } from "./draw/band"
 import { createFarce } from "./draw/farce"
+import { drawIris, WIDE_OPEN } from "./draw/iris"
 import { backAt, createKing, SPAT } from "./draw/king"
 import { createLesson } from "./draw/lesson"
 import { createMemory } from "./draw/memory"
@@ -57,6 +58,8 @@ const runsOut = ({ end, dodges }: State, caughtFor: number) => {
 
 /** How long it takes to go back to the beginning, before it is heard again. */
 const REWIND = 96
+/** How long the iris takes to close on them before that, and then to open again */
+const IRIS = 24
 
 /** And to get to the end, when the player has heard enough */
 const SKIPS_TO_END = 110
@@ -120,6 +123,9 @@ export const createView = (field: Container): View<State> => {
   let punch = 0
   let drawnAt = 0
   let memory: ReturnType<typeof createMemory> | null = null
+  /** Between the sunrise and the way back through the night */
+  const iris = new Graphics()
+  field.addChild(iris)
   let overAt: number | null = null
   /** How many instruments had dropped out from when on */
   const losses: { from: number; lost: number }[] = []
@@ -383,13 +389,26 @@ export const createView = (field: Container): View<State> => {
         end && !end.isCaught
           ? ramp(time - end.at, PAUSE_STEPS - REWIND, PAUSE_STEPS)
           : 0
+      const turnsBack = (end?.at ?? Infinity) + PAUSE_STEPS - REWIND
+      const isTurning =
+        end?.isCaught === false && Math.abs(time - turnsBack) < IRIS
+      iris.visible = isTurning
+      if (isTurning) {
+        const open = smooth(clamp(Math.abs(time - turnsBack) / IRIS))
+        const isBack = time >= turnsBack
+        drawIris(
+          iris,
+          isBack ? { x: 480, y: 330 } : { x: RUNNER_X + 20, y: GROUND - 120 },
+          WIDE_OPEN * open ** 1.6,
+        )
+      }
       if (!end || (replay === null && rewinds === 0)) {
         drawRun(before, now, alpha)
         return
       }
       if (!memory) {
         memory = createMemory(now, losses)
-        field.addChild(memory.container)
+        field.addChild(memory.container, iris)
         world.visible = false
       }
       if (replay === null) {
