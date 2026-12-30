@@ -86,6 +86,21 @@ describe("a run", () => {
     expect(later).toMatchObject({ hit, lasted, place: begin(1).place })
   })
 
+  it("ends as well if it is only a reflection that is hit", () => {
+    for (const [stage, self] of [
+      [1, 1],
+      [2, 1],
+      [2, 2],
+    ]) {
+      const start = begin(1)
+      const lasted = stageStart(stage) + 1
+      const place = selvesAt(start.place, stage)[self]
+      const stone = { place, stones: 1, arrives: lasted + 1, speed: 3 }
+      const now = step({ ...start, lasted, shapes: [stone] }, NO_INPUT)
+      expect(now.hit).toEqual({ self, shape: 0 })
+    }
+  })
+
   it("begins again with the main button", () => {
     const over = after(untilHit(begin(1)), NO_INPUT, AGAIN_AFTER)
     const next = step(over, again)
@@ -101,6 +116,13 @@ describe("a run", () => {
     const next = after(early, NO_INPUT, AGAIN_AFTER)
     expect(next.hit).toBeNull()
     expect(AGAIN_AFTER).toBeLessThan(STEPS_PER_SECOND / 2)
+  })
+
+  it("is not begun again by a button that is only held", () => {
+    const held = { isDown: true, isPressed: false, isReleased: false }
+    const over = untilHit(begin(1))
+    const later = after(over, { ...NO_INPUT, primary: held }, 2 * AGAIN_AFTER)
+    expect(later.hit).toEqual(over.hit)
   })
 
   it("is not begun again by the main button while it goes on", () => {
@@ -132,6 +154,10 @@ describe("a run", () => {
       let now: State = { ...begin(seed), hit: null }
       for (let stage = 0; stage < 8; stage += 1) {
         const [from, to] = [stageStart(stage), stageStart(stage + 1)]
+        const isIn = now.shapes.some(
+          ({ arrives }) => arrives > from && arrives < to,
+        )
+        expect(isIn).toBe(stage > 0)
         const danger = dangerIn(now.shapes, stage, { from, to })
         expect(placesWithAWay(danger)).toHaveLength(TURN)
         while (now.lasted < to) now = { ...step(now, NO_INPUT), hit: null }

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { placeAt, TURN } from "@/src/games/kaleido/sim/circle"
-import { patternsIn, shapesOf, TURNS } from "@/src/games/kaleido/sim/patterns"
+import {
+  drawStage,
+  patternsIn,
+  shapesOf,
+  TURNS,
+} from "@/src/games/kaleido/sim/patterns"
 import { isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
-import { BAR_BEATS, stageAt } from "@/src/games/kaleido/sim/stages"
+import { BAR_BEATS, stageAt, stageStart } from "@/src/games/kaleido/sim/stages"
 import { dangerIn, placesHit, placesWithAWay, withRoom } from "./wayThrough"
 
 /**
@@ -99,5 +104,31 @@ it("begins with a bar in which both selves are in the same danger", () => {
         )
         .toSorted()
     expect(places(-1)).toEqual(places(1))
+  }
+})
+
+it("brings no pattern twice in a row", () => {
+  const key = (shapes: readonly Shape[]) =>
+    shapes
+      .map((shape) => `${shape.place} ${shape.stones} ${shape.arrives}`)
+      .toSorted()
+      .join()
+  const names = new Map(
+    allIn(2, barsOf(2)).map(({ name, shapes }) => [key(shapes), name]),
+  )
+  const length = BAR_BEATS * stageAt(2).beatSteps
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { shapes } = drawStage(2, seed)
+    const inOrder = barsOf(2).map((bar) => {
+      const starts = stageStart(2) + bar * length
+      const here = shapes
+        .map((shape) => ({ ...shape, arrives: shape.arrives - starts }))
+        .filter(({ arrives }) => arrives >= 0 && arrives < length)
+      return names.get(key(here))?.split(",")[0]
+    })
+    expect(inOrder).not.toContain(undefined)
+    inOrder.slice(1).forEach((name, i) => {
+      expect(name).not.toBe(inOrder[i])
+    })
   }
 })
