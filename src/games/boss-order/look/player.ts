@@ -65,7 +65,13 @@ export const createPlayerLook = () => {
       }
       links = next
     },
-    draw(before: Player, now: Player, alpha: number, time: number) {
+    draw(
+      before: Player,
+      now: Player,
+      alpha: number,
+      time: number,
+      hasWon: boolean,
+    ) {
       const x = between(before.x, now.x, alpha)
       const y = between(before.y, now.y, alpha)
       view.visible = now.health > 0
@@ -88,7 +94,9 @@ export const createPlayerLook = () => {
       }
 
       const stretched = stretch.at(alpha)
-      body.position.set(x, y)
+      // They hop for joy.
+      const cheer = hasWon ? Math.abs(Math.sin(time * 0.16)) : 0
+      body.position.set(x, y - cheer * 16)
       body.scale.set(now.facing * (1 - stretched), 1 + stretched)
       const phase = between(strideBefore, stride, alpha)
       const isHurt = now.knocked > 0
@@ -101,7 +109,7 @@ export const createPlayerLook = () => {
             y: -4 - Math.max(0, Math.cos(swing)) * 9,
           }
         }
-        if (now.isStanding) return { x: side * 7, y: -4 }
+        if (now.isStanding) return { x: side * (7 - cheer * 3), y: -4 }
         return now.fallSpeed < 0
           ? { x: side > 0 ? 10 : -7, y: side > 0 ? -13 : -3 }
           : { x: side * 10, y: side > 0 ? -8 : -4 }
@@ -147,6 +155,19 @@ export const createPlayerLook = () => {
         const head = at(1, -43)
         body.circle(head.x, head.y, 12 + grown).fill(only ?? color)
         const hand = at(8 - kick, -27)
+        if (hasWon) {
+          // The gun goes up in the air.
+          body
+            .roundRect(
+              hand.x - 2 - grown,
+              hand.y - 38 - grown,
+              9 + 2 * grown,
+              30 + 2 * grown,
+              3,
+            )
+            .fill(only ?? COLORS.playerLight)
+          return head
+        }
         body
           .roundRect(
             hand.x - 4 - grown,

@@ -143,5 +143,5 @@ export const outcome = (state: State): string | null => {
   const seconds = (state.steps / STEPS_PER_SECOND).toFixed(1)
   return hasWon
     ? `You broke the Millstone in ${seconds} seconds`
-    : `The Millstone won after ${seconds} seconds`
+    : `The Millstone won after ${seconds} seconds. R: again`
 }

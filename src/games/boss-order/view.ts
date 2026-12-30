@@ -11,8 +11,15 @@ import { createPlayerLook } from "./look/player"
 import { createSigns } from "./look/signs"
 import { createSounds } from "./look/sounds"
 import { createSparks } from "./look/sparks"
-import { FLOOR } from "./sim/arena"
-import { BOSS, hasSlammed, isAngry, isInBoss, LANDED_STEPS } from "./sim/boss"
+import { FLOOR, PLATFORMS } from "./sim/arena"
+import {
+  BOSS,
+  hasBounced,
+  hasSlammed,
+  isAngry,
+  isInBoss,
+  LANDED_STEPS,
+} from "./sim/boss"
 import { flyOn } from "./sim/bullets"
 import { FIRE_STEPS } from "./sim/player"
 import type { State } from "./sim/rules"
@@ -40,8 +47,8 @@ export const createView = (field: Container): View<State> => {
     boss.view,
     pieces.view,
     signs.view,
-    player.view,
     sparks.view,
+    player.view,
   )
   field.addChild(world, flash, hud.view)
 
@@ -144,13 +151,13 @@ export const createView = (field: Container): View<State> => {
         y: y - 26,
         life: 22,
         size: 110,
-        color: COLORS.danger,
+        color: COLORS.white,
         width: 14,
       })
       sparks.burst({
         x,
         y: y - 26,
-        count: 22,
+        count: 10,
         speed: 12,
         size: 11,
         life: 40,
@@ -244,8 +251,17 @@ export const createView = (field: Container): View<State> => {
     ) {
       slam(x, 1)
     }
+    if (next.act === "enter" && next.stepsLeft > LANDED_STEPS) {
+      // Something heavy is above.
+      if (time === 4) sounds.play("coming")
+      if (time % 3 === 0) {
+        dust(x + (Math.random() * 2 - 1) * BOSS.reach, 0, 2, -UP, 7)
+      }
+      shakeBy(0.2)
+    }
     if (next.act === "enter" && next.stepsLeft === 38) sounds.play("roar")
     if (hasSlammed(last, next)) slam(x, 0.8)
+    if (hasBounced(last)) slam(x, 0.55)
     if (isAngry(next) && !isAngry(last)) {
       sounds.play("roar")
       shakeBy(0.9)
@@ -255,7 +271,7 @@ export const createView = (field: Container): View<State> => {
         y,
         life: 40,
         size: 420,
-        color: COLORS.danger,
+        color: COLORS.eye,
         width: 26,
       })
     }
@@ -269,7 +285,9 @@ export const createView = (field: Container): View<State> => {
       chips(x + last.facing * BOSS.reach, y, 16, 10)
     }
     if (next.act === "sign" && last.act !== "sign") {
-      if (next.attack === "roll") sounds.play("roll")
+      if (next.attack === "roll") {
+        sounds.play(next.isAgain ? "leapSign" : "roll")
+      }
       if (next.attack === "leap") sounds.play("leapSign")
       if (next.attack === "stones") sounds.play("stones")
     }
@@ -279,7 +297,7 @@ export const createView = (field: Container): View<State> => {
         dust(x, FLOOR, 14, UP, 8)
       }
     }
-    if (next.attack === "roll" && next.act !== "rest") {
+    if (next.attack === "roll" && !next.isAgain && next.act !== "rest") {
       const isLate = next.act === "attack" || next.stepsLeft < 26
       if (isLate && time % 2 === 0) {
         const back = facing > 0 ? Math.PI + 0.5 : -0.5
@@ -304,6 +322,25 @@ export const createView = (field: Container): View<State> => {
   }
 
   const showStones = (before: State, now: State) => {
+    for (const { x, y } of now.stones) {
+      for (const platform of PLATFORMS) {
+        const isOver = x > platform.x && x < platform.x + platform.width
+        const last = before.stones.find((each) => each.x === x)
+        if (!isOver || !last) continue
+        const isThrough = last.y < platform.y && y >= platform.y
+        if (!isThrough) continue
+        sparks.burst({
+          x,
+          y: platform.y,
+          count: 9,
+          speed: 8,
+          size: 10,
+          life: 40,
+          color: COLORS.wood,
+        })
+        sounds.play("land")
+      }
+    }
     if (now.stones.length >= before.stones.length) return
     for (const { x, y } of before.stones) {
       if (now.stones.some((each) => each.x === x && each.y > y)) continue
@@ -351,7 +388,7 @@ export const createView = (field: Container): View<State> => {
       boss.draw(before.boss, now.boss, part, at, breaking)
       pieces.draw(now.player, part)
       signs.draw(before, now, part, at)
-      player.draw(before.player, now.player, part, at)
+      player.draw(before.player, now.player, part, at, breaking === 1)
       sparks.draw(part)
       hud.draw(now)
       const shaken = shake ** 2 * 22

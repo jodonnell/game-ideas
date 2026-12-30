@@ -1,8 +1,8 @@
 import { Container, Graphics, Text } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
-import { BOSS, isAngry } from "../sim/boss"
+import { BOSS } from "../sim/boss"
 import { PLAYER } from "../sim/player"
-import type { State } from "../sim/rules"
+import { outcome, type State } from "../sim/rules"
 import { COLORS } from "./colors"
 
 const BAR = { x: FIELD.width / 2 - 300, y: 34, width: 600, height: 16 } as const
@@ -21,17 +21,25 @@ export const createHud = () => {
       stroke: { color: COLORS.outline, width: 5 },
     },
   })
+  // The page writes the outcome over this.
+  const band = new Graphics().rect(0, 198, FIELD.width, 96).fill(COLORS.outline)
+  band.alpha = 0
+  const status = new Container()
+  status.addChild(bars, name)
   name.anchor.set(0.5, 1)
   name.position.set(FIELD.width / 2, BAR.y - 4)
-  view.addChild(bars, name)
+  view.addChild(band, status)
   /** What was just lost is seen for a moment. */
   let lost: number = BOSS.health
   let shownHealth = 0
 
   return {
     view,
-    onStep({ boss, stepsOver }: State) {
-      if (boss.health === 0) view.alpha = Math.max(0, 1 - stepsOver / 60)
+    onStep(state: State) {
+      const { boss, stepsOver } = state
+      if (outcome(state) !== null)
+        band.alpha = Math.min(0.85, band.alpha + 0.08)
+      if (boss.health === 0) status.alpha = Math.max(0, 1 - stepsOver / 60)
       lost = Math.max(boss.health, lost - 0.35)
       if (boss.act !== "enter" || boss.stepsLeft < 40) {
         shownHealth = Math.min(1, shownHealth + 0.03)
@@ -49,7 +57,7 @@ export const createHud = () => {
           .rect(BAR.x, BAR.y, wide(lost), BAR.height)
           .fill(COLORS.white)
           .rect(BAR.x, BAR.y, wide(boss.health), BAR.height)
-          .fill(isAngry(boss) ? COLORS.danger : COLORS.dangerLight)
+          .fill(COLORS.dangerLight)
           // Half its health, where it gets angry.
           .rect(FIELD.width / 2 - 2, BAR.y - 4, 4, BAR.height + 8)
           .fill(COLORS.outline)
