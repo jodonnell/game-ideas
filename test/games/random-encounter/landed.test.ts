@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest"
+import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
 import { step } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
-import { attacking, facing, HEAVY, push, until, withAnother } from "./hands"
+import {
+  after,
+  attacking,
+  facing,
+  HEAVY,
+  LIGHT,
+  push,
+  until,
+  withAnother,
+} from "./hands"
 
 describe("what is told of the blows that land", () => {
   it("says whose, on whom, and whether it was blocked", () => {
@@ -21,6 +31,21 @@ describe("what is told of the blows that land", () => {
     expect(blocked.landed).toMatchObject([
       { how: "lunge", by: 1, on: 0, isBlocked: true },
     ])
+  })
+
+  it("says whether it stopped them, also if they hit in the same step", () => {
+    // What lands in the step of the first blow, pressed so long into a lunge
+    const landedAt = (since: number) => {
+      const start = after(attacking(facing(70)), NO_INPUT, since)
+      return until(step(start, LIGHT), ({ landed }) => landed.length > 0).landed
+    }
+    expect(landedAt(0)).toMatchObject([{ isShrugged: false }])
+    const all = Array.from({ length: ATTACKS.lunge.windUp }, (_, i) => i)
+    const both = all.map(landedAt).filter(({ length }) => length > 1)
+    expect(both.length).toBeGreaterThan(0)
+    for (const landed of both) {
+      expect(landed.find(({ by }) => by === 0)?.isShrugged).toBe(true)
+    }
   })
 
   it("tells of somebody who flies into another", () => {

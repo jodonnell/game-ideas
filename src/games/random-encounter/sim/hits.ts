@@ -89,6 +89,8 @@ export type Landing = Readonly<{
   height: number
   way: Side
   isBlocked: boolean
+  /** It hurt them, but they go on with their attack. */
+  isShrugged: boolean
 }>
 
 /** Where one's blow lands: in the middle of the other, chest-high. */
@@ -99,9 +101,11 @@ const landing = (
   way: Side,
   isBlocked = false,
 ): Landing => {
+  const isShrugged =
+    how !== "body" && !isBlocked && to.health > 0 && isSteady(to)
   const { tall } = BODIES[to.kind]
   const height = to.height + tall * 0.6
-  return { how, by, on: to.id, x: to.x, height, way, isBlocked }
+  return { how, by, on: to.id, x: to.x, height, way, isBlocked, isShrugged }
 }
 
 /** Somebody after a blow that drives them the given way. */
@@ -180,7 +184,7 @@ export const landBlows = (fighters: readonly Fighter[]) => {
       now[i] = attack.leap > 0 ? bounced(after) : after
       now[j] = struck.fighter
       const how = from.act as AttackName
-      landed.push(landing(how, from.id, to, from.facing, isBlocked))
+      landed.push(landing(how, from.id, struck.fighter, from.facing, isBlocked))
       stop = Math.max(stop, struck.stop)
     }
   }

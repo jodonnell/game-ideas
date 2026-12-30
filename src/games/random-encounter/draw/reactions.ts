@@ -1,5 +1,5 @@
 import { ATTACKS, BODY, MOST_LIGHTS } from "../sim/attacks"
-import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
+import { attackOf, BODIES, type Fighter } from "../sim/fighter"
 import type { Landing } from "../sim/hits"
 import { LAST_FIGHT } from "../sim/fights"
 import { AFTERWARDS, LAST_STOP, type State } from "../sim/rules"
@@ -29,10 +29,15 @@ export const createReactions = (
   /** What is heard of all blows in one step: each sound once, or it would be loud. */
   const heard = new Set<() => void>()
 
-  const onLanding = (
-    { how, on, x, height, way, isBlocked }: Landing,
-    struck: Fighter | undefined,
-  ) => {
+  const onLanding = ({
+    how,
+    on,
+    x,
+    height,
+    way,
+    isBlocked,
+    isShrugged,
+  }: Landing) => {
     const y = -height
     if (isBlocked) {
       effects.ring(x, y, 62, "#9fe8ff")
@@ -57,7 +62,7 @@ export const createReactions = (
       heard.add(SOUNDS.crash)
       return
     }
-    if (struck && isSteady(struck)) {
+    if (isShrugged) {
       // It did nothing to stop them, and must not look as if it had.
       effects.sparks(x, y, -way, 5, "#8d80ac")
       heard.add(SOUNDS.shrug)
@@ -67,15 +72,19 @@ export const createReactions = (
     const color = on === 0 ? "#ff4f5e" : how === "cast" ? "#ff6fd0" : "#ffcf5c"
     // A kick has the weight of the body behind it, but nobody flies from it.
     const isKick = how === "kick"
-    const size = isBig ? 1 : isKick ? 0.76 : 0.54
+    const [size, sparks, jolt] = isBig
+      ? [1, 22, 1]
+      : isKick
+        ? [0.76, 14, 0.6]
+        : [0.54, 9, 0.3]
     effects.star(x, y, 88 * size, "#ffffff")
     effects.star(x, y, 58 * size, color)
-    effects.sparks(x, y, way, isBig ? 22 : isKick ? 14 : 9, color)
+    effects.sparks(x, y, way, sparks, color)
     if (isBig) {
       effects.ring(x, y, 120, color)
       camera.closeUp(0.07, x, y)
     }
-    camera.jolt(isBig ? 1 : isKick ? 0.6 : 0.3, way)
+    camera.jolt(jolt, way)
     if (on === 0) {
       heard.add(SOUNDS.hurt)
       camera.jolt(isBig ? 1.1 : 0.7, way)
@@ -125,13 +134,12 @@ export const createReactions = (
     if (act === "cast") SOUNDS.shoot()
   }
 
-  const onChange = (was: Fighter, now: Fighter) => {
+  const onChange = (was: Fighter, now: Fighter, isShrugged: boolean) => {
     const lost = was.health - now.health
     // The blow that beats somebody takes only what was left: that needs no number.
     if (lost > 0 && now.health > 0) {
       const y = -now.height - BODIES[now.kind].tall
       const color = now.kind === "player" ? "#ff6b78" : "#fff3d6"
-      const isShrugged = isSteady(now)
       // Aside, on the way the blow went, so that no mark is hidden by it
       const way = isShrugged ? -now.facing : Math.sign(now.vx) || -now.facing
       const x = now.x + way * 62
@@ -180,12 +188,7 @@ export const createReactions = (
       numbers.say(`+${given}`, now.player.x, y, "#8df06a", 1)
     }
     heard.clear()
-    now.landed.forEach((landing) =>
-      onLanding(
-        landing,
-        now.enemies.find(({ id }) => id === landing.on),
-      ),
-    )
+    now.landed.forEach(onLanding)
     // One big blow at a time is loud enough.
     if (heard.has(SOUNDS.crash)) {
       heard.delete(SOUNDS.heavy)
@@ -198,7 +201,11 @@ export const createReactions = (
     const are = [now.player, ...now.enemies]
     are.forEach((each, i) => {
       onAttack(each, now.hands.lights)
-      onChange(was[i], each)
+      onChange(
+        was[i],
+        each,
+        now.landed.some(({ on, isShrugged }) => isShrugged && on === each.id),
+      )
     })
     if (now.decided === 1) {
       const [last] = now.landed
