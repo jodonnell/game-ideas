@@ -45,24 +45,13 @@ export const drawSigns = (
       enemy.act === "cast"
         ? Math.abs((player?.x ?? 0) - x)
         : attack.reach + half + attack.dash * attack.active
-    const arrow = (length: number) =>
-      floor.poly([
-        x,
-        -6,
-        x + facing * (length - 14),
-        -6,
-        x + facing * length,
-        6,
-        x + facing * (length - 14),
-        18,
-        x,
-        18,
-      ])
+    const arrow = (length: number) => {
+      const tip = x + facing * length
+      const neck = tip - facing * 14
+      return floor.poly([x, -6, neck, -6, tip, 6, neck, 18, x, 18])
+    }
     arrow(far).fill({ color: "#15121f", alpha: 0.45 })
-    arrow(Math.max(14, far * share)).fill({
-      color,
-      alpha: 0.85,
-    })
+    arrow(Math.max(14, far * share)).fill({ color, alpha: 0.85 })
     // With another jump from when no blow stops it any more
     const jumped = isLate ? since - (attack.windUp - STEADY) : since + slow
     const pop = 1 + Math.max(0, 1 - jumped / 8) * 0.9

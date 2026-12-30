@@ -102,28 +102,12 @@ export const tower: Place = {
     // Two books that put themselves back
     for (const side of [-1, 1]) {
       const at = side * 292 + Math.sin(clock * 0.013 + side) * 26
+      const [left, right] = [at - 24, at + 24]
       const high = -250 + Math.sin(clock * 0.03 + side * 2) * 16
-      const open = 6 + Math.abs(Math.sin(clock * 0.12 + side)) * 9
-      g.poly([
-        at,
-        high,
-        at - 24,
-        high - open,
-        at - 24,
-        high + 14,
-        at,
-        high + 20,
-      ])
-        .poly([
-          at,
-          high,
-          at + 24,
-          high - open,
-          at + 24,
-          high + 14,
-          at,
-          high + 20,
-        ])
+      const top = high - 6 - Math.abs(Math.sin(clock * 0.12 + side)) * 9
+      const [low, spine] = [high + 14, high + 20]
+      g.poly([at, high, left, top, left, low, at, spine])
+        .poly([at, high, right, top, right, low, at, spine])
         .fill("#d8cfae")
         .rect(at - 1.5, high, 3, 20)
         .fill("#8a7f5e")

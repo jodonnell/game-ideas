@@ -37,14 +37,12 @@ export const createBackdrop = () => {
         const angle = (i / RAYS) * Math.PI * 2 + (i % 3) * 0.07
         const near = 90 + ((i * 37) % 60) + (steps - left) * 5
         const width = 0.035 + ((i * 13) % 5) * 0.012
-        g.poly([
-          at.x + Math.cos(angle) * near,
-          at.y + Math.sin(angle) * near,
-          at.x + Math.cos(angle - width) * FAR,
-          at.y + Math.sin(angle - width) * FAR,
-          at.x + Math.cos(angle + width) * FAR,
-          at.y + Math.sin(angle + width) * FAR,
-        ]).fill({ color: ray, alpha })
+        const to = (turn: number, far: number) => [
+          at.x + Math.cos(angle + turn) * far,
+          at.y + Math.sin(angle + turn) * far,
+        ]
+        g.poly([...to(0, near), ...to(-width, FAR), ...to(width, FAR)])
+        g.fill({ color: ray, alpha })
       }
     },
     /** While it is at its brightest, fighters are only dark shapes. */

@@ -85,18 +85,11 @@ export const gate: Place = {
     }
     for (const x of BANNERS) {
       const wave = (i: number) => Math.sin(clock * 0.04 + x + i) * 5
-      g.poly([
-        x - 30,
-        -262,
-        x + 30,
-        -262,
-        x + 30 + wave(0),
-        -130,
-        x + wave(1),
-        -152,
-        x - 30 + wave(0),
-        -130,
-      ])
+      g.moveTo(x - 30, -262)
+        .lineTo(x + 30, -262)
+        .lineTo(x + 30 + wave(0), -130)
+        .lineTo(x + wave(1), -152)
+        .lineTo(x - 30 + wave(0), -130)
         .fill("#c23b4a")
         .rect(x - 36, -268, 72, 8)
         .fill("#241a2c")
