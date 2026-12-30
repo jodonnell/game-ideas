@@ -3,6 +3,7 @@ import type { Vector } from "@/src/sim/input"
 import { CUES } from "../sim/course"
 import type { State } from "../sim/rules"
 import { stepAt } from "../sim/tempo"
+import { SPAT_AT } from "../sound/arrangement"
 import { clamp, jointBetween, mix, ramp, smooth } from "./shapes"
 
 const HAT = 0xe8412f
@@ -20,8 +21,6 @@ const JUMP_HEIGHT = 165
 const IDLE_JUMP_HEIGHT = 70
 /** For how long it can be seen that something was thrown at them. */
 const HURT_STEPS = 32
-/** How much of the time in which a mouth has them they are inside. */
-export const SPAT_AT = 0.42
 
 const add = (a: Vector, x: number, y: number): Vector => ({
   x: a.x + x,

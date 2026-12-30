@@ -17,6 +17,10 @@ const SEATS: Readonly<Record<Instrument, number>> = {
   cymbal: 0.2,
   swell: 0.2,
   footfall: 0,
+  gulp: 0,
+  spit: 0,
+  squeeze: 0,
+  crockery: 0,
 }
 
 /** Every sound that was made so far, as making one takes some milliseconds. */
@@ -46,6 +50,11 @@ const make = (asked: Asked, rate: number): AudioBuffer => {
   made.set(key, buffer)
   return buffer
 }
+
+/** Many play these together, and never quite at the same time. */
+const SECTIONS: ReadonlySet<Instrument> = new Set(["bow", "shiver", "horn"])
+/** By how much a note differs from the same one before: people play it. */
+const APART = { cents: 5, loudness: 0.12, seconds: 0.012 }
 
 /** How soon a note dies away once it is let go, in seconds. */
 const RELEASE = 0.035
@@ -89,11 +98,14 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
 
   const playSound = (sound: Sound, force: number, from: number) => {
     const { volume, length, fall = 0, late = 0 } = sound
-    const time = from + late
+    const isSection = SECTIONS.has(sound.instrument)
+    const time = from + late + (isSection ? APART.seconds * Math.random() : 0)
     const source = context.createBufferSource()
     source.buffer = make(sound, rate)
     const loudness = context.createGain()
-    loudness.gain.value = volume * force ** 1.3
+    loudness.gain.value =
+      volume * force ** 1.3 * (1 + APART.loudness * (Math.random() - 0.5))
+    source.detune.value = 2 * APART.cents * (Math.random() - 0.5)
     if (length !== undefined) {
       loudness.gain.setTargetAtTime(0, time + length, RELEASE)
     }

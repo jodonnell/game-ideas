@@ -500,6 +500,103 @@ const swell = (rate: number): Samples => {
   return samples
 }
 
+/** A tone that goes from one pitch to another, like a drop or a whistle. */
+const addSlide = (
+  samples: Samples,
+  rate: number,
+  {
+    from,
+    to,
+    begin,
+    seconds,
+    loudness,
+  }: Readonly<{
+    from: number
+    to: number
+    begin: number
+    seconds: number
+    loudness: number
+  }>,
+) => {
+  const first = Math.floor(begin * rate)
+  const count = Math.min(Math.floor(seconds * rate), samples.length - first)
+  let place = 0
+  for (let i = 0; i < count; i += 1) {
+    const share = i / count
+    place += (TAU * from * (to / from) ** share) / rate
+    const now = loudness * Math.sin(Math.PI * share ** 0.6)
+    samples[first + i] += now * (Math.sin(place) + 0.25 * Math.sin(2 * place))
+  }
+}
+
+/** Down in one: two drops in a throat. */
+const gulp = (rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(0.42 * rate))
+  addHiss(samples, rate, 0.8, 200, 1600, 0.02, 41)
+  for (const [from, to, begin, seconds] of [
+    [520, 130, 0, 0.13],
+    [210, 420, 0.15, 0.09],
+    [380, 95, 0.24, 0.15],
+  ]) {
+    addSlide(samples, rate, { from, to, begin, seconds, loudness: 1 })
+  }
+  return level(samples, rate)
+}
+
+/** Lips that pop, and a whistle of something that flies away. */
+const spit = (rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(0.5 * rate))
+  addRings(samples, rate, 170, [[1, 1.4, 0.03]], 1.5)
+  addHiss(samples, rate, 2.2, 700, 6000, 0.035, 42)
+  addSlide(samples, rate, {
+    from: 480,
+    to: 1500,
+    begin: 0.03,
+    seconds: 0.42,
+    loudness: 0.35,
+  })
+  return level(samples, rate)
+}
+
+/** An old accordion that somebody sits down on. */
+const squeeze = (pitch: number, rate: number): Samples => {
+  const frequency = frequencyOf(pitch)
+  const wave = waveOf(
+    frequency,
+    rate,
+    (k, at) => resonance(at, 0.3, [[900, 500, 1.2]]) / k ** 0.8,
+  )
+  const samples = playWave(wave, frequency, rate, {
+    seconds: 1.6,
+    spread: 22,
+    players: 3,
+    vibrato: 0,
+    scoop: -120,
+    loudness: (time) => rise(time, 0.02) * Math.exp(-time / 0.9),
+  })
+  addHiss(samples, rate, 0.5, 500, 3000, 0.25, pitch)
+  return level(samples, rate)
+}
+
+/** A pot, and then its pieces, one after the other. */
+const crockery = (rate: number): Samples => {
+  const samples = new Float32Array(Math.floor(0.9 * rate))
+  const noise = createNoise(51)
+  addHiss(samples, rate, 2.4, 1500, 9000, 0.02, 52)
+  for (let piece = 0; piece < 15; piece += 1) {
+    const from = piece < 5 ? 0 : 0.05 + 0.55 * noise() ** 2
+    const part = samples.subarray(Math.floor(from * rate))
+    const pitch = 1500 + 1400 * Math.abs(noise())
+    const loud = piece < 5 ? 0.6 : 0.5 * (1 - from)
+    addRings(part, rate, pitch, [
+      [1, loud, 0.03],
+      [1.83, 0.6 * loud, 0.02],
+      [2.71, 0.4 * loud, 0.012],
+    ])
+  }
+  return level(samples, rate)
+}
+
 /** The echo of a hall inside a mountain, for one ear. */
 export const echo = (rate: number, seed: number): Samples => {
   const samples = new Float32Array(Math.floor(2.1 * rate))
@@ -537,6 +634,10 @@ const INSTRUMENTS = {
   cymbal: (_: number, rate: number) => cymbal(rate),
   footfall: (_: number, rate: number) => footfall(rate),
   swell: (_: number, rate: number) => swell(rate),
+  squeeze,
+  gulp: (_: number, rate: number) => gulp(rate),
+  spit: (_: number, rate: number) => spit(rate),
+  crockery: (_: number, rate: number) => crockery(rate),
 }
 
 /** Makes a note, at so many samples a second. */

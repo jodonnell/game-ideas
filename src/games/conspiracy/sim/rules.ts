@@ -13,8 +13,12 @@ import {
 } from "./score"
 import { beatAt, stepAt } from "./tempo"
 
+/** What it sounds like to be hit, by what they should have done instead. */
+const MISHAPS = { jump: "gulp", slide: "squash", strike: "crack" } as const
+
 /** Who or what makes a sound. A clash is the noise of a strike that hits. */
-type Voice = Action | Part | "call" | "step" | "clash" | "hit"
+type Voice =
+  Action | Part | "call" | "step" | "clash" | (typeof MISHAPS)[Action]
 
 /** Something that is heard. Its time is in steps, and may lie ahead. */
 export type Note = Readonly<{
@@ -254,10 +258,10 @@ const meetNext = (state: State): State => {
       ...state.notes,
       {
         at: now,
-        steps: STUMBLE_STEPS,
+        steps: Math.max(STUMBLE_STEPS, stepAt(cue.until) - now),
         pitches: [harmonyAt(beat)[0] - 12],
-        force: 0.5 + loudnessAt(beat) / 2,
-        voice: "hit",
+        force: 0.35 + 0.6 * loudnessAt(beat),
+        voice: MISHAPS[cue.action],
         isWritten: false,
       },
     ],

@@ -11,7 +11,9 @@ type Pitched =
   | "piccolo"
   | "pan"
   | "timpani"
-type Unpitched = "boom" | "cymbal" | "swell" | "footfall"
+  | "squeeze"
+type Unpitched =
+  "boom" | "cymbal" | "swell" | "footfall" | "gulp" | "spit" | "crockery"
 export type Instrument = Pitched | Unpitched
 
 type Ways = Readonly<{
@@ -55,6 +57,9 @@ const forBassoon = (pitch: number) =>
 const isAccented = (force: number) => force > 0.85
 
 const RIP_SECONDS = 0.018
+
+/** After how much of its time a mouth spits out what it has taken in. */
+export const SPAT_AT = 0.42
 
 /** Which instruments play a note, and how. */
 export const arrange = (note: Note): readonly Sound[] => {
@@ -116,10 +121,23 @@ export const arrange = (note: Note): readonly Sound[] => {
         noise("cymbal", { volume: 0.85, length: isWild ? 1.1 : 0.35 }),
         ...(isWild ? [noise("boom", { volume: 1.1 })] : []),
       ]
-    case "hit":
+    case "gulp":
+      // Swallowed, and spat out again
       return [
-        on("horn", low, { volume: 0.7, length: seconds, fall: 5 }),
-        noise("boom", { volume: 0.7 }),
+        on("horn", low, { volume: 0.55, length: 0.25, fall: 5 }),
+        noise("gulp", { volume: 0.9, late: 0.05 }),
+        noise("spit", { volume: 0.9, late: SPAT_AT * seconds }),
+      ]
+    case "squash":
+      return [
+        noise("boom", { volume: 0.9 }),
+        on("squeeze", low + 24, { volume: 0.6, length: seconds, fall: 9 }),
+      ]
+    case "crack":
+      return [
+        on("horn", low, { volume: 0.55, length: seconds, fall: 5 }),
+        noise("boom", { volume: 0.5 }),
+        noise("crockery", { volume: 0.8 }),
       ]
     case "call":
       return pitches.map((pitch) => on("call", pitch, { volume: 0.7 }))

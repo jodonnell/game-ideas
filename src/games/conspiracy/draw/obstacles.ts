@@ -3,6 +3,7 @@ import { FIELD } from "@/src/sim/field"
 import { CUES, type Cue } from "../sim/course"
 import type { State } from "../sim/rules"
 import { beatAt } from "../sim/tempo"
+import { SPAT_AT } from "../sound/arrangement"
 import { mixColors, type paletteAt } from "./palette"
 import { BEAT_WIDTH, DANGER, GROUND, MARGIN, MET_AT, RUNNER_X } from "./place"
 import {
@@ -15,7 +16,6 @@ import {
   scatter,
   smooth,
 } from "./shapes"
-import { SPAT_AT } from "./runner"
 import { createTroll } from "./troll"
 
 type Palette = ReturnType<typeof paletteAt>

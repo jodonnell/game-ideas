@@ -192,6 +192,18 @@ describe("acting when nothing asks for it", () => {
 })
 
 describe("a hit", () => {
+  it("sounds like what hits them", () => {
+    const soundOf = (action: Action) => {
+      const missed = CUES.findIndex((cue) => cue.action === action)
+      const state = playUntil(
+        (index) => (index === missed ? null : onTime(index)),
+        ({ dodges }) => dodges.at(-1)?.isHit === true,
+      )
+      return state.notes.at(-1)?.voice
+    }
+    expect(ACTIONS.map(soundOf)).toEqual(["gulp", "squash", "crack"])
+  })
+
   const index = firstAfter(joined)
   /** Misses that many from there on, and then answers again. */
   const missing =
