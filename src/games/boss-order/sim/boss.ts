@@ -26,7 +26,7 @@ export const PEEK = {
 export const LANDED_STEPS = 58
 const ENTER_SPEED = 2800 / STEPS_PER_SECOND
 const REST_STEPS = 55
-const ANGRY_REST_STEPS = 34
+const ANGRY_REST_STEPS = 42
 /** For how long it roars as it gets angry. */
 export const ROAR_STEPS = 58
 const SIGN_STEPS = 46
@@ -61,7 +61,9 @@ export type Boss = Readonly<{
   act: "enter" | "rest" | "sign" | "attack"
   /** The attack that it does, or did last. */
   attack: Attack | null
-  /** It does the same attack for the second time. */
+  /** Angry, it does two attacks before it rests: this is the second. */
+  isSecond: boolean
+  /** The second is the same as the first. */
   isAgain: boolean
   /** What it does before it does anything again. */
   toCome: readonly Attack[]
@@ -83,6 +85,7 @@ export const newBoss = (x: number, seed: number, isNew: boolean): Boss => ({
   health: BOSS.health,
   act: "enter",
   attack: null,
+  isSecond: false,
   isAgain: false,
   toCome: [],
   stepsLeft: ENTER_STEPS + (isNew ? PEEK.steps : 0),
@@ -124,7 +127,7 @@ const hitsEye = ({ y }: Vector, boss: Boss) =>
 export const damageOf = (bullet: Vector, boss: Boss) =>
   hitsEye(bullet, boss) ? EYE_DAMAGE : 1
 
-/** At half its health or below, it does each attack twice, and rests less. */
+/** At half its health or below, it does two attacks in a row, and rests less. */
 export const isAngry = ({ health }: Boss) => health <= BOSS.health / 2
 
 /** For how many more steps it looks in from above, or 0. */
@@ -151,6 +154,7 @@ const enter = (boss: Boss): Boss => {
 const beginAgain = (boss: Boss): Boss => ({
   ...boss,
   act: "sign",
+  isSecond: true,
   isAgain: true,
   stepsLeft: signSteps({ ...boss, isAgain: true }),
   facing: boss.facing === 1 ? -1 : 1,
@@ -160,6 +164,7 @@ const beginAgain = (boss: Boss): Boss => ({
 const rest = (boss: Boss): Boss => ({
   ...boss,
   act: "rest",
+  isSecond: false,
   isAgain: false,
   stepsLeft: isAngry(boss) ? ANGRY_REST_STEPS : REST_STEPS,
 })
@@ -173,9 +178,6 @@ export const loseHealth = (boss: Boss, damage: number): Boss => {
     ? { ...rest(struck), stepsLeft: ROAR_STEPS }
     : struck
 }
-
-const endAttack = (boss: Boss): Boss =>
-  isAngry(boss) && !boss.isAgain ? beginAgain(boss) : rest(boss)
 
 /** Towards the player, or away from a wall that it stands against. */
 const wayToRoll = ({ x }: Boss, playerX: number): 1 | -1 => {
@@ -213,6 +215,15 @@ const beginSign = (boss: Boss, playerX: number): Boss => {
   }
 }
 
+/** The same again as often as another, so that one has to watch for it. */
+const follow = (boss: Boss, playerX: number): Boss => {
+  const { value, random } = randomBelow(boss.random, 2)
+  const next = { ...boss, random }
+  return value === 0
+    ? beginAgain(next)
+    : { ...beginSign(chooseAttack(next), playerX), isSecond: true }
+}
+
 const roll = (boss: Boss): Boss => {
   const speed = Math.min(ROLL_SPEED, boss.speed + ROLL_GAIN)
   const rolled = {
@@ -220,7 +231,7 @@ const roll = (boss: Boss): Boss => {
     speed,
     x: betweenWalls(boss.x + boss.facing * speed, BOSS.reach),
   }
-  return rolled.x === boss.x ? endAttack(boss) : rolled
+  return rolled.x === boss.x ? rest(boss) : rolled
 }
 
 const BOUND_LENGTH = (FIELD.width - 2 * BOSS.reach) / BOUNDS
@@ -245,7 +256,7 @@ const bound = (boss: Boss): Boss => {
     x: wall - (boss.facing * BOUND_LENGTH * stepsLeft) / BOUND_STEPS,
     y: FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress),
   }
-  return stepsLeft === 0 ? endAttack(bounded) : bounded
+  return stepsLeft === 0 ? rest(bounded) : bounded
 }
 
 /** It rises, hangs over its target, and falls fast. */
@@ -260,13 +271,11 @@ const leap = (boss: Boss): Boss => {
     x: boss.x + (boss.target - boss.x) / (toRise + 1),
     y: FLOOR - BOSS.reach - LEAP_HEIGHT * (1 - rising ** 2 - falling ** 2),
   }
-  return stepsLeft === 0 ? endAttack(leapt) : leapt
+  return stepsLeft === 0 ? rest(leapt) : leapt
 }
 
 const waitForStones = (boss: Boss): Boss =>
-  boss.stepsLeft > 0
-    ? { ...boss, stepsLeft: boss.stepsLeft - 1 }
-    : endAttack(boss)
+  boss.stepsLeft > 0 ? { ...boss, stepsLeft: boss.stepsLeft - 1 } : rest(boss)
 
 const ATTACK_STEPS = {
   roll: BOUNDS * BOUND_STEPS,
@@ -292,7 +301,10 @@ export const stepBoss = (boss: Boss, playerX: number | null): Boss => {
   if (boss.act === "enter") return enter(boss)
   if (boss.act === "attack") {
     const next = attack(boss)
-    return playerX === null && next.act === "sign" ? rest(next) : next
+    const isDone = next.act === "rest" && (boss.isSecond || !isAngry(next))
+    return playerX === null || next.act === "attack" || isDone
+      ? next
+      : follow(next, playerX)
   }
   if (playerX === null) return boss.act === "sign" ? rest(boss) : boss
   const goesOn = { ...boss, stepsLeft: boss.stepsLeft - 1 }

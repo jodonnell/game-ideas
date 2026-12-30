@@ -6,6 +6,7 @@ import {
   EYE,
   eyeHeight,
   hasBounced,
+  isBounding,
   hasCrashed,
   hasEntered,
   isAngry,
@@ -39,8 +40,12 @@ import { after, begun, holdJump, jump, run, shoot, tapJump } from "./helpers"
 
 const LONG = 5 * STEPS_PER_SECOND
 /** The boss as it begins to give the sign of an attack. */
-const about = (attack: Attack, health: number = BOSS.health): State => {
-  const start = begun()
+const about = (
+  attack: Attack,
+  health: number = BOSS.health,
+  seed = 1,
+): State => {
+  const start = begun(seed)
   const boss: Boss = {
     ...start.boss,
     health,
@@ -328,20 +333,36 @@ describe("the boss below half its health", () => {
     return found
   }
 
-  it.each(["roll", "leap", "stones"] as const)(
-    "does its %s twice, each after a sign",
-    (attack) => {
-      expect(signs(about(attack))).toHaveLength(1)
-      const both = signs(about(attack, low))
-      expect(both.map((each) => each.attack)).toEqual([attack, attack])
+  const ATTACKS = ["roll", "leap", "stones"] as const
+
+  /** The same as `about`, with a seed by which another attack follows it. */
+  const aboutPair = (first: Attack, second: Attack): State => {
+    for (let seed = 1; ; seed += 1) {
+      const start = about(first, low, seed)
+      if (signs(start)[1]?.attack === second) return start
+      if (seed > 100) throw new Error(`${second} never follows ${first}`)
+    }
+  }
+
+  it.each(ATTACKS)("does two before it rests, after its %s any", (first) => {
+    expect(signs(about(first))).toHaveLength(1)
+    for (const second of ATTACKS) {
+      const both = signs(aboutPair(first, second))
+      expect(both.map((each) => each.attack)).toEqual([first, second])
       expect(both[1].stepsLeft).toBeGreaterThan(0)
-    },
-  )
+    }
+  })
+
+  it("rolls at the player as it follows another attack with that", () => {
+    const [, second] = signs(aboutPair("stones", "roll"))
+    expect(second.facing).toBe(-1)
+    expect(isBounding(second)).toBe(false)
+  })
 
   describe("coming back from a roll", () => {
     /** The boss at the wall that it rolled to, as it gives its second sign. */
     const back = (): State => {
-      let now = about("roll", low)
+      let now = aboutPair("roll", "roll")
       now = { ...now, player: { ...now.player, safe: LONG * 2 } }
       while (!now.boss.isAgain) now = step(now, NO_INPUT)
       return { ...now, player: { ...now.player, safe: 0 } }
@@ -381,7 +402,7 @@ describe("the boss below half its health", () => {
     })
 
     it("is seen to crash into each wall, and to touch the floor", () => {
-      let boss = about("roll", low).boss
+      let { boss } = aboutPair("roll", "roll")
       const crashes: number[] = []
       let bounces = 0
       while (boss.act !== "rest") {
@@ -416,7 +437,7 @@ describe("the boss below half its health", () => {
   })
 
   it("brings down the second stones where the first didn't fall", () => {
-    const [first, second] = signs(about("stones", low))
+    const [first, second] = signs(aboutPair("stones", "stones"))
     expect(second.marksOdd).toBe(!first.marksOdd)
   })
 
