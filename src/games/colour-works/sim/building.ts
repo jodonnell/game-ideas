@@ -2,12 +2,16 @@ import {
   belt,
   EMPTY,
   feedsOf,
+  forked,
+  isTaken,
   laneFrom,
   mixer,
   pump,
+  reached,
   type Belt,
   type Factory,
   type Lane,
+  type Mixer,
   type Thing,
 } from "./factory"
 import {
@@ -63,33 +67,49 @@ const freeSide = (
   )
 }
 
+/** A lane whose paint all goes out by one side. */
+const leadBy = (lane: Lane, to: Side): Lane => ({
+  to,
+  fork: null,
+  blobs: lane.blobs.map((blob) => ({ ...blob, to })),
+})
+
 /** Aims a belt that a line may come straight over, from the other side. */
 const aimBelt = (
   things: Things,
   cell: number,
-  { lanes }: Belt,
+  thing: Belt,
   to: Side,
   cameBy: Side | null,
 ): Belt => {
+  const { lanes } = thing
+  const [lane] = lanes
+  const isAlong = lane.to === to || lane.fork?.to === to
+  if (lanes.length === 1 && isAlong) return thing
   const isAcross = (lane: Lane) => lane.to !== to && lane.to !== opposite(to)
   const other = lanes.find(isAcross)
-  const beyond = other && neighbour(cell, other.to)
-  const leadsOn =
-    typeof beyond === "number" && (things[beyond] !== null || isInlet(beyond))
-  if (cameBy === to && other && leadsOn) {
+  if (
+    cameBy === to &&
+    other &&
+    !other.fork &&
+    isTaken(things, cell, other.to)
+  ) {
     const own = lanes.find((lane) => !isAcross(lane))
     // It goes straight on now, so what came round a corner has no place on it.
     const blobs = other.blobs.filter(({ from }) => from === opposite(other.to))
-    return {
-      kind: "belt",
-      lanes: [{ ...other, blobs }, own?.to === to ? own : { to, blobs: [] }],
-    }
+    const over = own?.to === to ? own : { to, fork: null, blobs: [] }
+    return { kind: "belt", lanes: [{ ...other, blobs }, over] }
   }
-  const kept = lanes.length === 1 ? lanes[0].blobs : []
-  return {
+  if (lanes.length > 1) return belt(to)
+  // Nothing goes back out where it came in.
+  const blobs = lane.blobs.filter(({ from }) => from !== to)
+  const aimed = (way: Side): Belt => ({
     kind: "belt",
-    lanes: [{ to, blobs: kept.filter(({ from }) => from !== to) }],
-  }
+    lanes: [leadBy({ ...lane, blobs }, way)],
+  })
+  const isFree = !feedsOf(things, cell).includes(to)
+  const isSplit = isFree && isTaken(things, cell, lane.to)
+  return isSplit ? forked(aimed(lane.to), to) : aimed(to)
 }
 
 /** What a cell becomes when a line leaves it by a side. */
@@ -104,11 +124,47 @@ const aim = (
     const paint = lakeBeside(cell)
     return paint ? pump(paint, to) : belt(to)
   }
-  if (thing.kind !== "belt") return { ...thing, to }
+  if (thing.kind === "mixer") {
+    if (thing.to === to || thing.fork?.to === to) return thing
+    const isFree = !feedsOf(things, cell).includes(to)
+    const isSplit = isFree && isTaken(things, cell, thing.to)
+    return isSplit ? forked(thing, to) : { ...thing, to, fork: null }
+  }
+  if (thing.kind === "pump") return { ...thing, to }
   // A line that begins at a bridge goes on along it.
   const isBridge = thing.lanes.length > 1
   return aimBelt(things, cell, thing, to, isBridge ? (cameBy ?? to) : cameBy)
 }
+
+const isExit = ({ to, fork }: Mixer, side: Side) =>
+  to === side || fork?.to === side
+
+/** What splits goes on by its other exit alone, if one of them is gone. */
+const withoutExit = <Splitting extends Belt | Mixer>(
+  thing: Splitting,
+  side: Side,
+): Splitting => {
+  const exits: Pick<Lane, "to" | "fork"> =
+    thing.kind === "belt" ? thing.lanes[0] : thing
+  const { to, fork } = exits
+  if (!fork || (to !== side && fork.to !== side)) return thing
+  const left = to === side ? fork.to : to
+  if (thing.kind === "mixer") return { ...thing, to: left, fork: null }
+  const [lane] = thing.lanes
+  const blobs = lane.blobs.filter((blob) => blob.to !== side)
+  return { ...thing, lanes: [leadBy({ ...lane, blobs }, left)] }
+}
+
+/** Mends what led into a cell that is empty now. */
+const mendAround = (things: Things, cell: number): Things =>
+  SIDES.reduce((now, side) => {
+    const beside = neighbour(cell, side)
+    const thing = beside === null ? null : now[beside]
+    if (beside === null || !thing || thing.kind === "pump") return now
+    if (isTaken(now, beside, opposite(side))) return now
+    const mended = withoutExit(thing, opposite(side))
+    return mended === thing ? now : put(now, beside, mended)
+  }, things)
 
 /** What a cell becomes when a line comes into it, going a certain way. */
 const receive = (things: Things, cell: number, way: Side): Thing => {
@@ -117,11 +173,13 @@ const receive = (things: Things, cell: number, way: Side): Thing => {
   if (thing.kind === "belt") {
     const isAgainst =
       thing.lanes.length === 1 && thing.lanes[0].to === opposite(way)
-    return isAgainst ? belt(way) : thing
+    return isAgainst ? belt(way) : withoutExit(thing, opposite(way))
   }
-  return thing.kind === "mixer" && thing.to === opposite(way)
-    ? { ...thing, to: freeSide(things, cell, way, [opposite(way)]) }
-    : thing
+  if (thing.kind === "pump") return thing
+  const whole = withoutExit(thing, opposite(way))
+  return whole.kind === "mixer" && whole.to === opposite(way)
+    ? { ...whole, to: freeSide(things, cell, way, [opposite(way)]) }
+    : whole
 }
 
 const lineFrom = (cell: number, hasMoved: boolean): Drag => ({
@@ -174,10 +232,10 @@ const canLeave = (
   const thing = i < 0 ? things[cell] : drag.path[i].was
   if (thing?.kind !== "belt") return true
   if (thing.lanes.length > 1) return side === cameBy
-  const [{ to }] = thing.lanes
-  const ahead = neighbour(cell, to)
-  const leadsOn = ahead !== null && (things[ahead] !== null || isInlet(ahead))
-  if (!leadsOn || to === side || to === opposite(cameBy)) return true
+  const [{ to, fork }] = thing.lanes
+  if (to === side || fork?.to === side) return true
+  if (fork) return false
+  if (!isTaken(things, cell, to) || to === opposite(cameBy)) return true
   // It is a corner if something else comes in where the line does, or leaves.
   const before = i > 0 ? drag.path[i - 1].was : null
   const isJoined =
@@ -318,7 +376,7 @@ export const endDrag = ({ things, drag }: Laid): Things => {
   const isAtMixer =
     across !== null &&
     things[across]?.kind === "mixer" &&
-    things[across].to !== opposite(way)
+    !isExit(things[across], opposite(way))
   if (isAtMixer && canLeave({ things, drag }, cell, way, way)) {
     return put(things, cell, aimBelt(things, cell, thing, way, way))
   }
@@ -328,7 +386,7 @@ export const endDrag = ({ things, drag }: Laid): Things => {
     const beside = neighbour(cell, each)
     if (beside === null || each === opposite(way)) return false
     const next = things[beside]
-    const isMixer = next?.kind === "mixer" && next.to !== opposite(each)
+    const isMixer = next?.kind === "mixer" && !isExit(next, opposite(each))
     return isMixer || isInlet(beside)
   })
   return side
@@ -355,8 +413,12 @@ export const spotFor = (things: Things, cell: number): number | null => {
 export const clicked = (things: Things, cell: number): Thing => {
   const thing = things[cell]
   // Into a line that is there already, and on the way it went.
-  if (thing?.kind === "belt") return mixer(thing.lanes[0].to)
-  if (thing?.kind === "mixer") return { ...thing, to: clockwise(thing.to) }
+  if (thing?.kind === "belt") {
+    const [{ to, fork }] = thing.lanes
+    return { ...mixer(to), fork }
+  }
+  if (thing?.kind === "mixer")
+    return { ...thing, to: clockwise(thing.to), fork: null }
   if (thing) {
     const turned = clockwise(thing.to)
     return { ...thing, to: freeSide(EMPTY.things, cell, turned) }
@@ -372,10 +434,12 @@ export const click = (things: Things, cell: number): Things => {
   return spot === null ? things : put(things, spot, clicked(things, spot))
 }
 
-const exitsOf = (thing: Thing | null): string =>
-  thing?.kind === "belt"
-    ? `belt ${thing.lanes.map(({ to }) => to).join()}`
-    : `${thing?.kind} ${thing?.to}`
+const exitsOf = (thing: Thing | null): string => {
+  if (thing?.kind === "pump") return `pump ${thing.to}`
+  const lanes = thing?.kind === "belt" ? thing.lanes : thing ? [thing] : []
+  const ways = lanes.map(({ to, fork }) => `${to}/${fork?.to}`)
+  return `${thing?.kind} ${ways.join()}`
+}
 
 /** Puts back what stood there before, but leaves the paint on what stayed. */
 export const restore = (things: Things, before: Things): Things =>
@@ -387,11 +451,9 @@ const withoutLane = (things: Things, cell: number, to: Side): Things => {
   const thing = things[cell]
   const rest =
     thing?.kind === "belt" ? thing.lanes.filter((lane) => lane.to !== to) : []
-  return put(
-    things,
-    cell,
-    rest.length === 1 ? { kind: "belt", lanes: [rest[0]] } : null,
-  )
+  const left: Belt | null =
+    rest.length === 1 ? { kind: "belt", lanes: [rest[0]] } : null
+  return mendAround(put(things, cell, left), cell)
 }
 
 /** Clears a cell that is swept over. Of belts that cross, only the one along. */
@@ -402,7 +464,9 @@ export const clear = (things: Things, cell: number, way: Side): Things => {
     thing.kind === "belt" && thing.lanes.length > 1
       ? thing.lanes.find(({ to }) => to === way || to === opposite(way))
       : undefined
-  return along ? withoutLane(things, cell, along.to) : put(things, cell, null)
+  return along
+    ? withoutLane(things, cell, along.to)
+    : mendAround(put(things, cell, null), cell)
 }
 
 /** The sides that feed a lane. */
@@ -416,17 +480,21 @@ const feedsOfLane = (things: Things, cell: number, lane: Lane) =>
 export const clearLine = (things: Things, start: number): Things => {
   const clicked = things[start]
   if (!clicked) return things
-  if (clicked.kind !== "belt") return put(things, start, null)
-  const first = clicked.lanes[clicked.lanes.length - 1]
+  if (clicked.kind !== "belt")
+    return mendAround(put(things, start, null), start)
+  const wet = reached(things)
+  const first =
+    clicked.lanes.findLast((lane) => !wet.has(lane)) ??
+    clicked.lanes[clicked.lanes.length - 1]
   const line = new Map([[first, start]])
 
   let [lane, cell] = [first, start]
-  for (;;) {
+  while (!lane.fork) {
     const ahead = neighbour(cell, lane.to)
     const thing = ahead === null ? null : things[ahead]
     if (ahead === null || thing?.kind !== "belt") break
     const next = laneFrom(thing, opposite(lane.to))
-    if (!next || line.has(next)) break
+    if (!next || next.fork || line.has(next)) break
     if (feedsOfLane(things, ahead, next).length > 1) break
     line.set(next, ahead)
     ;[lane, cell] = [next, ahead]
@@ -442,7 +510,7 @@ export const clearLine = (things: Things, start: number): Things => {
     if (thing.kind === "pump") source = behind
     if (thing.kind !== "belt") break
     const before = thing.lanes.find(({ to }) => to === opposite(feeds[0]))
-    if (!before || line.has(before)) break
+    if (!before || before.fork || line.has(before)) break
     line.set(before, behind)
     ;[lane, cell] = [before, behind]
   }

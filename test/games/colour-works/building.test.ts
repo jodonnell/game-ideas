@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { BELT_STEPS } from "@/src/games/colour-works/sim/factory"
+import { BLUE } from "@/src/games/colour-works/sim/colour"
+import {
+  BELT_STEPS,
+  type Belt,
+  type Blob,
+} from "@/src/games/colour-works/sim/factory"
 import {
   cellAt,
   CELLS,
@@ -18,6 +23,7 @@ import {
 import { begin, type State } from "@/src/games/colour-works/sim/rules"
 import {
   at,
+  blobsAt,
   click,
   drag,
   dragOver,
@@ -35,12 +41,17 @@ const A = at(10, 5)
 const RIGHT = at(13, 5)
 const DOWN = at(13, 8)
 
-/** What is in a cell, in short: `belt right`, or `belt right+down` if they cross. */
+/**
+ * What is in a cell, in short: `belt right`, `belt right+down` if they cross, or
+ * `belt right/down` if it splits.
+ */
 const read = ({ factory }: State, cell: number) => {
   const thing = factory.things[cell]
   if (!thing) return null
-  const to =
-    thing.kind === "belt" ? thing.lanes.map((lane) => lane.to) : [thing.to]
+  const exits = thing.kind === "belt" ? thing.lanes : [thing]
+  const to = exits.map(
+    (exit) => exit.to + ("fork" in exit && exit.fork ? `/${exit.fork.to}` : ""),
+  )
   return `${thing.kind} ${to.join("+")}`
 }
 const count = ({ factory }: State) =>
@@ -380,9 +391,72 @@ describe("a drag over other belts", () => {
     expect(follow(state, at(9, y))).toBe(follow(line, at(9, y)))
   })
 
-  it("turns a line another way that it follows from the start", () => {
+  it("splits a belt that it begins at", () => {
+    const state = drag(row, middle, at(11, 8))
+    expect(read(state, middle)).toBe("belt right/down")
+    expect(read(state, at(11, 6))).toBe("belt down")
+    expect(read(state, at(12, 5))).toBe("belt right")
+  })
+
+  it("splits a line where it leaves it, after following it", () => {
     const state = drag(row, A, middle, at(11, 8))
-    expect(read(state, middle)).toBe("belt down")
+    expect(read(state, A)).toBe("belt right")
+    expect(read(state, middle)).toBe("belt right/down")
+  })
+
+  it("splits what comes out of a mixer that leads on", () => {
+    const mixing = drag(click(START, A), A, RIGHT)
+    const state = drag(mixing, A, at(10, 8))
+    expect(read(state, A)).toBe("mixer right/down")
+    // Before that, it only turns it.
+    expect(read(drag(click(START, A), A, at(10, 8)), A)).toBe("mixer down")
+  })
+
+  it("joins a split that a line comes to, and lays no bridge there", () => {
+    const state = drag(row, middle, at(11, 8))
+    const crossed = drag(state, at(11, 3), middle, at(11, 7))
+    expect(read(crossed, middle)).toBe("belt right/down")
+  })
+
+  it("sends nothing back out where it came in", () => {
+    // What it came by is gone, but the paint is still there.
+    const blob: Blob = {
+      colour: BLUE,
+      from: "down",
+      to: "right",
+      at: 3,
+      isMoving: true,
+    }
+    const wet: Belt = {
+      kind: "belt",
+      lanes: [{ to: "right", fork: null, blobs: [blob] }],
+    }
+    const factory = {
+      ...row.factory,
+      things: row.factory.things.with(middle, wet),
+    }
+    const split = drag({ ...row, factory }, middle, at(11, 8))
+    expect(read(split, middle)).toBe("belt right/down")
+    expect(blobsAt(split.factory, middle)).toEqual([])
+  })
+
+  it("puts a splitting belt back as it was when it goes back", () => {
+    const state = drag(row, middle, at(11, 8), middle)
+    expect(state.factory.things).toEqual(row.factory.things)
+  })
+
+  it("doesn't split a belt any more once a branch is gone", () => {
+    const state = drag(row, middle, at(11, 8))
+    const swept = play(
+      state,
+      { pointer: centreOf(at(11, 8)), secondary: PRESS },
+      { pointer: centreOf(at(11, 6)), secondary: HOLD },
+      { pointer: centreOf(at(11, 6)), secondary: LET_GO },
+    )
+    expect(read(swept, middle)).toBe("belt right")
+    expect(read(remove(state, at(11, 7)), middle)).toBe("belt right")
+    // What was the branch is now all of it.
+    expect(read(remove(state, at(12, 5)), middle)).toBe("belt down")
   })
 
   it("carries on from a belt that ends there, as that leads nowhere", () => {
@@ -506,6 +580,12 @@ describe("removing where belts meet", () => {
     expect(remove(joined, at(11, 3)).factory.things).toEqual(
       under.factory.things,
     )
+  })
+
+  it("takes the dry one of two that cross, whichever is on top", () => {
+    const wet = drag(under, SHORE, at(11, 2), at(11, 7))
+    expect(read(wet, bridge)).toBe("belt right+down")
+    expect(read(remove(wet, bridge), bridge)).toBe("belt down")
   })
 
   it("takes only a machine if that is clicked", () => {

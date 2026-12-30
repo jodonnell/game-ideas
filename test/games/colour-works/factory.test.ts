@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { blobsAt } from "./hands"
 import {
   blend,
   BLUE,
@@ -12,6 +13,7 @@ import {
   crossing,
   EMPTY,
   flow,
+  forked,
   GAP,
   isPainted,
   isTaken,
@@ -51,9 +53,8 @@ const MIDDLE = Array.from({ length: CELLS }, (_, cell) => cell).findIndex(
   hasLandAround,
 )
 
-const build = (
-  ...placed: readonly (readonly [cell: number, thing: Thing])[]
-): Factory => {
+type Placed = readonly [cell: number, thing: Thing]
+const build = (...placed: readonly Placed[]): Factory => {
   const things = [...EMPTY.things]
   for (const [cell, thing] of placed) things[cell] = thing
   return { ...EMPTY, things }
@@ -65,10 +66,6 @@ const run = (factory: Factory, steps: number) => {
   return now
 }
 
-const blobsAt = ({ things }: Factory, cell: number) => {
-  const thing = things[cell]
-  return thing?.kind === "belt" ? thing.lanes.flatMap(({ blobs }) => blobs) : []
-}
 const coloursAt = (factory: Factory, cell: number) =>
   blobsAt(factory, cell).map(({ colour }) => colour)
 
@@ -227,6 +224,107 @@ describe("belts that cross", () => {
       LONG,
     )
     expect(coloursAt(factory, along(MIDDLE, "down"))).toContain(BLUE)
+  })
+})
+
+describe("a belt that splits", () => {
+  const next = along(MIDDLE, "right")
+  const ahead = along(next, "right")
+  const aside = along(next, "down")
+  const split = (...placed: readonly Placed[]) =>
+    build(
+      [MIDDLE, pump(RED, "right")],
+      [next, forked(belt("right"), "down")],
+      ...placed,
+    )
+  /** What came to the end of two belts that go on for ever, one a branch. */
+  const counted = (factory: Factory, steps: number) => {
+    let now = factory
+    const counts = { ahead: 0, aside: 0 }
+    for (let i = 0; i < steps; i += 1) {
+      now = flow(now)
+      const things = [...now.things]
+      for (const [name, cell, to] of [
+        ["ahead", ahead, "right"],
+        ["aside", aside, "down"],
+      ] as const) {
+        if (blobsAt(now, cell).length === 0) continue
+        counts[name] += 1
+        things[cell] = belt(to)
+      }
+      now = { ...now, things }
+    }
+    return counts
+  }
+  const open = split([ahead, belt("right")], [aside, belt("down")])
+
+  it("sends every other blob each way", () => {
+    const counts = counted(open, LONG)
+    expect(counts.ahead).toBeGreaterThan(5)
+    expect(Math.abs(counts.ahead - counts.aside)).toBeLessThan(2)
+  })
+
+  it("sends all of them one way while the other is full or missing", () => {
+    const { ahead: all } = counted(split([ahead, belt("right")]), LONG)
+    expect(all).toBeGreaterThan(LONG / PUMP_STEPS - 4)
+    // The branch ends on the ground, and backs up.
+    const things = [...open.things]
+    const full = run(open, LONG)
+    things[aside] = full.things[aside]
+    let now: Factory = { ...open, things }
+    let passed = 0
+    for (let i = 0; i < LONG; i += 1) {
+      now = flow(now)
+      if (blobsAt(now, ahead).length === 0) continue
+      passed += 1
+      now = { ...now, things: now.things.with(ahead, belt("right")) }
+    }
+    expect(passed).toBeGreaterThan(LONG / PUMP_STEPS - 4)
+  })
+
+  it("is full in the end, and loses nothing when it goes on", () => {
+    const full = run(open, LONG)
+    expect(run(full, LONG)).toEqual(full)
+    const freed = {
+      ...full,
+      things: full.things.with(aside, belt("down")),
+    }
+    expect(blobsAt(run(freed, BELT_STEPS), aside).length).toBeGreaterThan(0)
+  })
+
+  it("brings paint to both", () => {
+    const lanes = reached(open.things)
+    for (const cell of [ahead, aside]) {
+      const thing = open.things[cell]
+      expect(thing?.kind === "belt" && lanes.has(thing.lanes[0])).toBe(true)
+    }
+  })
+})
+
+describe("a mixer with two exits", () => {
+  it("sends what it mixes to each in turn", () => {
+    const right = along(MIDDLE, "right")
+    const down = along(MIDDLE, "down")
+    let now = build(
+      [along(MIDDLE, "up"), pump(BLUE, "down")],
+      [along(MIDDLE, "left"), pump(YELLOW, "right")],
+      [MIDDLE, forked(mixer("right"), "down")],
+      [right, belt("right")],
+      [down, belt("down")],
+    )
+    const counts = new Map([right, down].map((cell) => [cell, 0]))
+    for (let i = 0; i < LONG; i += 1) {
+      now = flow(now)
+      for (const cell of [right, down]) {
+        if (blobsAt(now, cell).length === 0) continue
+        counts.set(cell, (counts.get(cell) ?? 0) + 1)
+        const way = cell === right ? "right" : "down"
+        now = { ...now, things: now.things.with(cell, belt(way)) }
+      }
+    }
+    const [first, second] = [...counts.values()]
+    expect(first).toBeGreaterThan(5)
+    expect(Math.abs(first - second)).toBeLessThan(2)
   })
 })
 

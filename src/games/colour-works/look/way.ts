@@ -32,3 +32,14 @@ export const alongWay = (from: Side, to: Side, share: number) => {
     }),
   }
 }
+
+/** The same over a cell that splits: straight to its middle, and on from there. */
+export const alongSplit = (from: Side, to: Side, share: number) => {
+  const side = share < 0.5 ? from : to
+  const far = HALF * Math.abs(1 - 2 * share)
+  return {
+    x: wayTo(side).x * far,
+    y: wayTo(side).y * far,
+    angle: angleOf(share < 0.5 ? opposite(from) : to),
+  }
+}

@@ -1,3 +1,4 @@
+import type { Factory } from "@/src/games/colour-works/sim/factory"
 import { cellAt, centreOf } from "@/src/games/colour-works/sim/ground"
 import { step, type State } from "@/src/games/colour-works/sim/rules"
 import {
@@ -56,3 +57,9 @@ export const at = (column: number, row: number) => {
   return cell
 }
 const CELL_SIZE = 2 * centreOf(0).x
+
+/** All the paint on the belts of a cell. */
+export const blobsAt = ({ things }: Factory, cell: number) => {
+  const thing = things[cell]
+  return thing?.kind === "belt" ? thing.lanes.flatMap(({ blobs }) => blobs) : []
+}

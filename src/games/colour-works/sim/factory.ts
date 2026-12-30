@@ -15,6 +15,8 @@ import { PARTS } from "./picture"
 export const BELT_STEPS = STEPS_PER_SECOND / 4
 /** How far apart blobs stay on a belt, counted like `at`. */
 export const GAP = BELT_STEPS / 2
+/** Where a blob chooses its way in a belt that splits: in the middle. */
+const SPLIT_AT = BELT_STEPS / 2
 /** From one blob of a pump to the next. */
 export const PUMP_STEPS = STEPS_PER_SECOND / 2
 export const MIX_STEPS = STEPS_PER_SECOND / 4
@@ -23,13 +25,23 @@ export type Blob = Readonly<{
   colour: Colour
   /** The side it came in by. */
   from: Side
+  /** The side it goes out by, or null for as long as a split can choose. */
+  to: Side | null
   /** How far it is over the cell, from 0 to `BELT_STEPS`. */
   at: number
   /** Whether it moved in the last step. */
   isMoving: boolean
 }>
+/** A second exit. What comes goes out by each of the two in turn. */
+type Fork = Readonly<{
+  to: Side
+  /** Whether it is the turn of this one. */
+  isNext: boolean
+}>
 export type Lane = Readonly<{
   to: Side
+  /** Only where no other lane crosses it. */
+  fork: Fork | null
   /** The one furthest along is first. */
   blobs: readonly Blob[]
 }>
@@ -46,9 +58,10 @@ export type Belt = Readonly<{
   kind: "belt"
   lanes: readonly [Lane] | readonly [Lane, Lane]
 }>
-type Mixer = Readonly<{
+export type Mixer = Readonly<{
   kind: "mixer"
   to: Side
+  fork: Fork | null
   /** The blob it is mixing, until that has left. */
   colour: Colour | null
   /** Steps until that is ready. */
@@ -85,21 +98,36 @@ export const pump = (colour: Colour, to: Side): Pump => ({
 })
 export const belt = (to: Side): Belt => ({
   kind: "belt",
-  lanes: [{ to, blobs: [] }],
+  lanes: [{ to, fork: null, blobs: [] }],
 })
 export const crossing = (under: Side, over: Side): Belt => ({
   kind: "belt",
   lanes: [
-    { to: under, blobs: [] },
-    { to: over, blobs: [] },
+    { to: under, fork: null, blobs: [] },
+    { to: over, fork: null, blobs: [] },
   ],
 })
 export const mixer = (to: Side): Mixer => ({
   kind: "mixer",
   to,
+  fork: null,
   colour: null,
   wait: 0,
 })
+
+/** The same belt or mixer, with a second exit. */
+export const forked = <Forking extends Belt | Mixer>(
+  thing: Forking,
+  to: Side,
+): Forking => {
+  const fork: Fork = { to, isNext: true }
+  return thing.kind === "mixer"
+    ? { ...thing, fork }
+    : { ...thing, lanes: [{ ...thing.lanes[0], fork }] }
+}
+
+const hasWay = (exits: Readonly<{ to: Side; fork: Fork | null }>, side: Side) =>
+  exits.to === side || exits.fork?.to === side
 
 export const isPainted = ({ parts }: Factory, part: number): boolean =>
   parts[part].filled >= PARTS[part].amount
@@ -110,7 +138,7 @@ export const isAllPainted = (factory: Factory): boolean =>
 /** The lane that takes what comes in by a side. */
 export const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
   lanes.length === 1
-    ? lanes.find(({ to }) => to !== side)
+    ? lanes.find((lane) => !hasWay(lane, side))
     : lanes.find(({ to }) => to === opposite(side))
 
 const isRoomBehind = (blob: Blob | undefined) => !blob || blob.at >= GAP
@@ -124,21 +152,29 @@ const next = (
   return beside === null ? null : things[beside]
 }
 
-/** How far the first blob of a lane can go, so as not to touch the one ahead. */
-const endOf = (things: Factory["things"], cell: number, { to }: Lane) => {
+/** How far the first blob that goes out by a side can go, to touch none ahead. */
+const endOf = (things: Factory["things"], cell: number, to: Side) => {
   const ahead = next(things, cell, to)
   const last =
     ahead?.kind === "belt" && laneFrom(ahead, opposite(to))?.blobs.at(-1)
   return last ? Math.min(BELT_STEPS, BELT_STEPS + last.at - GAP) : BELT_STEPS
 }
 
-const moveBlobs = (blobs: readonly Blob[], end: number): readonly Blob[] => {
-  let limit = end
-  return blobs.map((blob) => {
+const moveBlobs = (
+  things: Factory["things"],
+  cell: number,
+  { blobs }: Lane,
+): readonly Blob[] => {
+  const moved: Blob[] = []
+  for (const blob of blobs) {
+    // Past a split, those that go the other way are no hindrance.
+    const ahead = moved.findLast(({ to }) => !to || !blob.to || to === blob.to)
+    const end = blob.to ? endOf(things, cell, blob.to) : SPLIT_AT
+    const limit = ahead ? Math.min(end, ahead.at - GAP) : end
     const at = Math.max(blob.at, Math.min(blob.at + 1, limit))
-    limit = at - GAP
-    return { ...blob, at, isMoving: at > blob.at }
-  })
+    moved.push({ ...blob, at, isMoving: at > blob.at })
+  }
+  return moved
 }
 
 const mapLanes = ({ lanes }: Belt, change: (lane: Lane) => Lane): Belt => ({
@@ -158,7 +194,7 @@ const work = (
   if (thing?.kind === "belt") {
     return mapLanes(thing, (lane) => ({
       ...lane,
-      blobs: moveBlobs(lane.blobs, endOf(things, cell, lane)),
+      blobs: moveBlobs(things, cell, lane),
     }))
   }
   return thing && { ...thing, wait: Math.max(0, thing.wait - 1) }
@@ -166,8 +202,10 @@ const work = (
 
 const hasExit = (thing: Thing | null, side: Side): boolean =>
   thing?.kind === "belt"
-    ? thing.lanes.some(({ to }) => to === side)
-    : thing?.to === side
+    ? thing.lanes.some((lane) => hasWay(lane, side))
+    : thing?.kind === "mixer"
+      ? hasWay(thing, side)
+      : thing?.to === side
 
 /** The sides by which paint can come into a cell. */
 export const feedsOf = (
@@ -181,9 +219,14 @@ export const reached = (things: Factory["things"]): ReadonlySet<Lane> => {
   const lanes = new Set<Lane>()
   /** How many sides of each mixer get paint. */
   const fed = new Map<number, number>()
-  const exits = things.flatMap((thing, cell) =>
-    thing?.kind === "pump" ? [{ cell, to: thing.to }] : [],
-  )
+  const exits: { cell: number; to: Side }[] = []
+  const goOn = (cell: number, { to, fork }: Lane | Mixer) => {
+    exits.push({ cell, to })
+    if (fork) exits.push({ cell, to: fork.to })
+  }
+  things.forEach((thing, cell) => {
+    if (thing?.kind === "pump") exits.push({ cell, to: thing.to })
+  })
   // An array goes on to what is added to it on the way.
   for (const { cell, to } of exits) {
     const ahead = neighbour(cell, to)
@@ -193,18 +236,23 @@ export const reached = (things: Factory["things"]): ReadonlySet<Lane> => {
       const lane = laneFrom(thing, opposite(to))
       if (!lane || lanes.has(lane)) continue
       lanes.add(lane)
-      exits.push({ cell: ahead, to: lane.to })
-    } else if (thing.kind === "mixer" && thing.to !== opposite(to)) {
+      goOn(ahead, lane)
+    } else if (thing.kind === "mixer" && !hasWay(thing, opposite(to))) {
       const count = (fed.get(ahead) ?? 0) + 1
       fed.set(ahead, count)
-      const sides = feedsOf(things, ahead).filter((side) => side !== thing.to)
-      if (count > 1 && count === sides.length) {
-        exits.push({ cell: ahead, to: thing.to })
-      }
+      const inputs = inputsOf(things, ahead).length
+      if (count > 1 && count === inputs) goOn(ahead, thing)
     }
   }
   return lanes
 }
+
+/** The sides by which a mixer gets paint: those that aren't its own exits. */
+export const inputsOf = (
+  things: Factory["things"],
+  cell: number,
+): readonly Side[] =>
+  feedsOf(things, cell).filter((side) => !hasExit(things[cell], side))
 
 /** Whether anything takes the paint that leaves a cell by a side. */
 export const isTaken = (
@@ -215,27 +263,34 @@ export const isTaken = (
   const ahead = neighbour(cell, side)
   const thing = next(things, cell, side)
   if (thing?.kind === "belt") return laneFrom(thing, opposite(side)) != null
-  if (thing?.kind === "mixer") return thing.to !== opposite(side)
+  if (thing?.kind === "mixer") return !hasWay(thing, opposite(side))
   return ahead !== null && isInlet(ahead)
 }
 
+/** The blob that waits at the end of a belt to leave by a side. */
+const lastAt = (thing: Belt, side: Side): Blob | undefined =>
+  thing.lanes
+    .flatMap(({ blobs }) => blobs)
+    .find(({ to, at }) => to === side && at === BELT_STEPS)
+
 /** The paint that is ready to leave a thing by a side. */
-const readyAt = (thing: Thing | null, side: Side): Colour | null => {
-  if (thing?.kind === "belt") {
-    const first = thing.lanes.find(({ to }) => to === side)?.blobs[0]
-    return first?.at === BELT_STEPS ? first.colour : null
-  }
-  return thing?.to === side && thing.wait === 0 ? thing.colour : null
+export const readyAt = (thing: Thing | null, side: Side): Colour | null => {
+  if (thing?.kind === "belt") return lastAt(thing, side)?.colour ?? null
+  return thing && hasExit(thing, side) && thing.wait === 0 ? thing.colour : null
 }
 
-const withoutReady = (thing: Thing, side: Side): Thing =>
-  thing.kind === "belt"
-    ? mapLanes(thing, (lane) =>
-        lane.to === side ? { ...lane, blobs: lane.blobs.slice(1) } : lane,
-      )
-    : thing.kind === "pump"
-      ? { ...thing, wait: PUMP_STEPS }
-      : { ...thing, colour: null }
+const withoutReady = (thing: Thing, side: Side): Thing => {
+  if (thing.kind === "pump") return { ...thing, wait: PUMP_STEPS }
+  if (thing.kind === "belt") {
+    const gone = lastAt(thing, side)
+    return mapLanes(thing, (lane) => ({
+      ...lane,
+      blobs: lane.blobs.filter((blob) => blob !== gone),
+    }))
+  }
+  const fork = thing.fork && { ...thing.fork, isNext: side !== thing.fork.to }
+  return { ...thing, fork, colour: null }
+}
 
 /** What a part becomes of a blob. */
 const paint = (state: PartState, part: number, colour: Colour): PartState =>
@@ -262,10 +317,65 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
     work(factory.things, thing, cell),
   )
 
-  const ready = (cell: number, side: Side) =>
-    gate?.cell === cell && gate.side === side
-      ? null
-      : readyAt(next(things, cell, side), opposite(side))
+  /** Whether what leaves a cell by a side would go on right away. */
+  const hasRoom = (cell: number, side: Side): boolean => {
+    const ahead = neighbour(cell, side)
+    if (ahead === null || !isTaken(things, cell, side)) return false
+    const thing = things[ahead]
+    if (thing?.kind === "belt") {
+      return isRoomBehind(laneFrom(thing, opposite(side))?.blobs.at(-1))
+    }
+    if (thing?.kind === "mixer") {
+      const others = inputsOf(things, ahead).filter(
+        (input) => input !== opposite(side),
+      )
+      return (
+        !thing.colour &&
+        others.length > 0 &&
+        others.every((input) =>
+          readyAt(next(things, ahead, input), opposite(input)),
+        )
+      )
+    }
+    const part = PARTS.findIndex((_, each) => inletOf(each) === ahead)
+    return !isPainted(factory, part) || isAllPainted(factory)
+  }
+  /** The exit whose turn it is, or the other if nothing can go there. */
+  const wayOut = (
+    cell: number,
+    { to, fork }: Lane | Mixer,
+    isFree: (side: Side) => boolean = () => true,
+  ): Side | null => {
+    if (!fork) return to
+    const ways = fork.isNext ? [fork.to, to] : [to, fork.to]
+    return ways.find((side) => isFree(side) && hasRoom(cell, side)) ?? null
+  }
+  /** Lets the blob in the middle of a split choose. */
+  const split = (cell: number, lane: Lane): Lane => {
+    const { fork, blobs } = lane
+    const i = blobs.findIndex(({ to, at }) => !to && at === SPLIT_AT)
+    if (!fork || i < 0) return lane
+    const to = wayOut(cell, lane, (side) =>
+      blobs.every((blob) => blob.to !== side),
+    )
+    if (!to) return lane
+    return {
+      ...lane,
+      fork: { ...fork, isNext: to !== fork.to },
+      blobs: blobs.with(i, { ...blobs[i], to }),
+    }
+  }
+
+  const ready = (cell: number, side: Side) => {
+    if (gate?.cell === cell && gate.side === side) return null
+    const source = neighbour(cell, side)
+    const thing = source === null ? null : things[source]
+    const isTurn =
+      source === null ||
+      thing?.kind !== "mixer" ||
+      [null, opposite(side)].includes(wayOut(source, thing))
+    return isTurn ? readyAt(thing, opposite(side)) : null
+  }
   /** Takes what is ready to come into a cell by a side, if anything is. */
   const take = (cell: number, side: Side): Colour | null => {
     const source = neighbour(cell, side)
@@ -282,7 +392,8 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
       if (laneFrom(thing, from) !== lane) continue
       const colour = take(cell, from)
       if (colour) {
-        const blob: Blob = { colour, from, at: 0, isMoving: true }
+        const to = lane.fork ? null : lane.to
+        const blob: Blob = { colour, from, to, at: 0, isMoving: true }
         return { ...lane, blobs: [...lane.blobs, blob] }
       }
     }
@@ -291,7 +402,7 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
 
   /** It takes from all sides at once, so that none gets ahead. */
   const mix = (cell: number, thing: Mixer): Mixer => {
-    const feeds = feedsOf(things, cell).filter((side) => side !== thing.to)
+    const feeds = inputsOf(things, cell)
     const isReady = feeds.every((side) => ready(cell, side))
     if (thing.colour || feeds.length < 2 || !isReady) return thing
     const colours = feeds.flatMap((side) => take(cell, side) ?? [])
@@ -301,7 +412,9 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
   things.forEach((thing, cell) => {
     if (thing?.kind === "mixer") things[cell] = mix(cell, thing)
     if (thing?.kind === "belt") {
-      things[cell] = mapLanes(thing, (lane) => fill(cell, thing, lane))
+      things[cell] = mapLanes(thing, (lane) =>
+        split(cell, fill(cell, thing, lane)),
+      )
     }
   })
   const isOver = isAllPainted(factory)

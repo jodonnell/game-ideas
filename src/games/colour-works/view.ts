@@ -16,7 +16,7 @@ import { createSounds } from "./look/sounds"
 import { clicked, endDrag, spotFor } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf, inletOf } from "./sim/ground"
-import { isAllPainted, isPainted, reached } from "./sim/factory"
+import { isAllPainted, isPainted, reached, type Thing } from "./sim/factory"
 import { PARTS } from "./sim/picture"
 import type { State } from "./sim/rules"
 
@@ -27,6 +27,18 @@ const isJoining = ({ drag, factory }: State): boolean => {
   const isNewLine = drag.path.slice(1).some(({ was }) => was === null)
   const end = endDrag({ things: factory.things, drag })[last.cell]
   return isNewLine && end?.kind === "belt" && end.lanes.length === 1
+}
+
+/** The cell where the line that is being laid splits what was there, if it does. */
+const splitBy = ({ drag, factory }: State): number | null => {
+  const hasFork = (thing: Thing | null) =>
+    thing?.kind === "belt"
+      ? thing.lanes[0].fork !== null
+      : thing?.kind === "mixer" && thing.fork !== null
+  const split = drag?.path.find(
+    ({ cell, was }) => hasFork(factory.things[cell]) && !hasFork(was),
+  )
+  return split?.cell ?? null
 }
 
 /** Marks the cell that the player points at, and shows what a click does there. */
@@ -61,7 +73,9 @@ const createCursor = () => {
   let doneAt: number | null = null
   const join = createLabel(15)
   join.write("Joins this belt")
-  cursor.addChild(ghost.machines, box, turn, join.label)
+  const split = createLabel(15)
+  split.write("Splits here")
+  cursor.addChild(ghost.machines, box, turn, join.label, split.label)
   return {
     cursor,
     draw(state: State, time: number) {
@@ -72,6 +86,12 @@ const createCursor = () => {
       if (cell !== null) box.position.copyFrom(centreOf(cell))
       join.label.visible = isJoining(state)
       join.label.position.set(place.x, place.y - CELL * 1.1)
+      const splitting = splitBy(state)
+      split.label.visible = splitting !== null
+      if (splitting !== null) {
+        const { x, y } = centreOf(splitting)
+        split.label.position.set(x, y - CELL * 0.95)
+      }
       if (drag || sweep) doneAt = cell
       else if (cell !== doneAt) doneAt = null
       const isFree = cell !== null && !drag && !sweep && doneAt === null

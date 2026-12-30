@@ -1,13 +1,14 @@
 import { Container, Graphics, GraphicsContext } from "pixi.js"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
-  BELT_STEPS,
-  feedsOf,
+  inputsOf,
   isAllPainted,
   isTaken,
   MIX_STEPS,
   PUMP_STEPS,
+  readyAt,
   type Factory,
+  type Mixer,
   type Thing,
 } from "../sim/factory"
 import {
@@ -95,19 +96,6 @@ const pop = (share: number) => {
   return 1 - rest ** 2 * Math.cos(share * 5) * 0.5
 }
 
-/** Whether a blob waits at a side of a cell to come in. */
-const isWaiting = (
-  things: Factory["things"],
-  cell: number,
-  side: Side,
-): boolean => {
-  const beside = neighbour(cell, side)
-  const thing = beside === null ? null : things[beside]
-  if (thing?.kind !== "belt") return thing?.colour != null && thing.wait === 0
-  const lane = thing.lanes.find(({ to }) => to === opposite(side))
-  return lane?.blobs[0]?.at === BELT_STEPS
-}
-
 /** The paint that comes into a cell by a side, if any is there. */
 const incoming = (
   things: Factory["things"],
@@ -117,8 +105,11 @@ const incoming = (
   const beside = neighbour(cell, side)
   const thing = beside === null ? null : things[beside]
   if (thing?.kind !== "belt") return thing?.colour ?? null
-  const lane = thing.lanes.find(({ to }) => to === opposite(side))
-  return lane?.blobs[0]?.colour ?? null
+  const out = opposite(side)
+  const lane = thing.lanes.find(
+    ({ to, fork }) => to === out || fork?.to === out,
+  )
+  return lane?.blobs.find(({ to }) => !to || to === out)?.colour ?? null
 }
 
 type Machine = Extract<Thing, { kind: "pump" | "mixer" }>
@@ -151,11 +142,11 @@ const createHose = (cell: number) => {
 
 const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
   const machine = new Container()
-  const exit = new Graphics(nozzle)
+  const exits = [new Graphics(nozzle), new Graphics(nozzle)]
   const body = new Graphics(kind === "pump" ? pumpBody : mixerBody)
   const paint = new Graphics(pool)
   if (kind === "pump") machine.addChild(createHose(cell))
-  machine.addChild(exit, body, paint)
+  machine.addChild(...exits, body, paint)
   const { segments, arm, asks, drops } = createMixerParts()
   if (kind === "mixer") machine.addChild(...segments, arm, ...asks, ...drops)
   paint.visible = kind === "pump"
@@ -167,7 +158,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
   const drawMixer = (
     things: Factory["things"],
     cell: number,
-    { to, colour }: Machine,
+    { to, fork, colour }: Mixer,
     wait: number,
     time: number,
     isOpen: boolean,
@@ -181,8 +172,11 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       if (wait > 0) turned = (1 - wait / MIX_STEPS) * Math.PI
     }
     arm.rotation = turned
-    const feeds = feedsOf(things, cell).filter((side) => side !== to)
-    const waiting = feeds.filter((side) => isWaiting(things, cell, side))
+    const feeds = inputsOf(things, cell)
+    const waiting = feeds.filter((side) => {
+      const beside = neighbour(cell, side)
+      return beside !== null && readyAt(things[beside], opposite(side))
+    })
     const isShort = feeds.length < 2
     if (waiting.length === 0 || (!isShort && waiting.length === feeds.length)) {
       contentAt = time
@@ -194,7 +188,12 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       segments[i].visible = isFed
       if (comes) segments[i].tint = paintOf(comes)
       // It asks for a second paint, and shows that it has room for a third.
-      asks[i].visible = !isOver && (isShort || isOpen) && side !== to && !isFed
+      asks[i].visible =
+        !isOver &&
+        (isShort || isOpen) &&
+        side !== to &&
+        side !== fork?.to &&
+        !isFed
       asks[i].alpha = isShort ? 1 : 0.7
       asks[i].scale.set(isCalling && isShort ? callSize(time) * 1.2 : 1)
       drops[i].visible = isCalling && isFed && !waiting.includes(side)
@@ -218,15 +217,19 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       machine.scale.set(pop((time - since) / 14))
       const wait = Math.max(0, thing.wait - alpha)
       // It reaches out for as long as its paint has nowhere to go.
-      const reach = !isTaken(things, cell, thing.to)
-        ? 2 + Math.sin(time / 7) * 3
-        : 0
+      const fork = thing.kind === "mixer" ? thing.fork : null
       const inner = kind === "mixer" ? 5 : 0
-      exit.rotation = angleOf(thing.to)
-      exit.position.set(
-        wayTo(thing.to).x * (inner + reach),
-        wayTo(thing.to).y * (inner + reach),
-      )
+      exits.forEach((exit, i) => {
+        const to = i === 0 ? thing.to : fork?.to
+        exit.visible = to !== undefined
+        if (!to) return
+        const reach = isTaken(things, cell, to) ? 0 : 2 + Math.sin(time / 7) * 3
+        exit.rotation = angleOf(to)
+        exit.position.set(
+          wayTo(to).x * (inner + reach),
+          wayTo(to).y * (inner + reach),
+        )
+      })
       if (thing.kind === "mixer") {
         drawMixer(things, cell, thing, wait, time, isOpen, isOver)
       } else {

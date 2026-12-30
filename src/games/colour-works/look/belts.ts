@@ -19,7 +19,7 @@ import {
 import { callSize, emptyDrop } from "./drop"
 import { paintOf } from "./paint"
 import { createPool } from "./pool"
-import { alongWay, angleOf } from "./way"
+import { alongSplit, alongWay, angleOf } from "./way"
 
 const BELT = 0x50525c
 const DRY = 0x9b9ca1
@@ -33,7 +33,12 @@ const SMOOTH = 10
 /** Paint never gets to a belt that is dry. */
 type Kind = "low" | "bridge" | "dry"
 
-const drawTrack = (froms: readonly Side[], to: Side, kind: Kind) => {
+const drawTrack = (
+  froms: readonly Side[],
+  tos: readonly Side[],
+  kind: Kind,
+) => {
+  const alongIt = tos.length > 1 ? alongSplit : alongWay
   const isOver = kind === "bridge"
   const track = new GraphicsContext()
   const layers = [
@@ -42,23 +47,26 @@ const drawTrack = (froms: readonly Side[], to: Side, kind: Kind) => {
     { width: 24, color: kind === "dry" ? DRY : BELT },
   ]
   for (const layer of layers) {
-    for (const from of froms) {
+    for (const [from, to] of froms.flatMap((from) =>
+      tos.map((to) => [from, to] as const),
+    )) {
       for (let i = 0; i <= SMOOTH; i += 1) {
         // They overlap by a little, so that no seam is seen.
-        const { x, y } = alongWay(from, to, (i / SMOOTH) * 1.04 - 0.02)
+        const { x, y } = alongIt(from, to, (i / SMOOTH) * 1.04 - 0.02)
         if (i === 0) track.moveTo(x, y)
         else track.lineTo(x, y)
       }
-      track.stroke(layer)
+      track.stroke({ ...layer, join: "round" })
     }
   }
+  if (tos.length > 1) track.circle(0, 0, 6).fill(ARROW)
   return track
 }
 
 const tracks = new Map<string, GraphicsContext>()
-const trackOf = (froms: readonly Side[], to: Side, kind: Kind) => {
-  const key = `${froms.join()}>${to} ${kind}`
-  const track = tracks.get(key) ?? drawTrack(froms, to, kind)
+const trackOf = (froms: readonly Side[], tos: readonly Side[], kind: Kind) => {
+  const key = `${froms.join()}>${tos.join()} ${kind}`
+  const track = tracks.get(key) ?? drawTrack(froms, tos, kind)
   tracks.set(key, track)
   return track
 }
@@ -108,14 +116,14 @@ const isUnderBridge = (
   things: Factory["things"],
   cell: number,
   lane: Lane,
-  from: Side,
+  { from, to }: Readonly<{ from: Side; to: Side }>,
   share: number,
 ): boolean => {
   const thing = things[cell]
   if (thing?.kind === "belt" && thing.lanes.length === 2) {
     return thing.lanes[0] === lane
   }
-  const side = share > 1 - NEAR ? lane.to : share < NEAR ? from : null
+  const side = share > 1 - NEAR ? to : share < NEAR ? from : null
   const beside = side && neighbour(cell, side)
   const next = beside ? things[beside] : null
   if (!side || next?.kind !== "belt" || !isBridge(next)) return false
@@ -136,24 +144,29 @@ const createTracks = () => {
     draw(
       cell: number,
       froms: readonly Side[],
-      to: Side,
+      tos: readonly Side[],
       kind: Kind,
       time: number,
       grown: number,
     ) {
       const middle = centreOf(cell)
       const track = tracks.next()
-      track.context = trackOf(froms, to, kind)
+      track.context = trackOf(froms, tos, kind)
       track.position.copyFrom(middle)
       // A little more than its size on the way, so that it springs into place.
       track.scale.set(0.75 + 0.25 * grown + Math.sin(grown * Math.PI) * 0.15)
 
       // One that is dry stands still.
       const share = kind === "dry" ? 0.5 : (time / BELT_STEPS) % 1
-      const { x, y, angle } = alongWay(froms[0], to, share)
-      const mark = arrows.next()
-      mark.position.set(middle.x + x, middle.y + y)
-      mark.rotation = angle
+      for (const to of tos) {
+        const { x, y, angle } =
+          tos.length > 1
+            ? alongSplit(froms[0], to, 0.5 + share / 2)
+            : alongWay(froms[0], to, share)
+        const mark = arrows.next()
+        mark.position.set(middle.x + x, middle.y + y)
+        mark.rotation = angle
+      }
     },
     finish() {
       tracks.finish()
@@ -171,13 +184,15 @@ const createBlobs = () => {
   const shines = createPool(shineLayer, () => new Graphics(blobShine))
   return {
     layer,
-    draw(cell: number, { colour, from }: Blob, to: Side, share: number) {
-      const { x, y } = alongWay(from, to, share)
+    draw(cell: number, blob: Blob, { to: main, fork }: Lane, share: number) {
+      const { colour, from } = blob
+      const to = blob.to ?? main
+      const { x, y } = (fork ? alongSplit : alongWay)(from, to, share)
       const middle = centreOf(cell)
-      const blob = blobs.next()
-      blob.tint = paintOf(colour)
-      blob.position.set(middle.x + x, middle.y + y)
-      shines.next().position.copyFrom(blob.position)
+      const look = blobs.next()
+      look.tint = paintOf(colour)
+      look.position.set(middle.x + x, middle.y + y)
+      shines.next().position.copyFrom(look.position)
     },
     finish() {
       blobs.finish()
@@ -220,10 +235,11 @@ export const createBelts = () => {
         laid.set(cell, since)
         const grown = Math.min(1, (time - since) / GROW_STEPS)
         thing.lanes.forEach((lane, i) => {
-          const { to } = lane
+          const { to, fork } = lane
+          const tos = fork ? [to, fork.to] : [to]
           const feeds = isBridge(thing)
             ? []
-            : feedsOf(things, cell).filter((side) => side !== to)
+            : feedsOf(things, cell).filter((side) => !tos.includes(side))
           // What fed it may be gone, and its paint still on the way.
           const left = lane.blobs.map(({ from }) => from)
           const sides = [...new Set([...feeds, ...left])]
@@ -239,10 +255,10 @@ export const createBelts = () => {
           const level = i === 0 ? low : high
           const isDry = !wet.has(lane) && lane.blobs.length === 0
           const kind = isDry ? "dry" : i === 0 ? "low" : "bridge"
-          level.tracks.draw(cell, froms, to, kind, time, grown)
+          level.tracks.draw(cell, froms, tos, kind, time, grown)
           const ends = [
             ...(feeds.length === 0 && !isBridge(thing) ? froms : []),
-            ...(!isTaken(things, cell, to) ? [to] : []),
+            ...tos.filter((side) => !isTaken(things, cell, side)),
           ]
           for (const side of ends) {
             const { x, y } = centreOf(cell)
@@ -260,9 +276,15 @@ export const createBelts = () => {
             const at = blob.isMoving ? blob.at - 1 + alpha : blob.at
             const share = at / BELT_STEPS
             const { from } = blob
-            const isLow = isUnderBridge(things, cell, lane, from, share)
+            const isLow = isUnderBridge(
+              things,
+              cell,
+              lane,
+              { from, to: blob.to ?? to },
+              share,
+            )
             const { blobs } = isLow ? low : high
-            blobs.draw(cell, blob, to, share)
+            blobs.draw(cell, blob, lane, share)
           }
         })
       })
