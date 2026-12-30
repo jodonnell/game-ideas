@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { placeAt, SECTOR, TURN } from "@/src/games/kaleido/sim/circle"
-import { hits, isPast, type Shape } from "@/src/games/kaleido/sim/shapes"
+import {
+  covers,
+  hits,
+  isPast,
+  type Shape,
+} from "@/src/games/kaleido/sim/shapes"
 
 const thorn: Shape = { place: 0, stones: 1, arrives: 200, speed: 3 }
 
@@ -33,6 +38,16 @@ describe("a shape", () => {
       expect(places).toEqual(
         places.map((place) => placeAt(-place)).sort((a, b) => a - b),
       )
+    }
+  })
+
+  it("covers just the places that it hits, from its first step to its last", () => {
+    for (const stones of [1, 2, 5]) {
+      const shape = { ...thorn, place: TURN - 2, stones }
+      const covered = Array.from({ length: TURN }, (_, place) => place).filter(
+        (place) => covers(shape, place),
+      )
+      expect(covered).toEqual(placesHit(shape))
     }
   })
 
