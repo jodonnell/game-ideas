@@ -9,7 +9,7 @@ const pressing: GameInput = {
 }
 
 /** It counts presses, and is won at two of them. */
-const startCounting = () => {
+const startCounting = (staysOpen = false) => {
   const view = { draw: vi.fn(), onStep: vi.fn() }
   const step = vi.fn((count: number, input: GameInput) =>
     input.primary.isPressed ? count + 1 : count,
@@ -18,6 +18,7 @@ const startCounting = () => {
     title: "Counting",
     pitch: "",
     controls: "",
+    staysOpen,
     begin: (seed) => seed,
     step,
     outcome: (count) => (count === 2 ? "Won" : null),
@@ -58,6 +59,13 @@ describe("a run of a game", () => {
     expect(run.outcome()).toBe("Won")
     run.step(pressing)
     expect(step).toHaveBeenLastCalledWith(2, NO_INPUT)
+    expect(run.outcome()).toBe("Won")
+  })
+
+  it("still gives the player's input to one that stays open", () => {
+    const { run, step } = startCounting(true)
+    for (let i = 0; i < 3; i += 1) run.step(pressing)
+    expect(step).toHaveBeenLastCalledWith(2, pressing)
     expect(run.outcome()).toBe("Won")
   })
 })
