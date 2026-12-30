@@ -122,7 +122,11 @@ describe("light and heavy", () => {
 describe("whoever gets up again", () => {
   it("can't be hit at once, and wants to get even", () => {
     const flung = until(step(facing(CLOSE), HEAVY), isHurt)
-    const up = until(flung, ({ enemies }) => enemies[0].act === "free")
+    // However long they would have waited
+    const enemies = flung.enemies.map((each) => ({ ...each, rest: 1000 }))
+    const up = until({ ...flung, enemies }, (now) => {
+      return now.enemies[0].act === "free"
+    })
     const over = { ...up, player: { ...up.player, x: up.enemies[0].x - CLOSE } }
     const { windUp, active } = ATTACKS.light
     const now = after(step(over, LIGHT), NO_INPUT, windUp + active - 1)

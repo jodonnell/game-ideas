@@ -78,6 +78,21 @@ describe("a throw", () => {
     }
   })
 
+  it("isn't answered just as it is done, either", () => {
+    const start = withAnother(facing(CLOSE), -CLOSE)
+    const isLetGo = ({ player }: State) => player.act === "letGo"
+    const thrown = until(step(start, THROW), isLetGo)
+    const [, other] = attacking(thrown, 1).enemies
+    // Only the other one is there, about to leap at them.
+    const since = ATTACKS.lunge.windUp - 1
+    const leaping = {
+      ...thrown,
+      enemies: [{ ...other, x: thrown.player.x - CLOSE, since }],
+    }
+    const later = until(leaping, ({ player }) => player.act === "free")
+    expect(later.player.health).toBe(start.player.health)
+  })
+
   it("grabs only the nearest", () => {
     const both = until(
       step(withAnother(facing(CLOSE + 10), CLOSE), THROW),
