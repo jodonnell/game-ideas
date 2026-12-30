@@ -21,6 +21,8 @@ export const createLesson = () => {
   const { graphics: hand, draw: drawHand } = createGiantHand()
   container.addChild(hand)
   container.visible = false
+  /** Since when, and from how high up, it leaves as it isn't needed any more */
+  let leaving: { at: number; y: number } | null = null
 
   return {
     container,
@@ -60,6 +62,14 @@ export const createLesson = () => {
       palette: ReturnType<typeof paletteAt>,
     ) {
       const cue = shown === null ? null : CUES[shown]
+      if (!cue && container.visible) {
+        leaving ??= { at: time, y: hand.y }
+        const share = ramp(time - leaving.at, 0, 22)
+        hand.y = mix(leaving.y, AWAY, smooth(share))
+        container.visible = share < 1
+        return
+      }
+      leaving = null
       const ends = cue ? stepAt(Math.max(cue.until, cue.at + 1)) : 0
       container.visible = cue !== null && time < ends + 70
       if (!cue || !container.visible) return
