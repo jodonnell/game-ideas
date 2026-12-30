@@ -66,6 +66,20 @@ const arrow = new GraphicsContext()
   .poly([-3.5, -7, 3.5, 0, -3.5, 7], false)
   .stroke({ width: 3, color: ARROW, cap: "round", join: "round" })
 
+/** Rounds off a belt where nothing goes on from it. */
+const endCaps = {
+  wet: new GraphicsContext()
+    .circle(0, 0, 15)
+    .fill(RAIL)
+    .circle(0, 0, 12)
+    .fill(BELT),
+  dry: new GraphicsContext()
+    .circle(0, 0, 15)
+    .fill(RAIL)
+    .circle(0, 0, 12)
+    .fill(DRY),
+}
+
 /** At the end of a belt whose paint has nowhere to go. */
 const stop = new GraphicsContext()
   .poly([-4, -9, 5, 0, -4, 9], false)
@@ -181,10 +195,12 @@ export const createBelts = () => {
   const low = { tracks: createTracks(), blobs: createBlobs() }
   const high = { tracks: createTracks(), blobs: createBlobs() }
   const all = [low.tracks, low.blobs, high.tracks, high.blobs]
+  const capLayer = new Container()
+  const caps = createPool(capLayer, () => new Graphics())
   const stopLayer = new Container()
   const stops = createPool(stopLayer, () => new Graphics(stop))
   const drops = createPool(stopLayer, () => new Graphics(emptyDrop))
-  belts.addChild(...all.map(({ layer }) => layer), stopLayer)
+  belts.addChild(capLayer, ...all.map(({ layer }) => layer), stopLayer)
   return {
     belts,
     draw(
@@ -210,7 +226,7 @@ export const createBelts = () => {
           const isStuck = lane.blobs[0]?.at === BELT_STEPS
           if (isStuck && leadsNowhere(things, cell, to)) {
             const { x, y } = centreOf(cell)
-            const far = CELL * 0.8 + Math.sin(time / 7) * 4
+            const far = CELL * 1.05 + Math.sin(time / 7) * 4
             const mark = stops.next()
             mark.position.set(x + wayTo(to).x * far, y + wayTo(to).y * far)
             mark.rotation = angleOf(to)
@@ -219,6 +235,17 @@ export const createBelts = () => {
           const isDry = !wet.has(lane) && lane.blobs.length === 0
           const kind = isDry ? "dry" : i === 0 ? "low" : "bridge"
           level.tracks.draw(cell, froms, to, kind, time, grown)
+          const ends = [
+            ...(feeds.length === 0 && !isBridge(thing) ? froms : []),
+            ...(leadsNowhere(things, cell, to) ? [to] : []),
+          ]
+          for (const side of ends) {
+            const { x, y } = centreOf(cell)
+            const cap = caps.next()
+            cap.context = isDry ? endCaps.dry : endCaps.wet
+            const far = (CELL / 2) * grown
+            cap.position.set(x + wayTo(side).x * far, y + wayTo(side).y * far)
+          }
           if (isDry && feeds.length === 0 && !isBridge(thing)) {
             const drop = drops.next()
             drop.position.copyFrom(centreOf(cell))
@@ -237,6 +264,7 @@ export const createBelts = () => {
       for (const each of all) each.finish()
       stops.finish()
       drops.finish()
+      caps.finish()
     },
   }
 }
