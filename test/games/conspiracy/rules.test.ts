@@ -318,6 +318,31 @@ describe("doing nothing at all", () => {
     expect(on.end).toBeNull()
   })
 
+  /** Just before the first instrument joins, and just after the second did */
+  const last = firstAfter(PARTS[0].joins - 1)
+  const later = firstAfter(PARTS[1].joins) + 1
+  const ignores = (from: number): Player => {
+    return (i) => (i < from || i >= from + IGNORED ? onTime(i) : null)
+  }
+
+  it("is nothing that an instrument joins, while they are carried", () => {
+    const player = ignores(last - IGNORED)
+    let state = playUntil(player, isFetched)
+    while (state.fetched) {
+      expect(bandOf(state)).toEqual([])
+      state = step(state, NO_INPUT)
+    }
+  })
+
+  it("costs no instrument once they are carried back", () => {
+    const from = later - IGNORED
+    const there = playUntil(ignores(from), isFetched)
+    const down = playUntil(never, isBack, there)
+    expect(there.lost).toBeGreaterThan(0)
+    expect(down.lost).toBe(0)
+    expect(bandOf(down)).toEqual(bandOf({ ...perfect, steps: down.steps }))
+  })
+
   it("plays the orchestra again from there", () => {
     const heard = (state: State) =>
       state.notes.filter(({ voice }) => voice === "step").length

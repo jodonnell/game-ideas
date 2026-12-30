@@ -328,10 +328,12 @@ export const createView = (field: Container): View<State> => {
   return {
     onStep(before, now) {
       performer.onStep(now)
-      if (now.replay !== null || now.steps < before.steps) return
-      if (now.lost !== before.lost) {
+      if (now.replay !== null) return
+      const isSetDown = now.steps < before.steps
+      if (isSetDown || now.lost !== before.lost) {
         losses.push({ from: now.steps, lost: now.lost })
       }
+      if (isSetDown) return
       const comesDown = stepAt(CHASE)
       if (before.steps < comesDown && now.steps >= comesDown) {
         // The hall has fallen in.

@@ -157,11 +157,27 @@ export const begin = (seed: number): State => ({
 const joinedAt = (beat: number) => PARTS.filter(({ joins }) => joins <= beat)
 
 /** The instruments that play along now, in the order in which they joined. */
-export const bandOf = ({ steps, lost }: State): readonly Part[] => {
-  const joined = joinedAt(beatAt(steps))
+export const bandOf = ({ steps, lost, fetched }: State): readonly Part[] => {
+  // Nobody joins while they are carried.
+  const joined = joinedAt(beatAt(fetched ? fetched.at : steps))
   return joined
     .slice(0, Math.max(0, joined.length - lost))
     .map(({ name }) => name)
+}
+
+type Tally = Readonly<Pick<State, "lost" | "streak">>
+
+/** What a dodge costs or wins. */
+const tally = ({ lost, streak }: Tally, { at, isHit }: Dodge): Tally => {
+  if (isHit) {
+    // Who isn't there yet can't drop out either.
+    const most = Math.min(MOST_LOST, joinedAt(beatAt(at)).length)
+    return { lost: Math.min(most, lost + 1), streak: 0 }
+  }
+  const isWonBack = lost > 0 && streak + 1 >= WINS_BACK
+  return isWonBack
+    ? { lost: lost - 1, streak: 0 }
+    : { lost, streak: streak + 1 }
 }
 
 const pushedWays = ({ move }: GameInput): readonly Action[] => [
@@ -277,14 +293,13 @@ const answer = (state: State, action: Action): State => {
     until: action === "strike" ? now + IDLE_STEPS.strike : stepAt(cue.until),
     cue: state.next,
   }
-  const isWonBack = state.lost > 0 && state.streak + 1 >= WINS_BACK
+  const dodge: Dodge = { cue: state.next, at: now, isHit: false }
   return {
     ...state,
+    ...tally(state, dodge),
     ...(action === "strike" ? { flair: move } : { body: move }),
     next: state.next + 1,
-    dodges: [...state.dodges, { cue: state.next, at: now, isHit: false }],
-    lost: state.lost - (isWonBack ? 1 : 0),
-    streak: isWonBack ? 0 : state.streak + 1,
+    dodges: [...state.dodges, dodge],
     notes: [
       ...state.notes,
       ...withBassoon(state, playCue(cue, now)),
@@ -324,6 +339,15 @@ const playFarce = (now: number): Note[] => {
   ]
 }
 
+const playHit = ({ kind, until }: Cue, now: number): Note => ({
+  at: now,
+  steps: Math.max(STUMBLE_STEPS, stepAt(until) - now),
+  pitches: [harmonyAt(beatAt(now))[0] - 12],
+  force: 0.35 + 0.6 * loudnessAt(beatAt(now)),
+  voice: MISHAPS[kind],
+  isWritten: false,
+})
+
 /** Taken by the hat, carried back on tiptoe, and set down. */
 const playFetch = (now: number): Note[] => {
   const [low, middle, high] = harmonyAt(beatAt(now))
@@ -358,8 +382,8 @@ const meetNext = (state: State): State => {
   if (!cue || now <= cue.closes) return state
   const beat = beatAt(now)
   const next = state.next + 1
-  // Who isn't there yet can't drop out either.
   const most = Math.min(MOST_LOST, joinedAt(beat).length)
+  const dodge: Dodge = { cue: state.next, at: now, isHit: true }
   const ignored = state.ignored + 1
   const isHopeless = state.shown !== null
   const isCaught =
@@ -371,9 +395,8 @@ const meetNext = (state: State): State => {
     ...state,
     body: null,
     next,
-    dodges: [...state.dodges, { cue: state.next, at: now, isHit: true }],
-    lost: Math.min(most, state.lost + 1),
-    streak: 0,
+    ...tally(state, dodge),
+    dodges: [...state.dodges, dodge],
     ignored,
     fetched: isFetched
       ? {
@@ -384,14 +407,7 @@ const meetNext = (state: State): State => {
       : null,
     notes: [
       ...state.notes,
-      {
-        at: now,
-        steps: Math.max(STUMBLE_STEPS, stepAt(cue.until) - now),
-        pitches: [harmonyAt(beat)[0] - 12],
-        force: 0.35 + 0.6 * loudnessAt(beat),
-        voice: MISHAPS[cue.kind],
-        isWritten: false,
-      },
+      playHit(cue, now),
       ...(isCaught ? playFarce(now) : []),
       ...(isFetched ? playFetch(now) : []),
     ],
@@ -456,13 +472,15 @@ const beCarried = (
           ],
         }
   }
+  const dodges = state.dodges.slice(0, cue)
   return {
     ...state,
+    ...dodges.reduce(tally, { lost: 0, streak: 0 }),
     steps: to,
     body: null,
     flair: null,
     next: cue,
-    dodges: state.dodges.slice(0, cue),
+    dodges,
     notes: state.notes.filter((note) => note.at < to),
     written: {
       feet: countBefore(FOOTSTEPS, to),
