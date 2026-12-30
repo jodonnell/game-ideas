@@ -1,9 +1,9 @@
 import { Container, Graphics } from "pixi.js"
 import type { Cue } from "../sim/course"
-import { DARK, OUTLINE, type Obstacle } from "./obstacle"
+import { DARK, type Obstacle } from "./obstacle"
 import { mixColors } from "./palette"
 import { BEAT_WIDTH, CLEARANCE, DANGER, GROUND, MET_AT } from "./place"
-import { pulse, ramp, scatter } from "./shapes"
+import { mix, pulse, ramp, scatter } from "./shapes"
 
 /** One bat. `flap` goes from -1, with its wings up, to 1. */
 export const drawBat = (
@@ -54,6 +54,33 @@ export const drawBat = (
   }
 }
 
+/** One of the many behind them, of whom one only sees the shape */
+const drawShade = (
+  graphics: Graphics,
+  x: number,
+  y: number,
+  size: number,
+  flap: number,
+) => {
+  const tip = flap * 0.7
+  const wing = [
+    [0.3, -0.85],
+    [0.42, -0.35],
+    [0.95, -0.5 + tip * 0.6],
+    [1.8, tip],
+    [1.3, 0.2 + tip * 0.7],
+    [0.95, 0.5 + tip * 0.5],
+    [0.55, 0.3 + tip * 0.3],
+    [0.2, 0.62],
+  ]
+  graphics.poly([
+    ...wing.flatMap(([right, down]) => [x + right * size, y + down * size]),
+    ...wing
+      .toReversed()
+      .flatMap(([right, down]) => [x - right * size, y + down * size]),
+  ])
+}
+
 /** How fast they come, in beat widths a beat. The runner's speed adds to that. */
 const SPEED = 0.55
 
@@ -89,6 +116,18 @@ export const createBats = (cue: Cue, index: number): Obstacle => {
     { x: long + 14, high: 100, size: 25 },
   ].map((bat, i) => ({ ...bat, salt: scatter(index, i + 80) }))
 
+  /** All the others, around them and above them */
+  const shades = Array.from({ length: 3 * count + 6 }, (_, i) => {
+    const row = i % 3
+    const share = Math.floor(i / 3) / (count + 1)
+    return {
+      x: long * share + 34 * (scatter(index, i) - 0.5),
+      high: [62, 118, HIGH - 24][row] + 26 * (scatter(index, i + 40) - 0.5),
+      size: [34, 40, 34][row] * (0.8 + 0.4 * scatter(index, i + 60)),
+      salt: scatter(index, i + 120),
+    }
+  })
+
   return {
     container,
     draw({ beat, camera, palette }) {
@@ -102,18 +141,21 @@ export const createBats = (cue: Cue, index: number): Obstacle => {
         GROUND - CLEARANCE - 190 * (1 - settled),
       )
       swarm.clear()
-      const top = Array.from({ length: 9 }, (_, i) => {
-        const share = 1 - i / 8
-        const billow = 9 * Math.sin(beat * Math.PI + i * 1.9)
-        return [
-          long * share,
-          -HIGH + 40 * Math.abs(2 * share - 1) ** 3 - (i % 2) * 14 + billow,
-        ]
-      }).flat()
-      swarm
-        .poly([-34, -96, -6, -18, long + 6, -18, long + 32, -100, ...top])
-        .fill(mixColors(mixColors(dark, palette.foe, 0.2), DARK, 0.4))
-        .stroke({ width: OUTLINE, color: DARK, join: "round" })
+      const mass = mixColors(mixColors(dark, palette.foe, 0.2), DARK, 0.4)
+      // Where they are closest, one can't see through.
+      swarm.roundRect(6, -HIGH + 44, long - 12, HIGH - 70, 56).fill(mass)
+      for (const { x, high, size, salt } of shades) {
+        const flap = Math.sin((beat * 2 + salt * 3) * 2 * Math.PI)
+        const y = -high + 6 * Math.sin(beat * Math.PI + salt * 9)
+        drawShade(swarm, x, y, size, flap)
+      }
+      swarm.fill(mass)
+      for (const { x, high, size, salt } of shades) {
+        if (salt < 0.55) continue
+        const flap = Math.sin((beat * 2 + salt * 5) * 2 * Math.PI)
+        drawShade(swarm, x + 20, -mix(high, HIGH / 2, 0.35), size * 0.6, flap)
+      }
+      swarm.fill(mixColors(mass, color, 0.4))
       // All of them look the same way, and none of them is pleased.
       const glares = 0.8 + 0.2 * pulse(beat)
       const apart = Math.min(46, long / 7)
