@@ -126,8 +126,8 @@ export const drawShape = (
   drawing: Drawing,
 ) => {
   const points = pointsAt(shape, drawing.time)
-  const { stage } = beatAt(shape.arrives)
-  const isWithin = isFromWithin(stage)
+  const { stage, beat } = beatAt(shape.arrives)
+  const isWithin = isFromWithin(stage, beat)
   const begins = isWithin ? BEGINS_WITHIN : BEGINS
   if (points > begins) return
   const cut = cutAt(stage)

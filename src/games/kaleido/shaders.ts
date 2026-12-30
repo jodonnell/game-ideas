@@ -7,7 +7,14 @@ export const TILINGS = [
 ] as const
 
 /** What a glass does that no kaleidoscope can. */
-export const WONDERS = ["none", "falls", "breathes", "turns", "meshes"] as const
+export const WONDERS = [
+  "none",
+  "falls",
+  "breathes",
+  "turns",
+  "meshes",
+  "ends",
+] as const
 export type Wonder = (typeof WONDERS)[number]
 
 /** How the glass is cut into panes. */
@@ -182,6 +189,46 @@ vec2 slipped(vec2 p, float angle, float far) {
 const float WHEEL = 235.0;
 const float OUTER = 430.0;
 
+// How bright a line is where the paint gets thicker, and along steps in how old it is
+float lineAt(float much, float before, float beside) {
+  float steep = length(vec2(much - before, much - beside));
+  float steps = much * 7.0;
+  float wide = max(fwidth(steps), 0.02) * 1.6;
+  float contour = 1.0 - smoothstep(0.0, wide, abs(fract(steps - 0.5) - 0.5));
+  return smoothstep(0.03, 0.25, steep) + 0.5 * contour * smoothstep(0.08, 0.2, much);
+}
+
+// Without any glass it is night. What was painted is drawn in lines of light, among
+// threads that weave their way into the middle, and stars that fall there.
+vec3 lightAt(float folded, float radius, float flowed, int which) {
+  float angle = folded + uCut[which].y;
+  float depth = log(max(radius, 1.0) / 60.0);
+  float off = 3.0;
+  vec2 much = texture(uTrails, uvAt(angle, radius)).rg;
+  vec2 before = texture(uTrails, uvAt(angle, radius + off)).rg;
+  vec2 beside = texture(uTrails, uvAt(angle + off / max(radius, 30.0), radius)).rg;
+  vec3 color = vec3(0.0);
+  color += uPaints[which * 2].rgb * (0.13 * much.r + lineAt(much.r, before.r, beside.r));
+  color += uPaints[which * 2 + 1].rgb * (0.13 * much.g + lineAt(much.g, before.g, beside.g));
+  float wedge = 0.5 * TURN / uCut[which].x;
+  for (int k = 0; k < 4; k++) {
+    float own = float(k);
+    float sway = sin(depth * (1.3 + 0.6 * own) + flowed * (2.0 + own) + own * 1.9);
+    float far = abs(folded - wedge * (0.5 + 0.5 * sway)) * radius;
+    // Light runs along them.
+    float run = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(depth * 5.0 + flowed * 7.0 + own * 2.4), 3.0);
+    float glow = 1.0 / (1.0 + far * far / 5.0) + 0.16 / (1.0 + far / 14.0);
+    color += mix(uPaints[which * 2].rgb, uPaints[which * 2 + 1].rgb, own / 3.0) * glow * run;
+  }
+  vec2 at = vec2(angle * 16.0, (depth + flowed) * 8.0);
+  vec2 cell = floor(at);
+  vec2 to = fract(at) - 0.25 - 0.5 * hashes(cell);
+  color += vec3(0.4, 0.55, 0.9) * smoothstep(0.1, 0.02, length(to)) * step(0.72, hash(cell + 3.0));
+  color += uPanes[which * 4].rgb;
+  color *= min(1.0, 0.33 / max(dot(color, vec3(0.299, 0.587, 0.114)), 0.001));
+  return color * mix(0.25, 1.0, smoothstep(150.0, 330.0, radius)) * smoothstep(8.0, 60.0, radius);
+}
+
 void main() {
   vec2 p = (vUV - 0.5) * FIELD;
   p = slipped(slipped(p, uSlip.x, uSlip.y), uSlip.z, uSlip.w);
@@ -202,6 +249,10 @@ void main() {
     gap = min(radius - WHEEL, abs(radius - OUTER));
   }
   float folded = foldAngle(angle, cut.y, cut.x);
+  if (wonder == 5) {
+    finalColor = vec4(lightAt(folded, radius, flowed.x, which) * uLight, 1.0);
+    return;
+  }
 
   // Seen down a tunnel: each pane is as much smaller as it is nearer to the middle.
   vec2 scale = vec2(cut.x * 3.0 / TURN, 1.6) * cut.w;

@@ -101,4 +101,21 @@ const LOOKS: readonly Look[] = [
   },
 ]
 
-export const lookAt = (stage: number): Look => LOOKS[stage % LOOKS.length]
+/** Behind the last glass there is only light. The stages there take turns. */
+const LIGHTS: readonly Look[] = [
+  { folds: 6, paint: ["#4a6cff", "#d04bff"] as const, swirl: 0.02 },
+  { folds: 10, paint: ["#18c8b0", "#5a5cff"] as const, swirl: -0.03 },
+  { folds: 4, paint: ["#c04bff", "#28a8ff"] as const, swirl: 0.045 },
+].map((own) => ({
+  tiling: "triangles",
+  size: 1,
+  flow: { inward: 1.3, along: 0 },
+  bend: { far: 0, often: 0 },
+  wonder: "ends",
+  ripples: 0,
+  panes: ["#05081c", "#05081c", "#05081c", "#05081c"],
+  ...own,
+}))
+
+export const lookAt = (stage: number): Look =>
+  LOOKS[stage] ?? LIGHTS[(stage - LOOKS.length) % LIGHTS.length]
