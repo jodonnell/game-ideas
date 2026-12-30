@@ -84,9 +84,13 @@ const STAIRS: readonly Stair[] = CUES.flatMap(({ tones }, cue) =>
 
 const endOf = (index: number) => STAIRS[index + 1]?.at ?? LENGTH
 
+/** Which stair they are on in each step. It is asked so often that it is kept. */
+const STAIR_OF = Array.from({ length: Math.ceil(LENGTH) + 1 }, (_, step) =>
+  STAIRS.findLastIndex(({ at }) => at <= step),
+)
 /** How high the way is at a step. They go up to the next stair just before it. */
 const highAt = (step: number) => {
-  const index = STAIRS.findLastIndex(({ at }) => at <= step)
+  const index = STAIR_OF[Math.floor(clamp(step, 0, LENGTH))] ?? -1
   const from = STAIRS[index]?.high ?? 0
   const next = STAIRS[index + 1]
   return next
