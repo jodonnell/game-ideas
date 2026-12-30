@@ -18,6 +18,9 @@ const LEFT = -14
 /** Between two things in a bubble. */
 const SPACE = 7
 
+/** How high a gauge gets at most before its part is done. */
+const NOT_QUITE = 0.85
+
 /** How long a bubble stays when no more of the wrong colour comes. */
 const STAY_SECONDS = 4
 /** Colours that are off by less are hard to tell apart by eye. */
@@ -212,10 +215,11 @@ const createInlet = (part: number) => {
     match: match.match,
     draw(factory: Factory, moment: Moment) {
       const { wrong, paint } = factory.parts[part]
-      level = ease(level, factory.parts[part].filled / amount, 0.12, moment)
-      gauge.scale.y = level
-      gauge.tint = paintOf(paint)
       const isDone = isPainted(factory, part)
+      level = ease(level, factory.parts[part].filled / amount, 0.12, moment)
+      // Full means done, not nearly.
+      gauge.scale.y = isDone ? level : level * NOT_QUITE
+      gauge.tint = paintOf(paint)
       match.draw(factory, moment)
       const source = sourceOf(factory.things, inletOf(part), "left")
       const maker = source === null ? null : factory.things[source]
