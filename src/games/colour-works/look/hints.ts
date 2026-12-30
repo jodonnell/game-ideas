@@ -64,6 +64,9 @@ const dashesOf = (line: Line): readonly Vector[] =>
     }))
   })
 
+/** Whoever has painted it all knows how to begin. */
+let isBeginner = true
+
 /** Shows on the ground what to do first, one thing after another. */
 export const createHints = () => {
   const hints = new Container()
@@ -103,8 +106,9 @@ export const createHints = () => {
       if (state.pointer !== pointer) hasKeys = false
       pointer = state.pointer
       const quiet = quietFor(state.factory, moment)
+      if (moment.sinceEnd !== null) isBeginner = false
       const hint =
-        hintFor(state, hasKeys, quiet > STUCK_SECONDS) ??
+        (isBeginner && hintFor(state, hasKeys, quiet > STUCK_SECONDS)) ||
         (quiet > QUIET_SECONDS ? nudgeFor(state) : null)
       const isSame = hint?.words === shown?.words
       hints.alpha = ease(hints.alpha, hint && isSame ? 1 : 0, 0.12, moment)
