@@ -11,7 +11,7 @@ const DARK = "#07060c"
  * is the one to look at. Those behind it are darker.
  */
 const NEXT = ["#ffc452", "#ff9d28", "#ffb03c", "#ff7212"]
-const LATER = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
+const LATER = ["#c45c12", "#ac4508", "#b8520d", "#952f02"]
 /** Shapes fade in here, a little further out than the screen is high. */
 const BEGINS = 480
 /** Rows from within are seen so many beats before they arrive, as there is less room. */
