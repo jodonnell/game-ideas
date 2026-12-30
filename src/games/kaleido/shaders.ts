@@ -198,12 +198,16 @@ const float WHEEL = 235.0;
 const float OUTER = 430.0;
 
 // How bright a line is where the paint gets thicker, and along steps in how old it is
-float lineAt(float much, float before, float beside) {
-  float steep = length(vec2(much - before, much - beside));
+float lineAt(float much, vec2 slope) {
+  float steep = length(slope);
   float steps = much * 7.0;
   float wide = max(fwidth(steps), 0.02) * 1.6;
   float contour = 1.0 - smoothstep(0.0, wide, abs(fract(steps - 0.5) - 0.5));
-  return smoothstep(0.03, 0.25, steep) + 0.5 * contour * smoothstep(0.08, 0.2, much);
+  // Where they are too close to tell apart, they would only flicker.
+  contour *= smoothstep(0.35, 0.12, fwidth(steps));
+  // Where it is all as thick, there is no line, but a whole patch.
+  contour *= smoothstep(0.015, 0.05, steep);
+  return smoothstep(0.08, 0.5, steep) + 0.5 * contour * smoothstep(0.08, 0.2, much);
 }
 
 // Without any glass it is night. What was painted is drawn in lines of light, among
@@ -211,13 +215,20 @@ float lineAt(float much, float before, float beside) {
 vec3 lightAt(float folded, float radius, float flowed, int which) {
   float angle = folded + uCut[which].y;
   float depth = log(max(radius, 1.0) / 60.0);
-  float off = 3.0;
+  // Further than from one pixel of the trails to the next, or their edges would show.
+  float off = 5.0;
   vec2 much = texture(uTrails, uvAt(angle, radius)).rg;
-  vec2 before = texture(uTrails, uvAt(angle, radius + off)).rg;
-  vec2 beside = texture(uTrails, uvAt(angle + off / max(radius, 30.0), radius)).rg;
+  float turn = off / max(radius, 30.0);
+  vec2 inside = texture(uTrails, uvAt(angle, radius - off)).rg;
+  vec2 outside = texture(uTrails, uvAt(angle, radius + off)).rg;
+  vec2 left = texture(uTrails, uvAt(angle - turn, radius)).rg;
+  vec2 right = texture(uTrails, uvAt(angle + turn, radius)).rg;
+  vec2 along = outside - inside;
+  vec2 across = right - left;
+  much = 0.2 * (much + inside + outside + left + right);
   vec3 color = vec3(0.0);
-  color += uPaints[which * 2].rgb * (0.13 * much.r + lineAt(much.r, before.r, beside.r));
-  color += uPaints[which * 2 + 1].rgb * (0.13 * much.g + lineAt(much.g, before.g, beside.g));
+  color += uPaints[which * 2].rgb * (0.13 * much.r + lineAt(much.r, vec2(along.r, across.r)));
+  color += uPaints[which * 2 + 1].rgb * (0.13 * much.g + lineAt(much.g, vec2(along.g, across.g)));
   float wedge = 0.5 * TURN / uCut[which].x;
   for (int k = 0; k < 4; k++) {
     float own = float(k);
