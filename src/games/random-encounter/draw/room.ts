@@ -87,25 +87,36 @@ export const createRoom = (parent: Container) => {
     .rect(-WIDE / 2, 76, WIDE, 4)
     .fill("#3c334e")
 
-  const glow = new Graphics()
+  const glows = TORCHES.map((x) => {
+    const glow = new Graphics()
+    for (let i = 0; i < RINGS; i += 1) {
+      const radius = 230 * (1 - i / RINGS)
+      glow.circle(0, 0, radius).fill({ color: "#ff9a3c", alpha: 0.014 })
+    }
+    glow.position.set(x, -TORCH_HIGH)
+    return glow
+  })
+  // One picture is quicker to draw than hundreds of bricks. It is as sharp as the
+  // picture is when it is closest.
+  const back = new Container()
+  back.addChild(wall, floor)
+  back.cacheAsTexture({ resolution: 2, antialias: true })
+  for (const glow of glows) glow.cacheAsTexture(true)
+
   const torches = new Graphics()
   const room = new Container()
   room.x = FIELD.width / 2
-  room.addChild(wall, glow, torches, floor)
+  room.addChild(back, ...glows, torches)
   parent.addChild(room)
 
   return {
     draw(clock: number) {
-      glow.clear()
       torches.clear()
-      for (const x of TORCHES) {
+      TORCHES.forEach((x, i) => {
         const flicker =
           Math.sin(clock * 0.21 + x) * 3 + Math.sin(clock * 0.37 + x * 2) * 2
         const y = -TORCH_HIGH
-        for (let i = 0; i < RINGS; i += 1) {
-          const radius = 230 * (1 - i / RINGS) + flicker
-          glow.circle(x, y, radius).fill({ color: "#ff9a3c", alpha: 0.014 })
-        }
+        glows[i].alpha = 0.9 + flicker / 40
         torches
           .roundRect(x - 5, y + 14, 10, 40, 4)
           .fill("#15121f")
@@ -117,7 +128,7 @@ export const createRoom = (parent: Container) => {
           .fill("#d97a30")
           .ellipse(x, y + 2, 5, 8 + flicker / 2)
           .fill("#f0bd6a")
-      }
+      })
     },
   }
 }
