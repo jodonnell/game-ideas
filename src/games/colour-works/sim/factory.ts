@@ -168,6 +168,36 @@ export const feedsOf = (
 ): readonly Side[] =>
   SIDES.filter((side) => hasExit(next(things, cell, side), opposite(side)))
 
+/** The lanes that paint can get to from a pump, as things stand. */
+export const reached = (things: Factory["things"]): ReadonlySet<Lane> => {
+  const lanes = new Set<Lane>()
+  /** How many sides of each mixer get paint. */
+  const fed = new Map<number, number>()
+  const exits = things.flatMap((thing, cell) =>
+    thing?.kind === "pump" ? [{ cell, to: thing.to }] : [],
+  )
+  // An array goes on to what is added to it on the way.
+  for (const { cell, to } of exits) {
+    const ahead = neighbour(cell, to)
+    const thing = ahead === null ? null : things[ahead]
+    if (ahead === null || !thing) continue
+    if (thing.kind === "belt") {
+      const lane = laneFrom(thing, opposite(to))
+      if (!lane || lanes.has(lane)) continue
+      lanes.add(lane)
+      exits.push({ cell: ahead, to: lane.to })
+    } else if (thing.kind === "mixer" && thing.to !== opposite(to)) {
+      const count = (fed.get(ahead) ?? 0) + 1
+      fed.set(ahead, count)
+      const sides = feedsOf(things, ahead).filter((side) => side !== thing.to)
+      if (count > 1 && count === sides.length) {
+        exits.push({ cell: ahead, to: thing.to })
+      }
+    }
+  }
+  return lanes
+}
+
 /** The paint that is ready to leave a thing by a side. */
 const readyAt = (thing: Thing | null, side: Side): Colour | null => {
   if (thing?.kind === "belt") {

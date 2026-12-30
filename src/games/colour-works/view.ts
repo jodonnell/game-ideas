@@ -10,13 +10,23 @@ import type { Moment } from "./look/moment"
 import { paintOf } from "./look/paint"
 import { createPicture, middleOf } from "./look/picture"
 import { createSparks } from "./look/sparks"
+import { createLabel } from "./look/words"
 import { createSounds } from "./look/sounds"
-import { clicked, spotFor } from "./sim/building"
+import { clicked, endDrag, spotFor } from "./sim/building"
 import { BLUE, RED, YELLOW } from "./sim/colour"
 import { CELL, cellAt, centreOf } from "./sim/ground"
-import { isAllPainted, isPainted } from "./sim/factory"
+import { isAllPainted, isPainted, reached } from "./sim/factory"
 import { PARTS } from "./sim/picture"
 import type { State } from "./sim/rules"
+
+/** Whether a line that is let go now would lead into a belt of another line. */
+const isJoining = ({ drag, factory }: State): boolean => {
+  const last = drag?.path.at(-1)
+  if (!drag || !last || last.was?.kind !== "belt") return false
+  const isNewLine = drag.path.slice(1).some(({ was }) => was === null)
+  const end = endDrag({ things: factory.things, drag })[last.cell]
+  return isNewLine && end?.kind === "belt" && end.lanes.length === 1
+}
 
 /** Marks the cell that the player points at, and shows what a click does there. */
 const createCursor = () => {
@@ -46,14 +56,19 @@ const createCursor = () => {
     .fill(0xffffff)
   const ghost = createMachines()
   ghost.machines.alpha = 0.6
-  cursor.addChild(ghost.machines, box, turn)
+  const join = createLabel(15)
+  join.write("Joins this belt")
+  cursor.addChild(ghost.machines, box, turn, join.label)
   return {
     cursor,
-    draw({ cursor: place, factory, drag, sweep }: State, time: number) {
+    draw(state: State, time: number) {
+      const { cursor: place, factory, drag, sweep } = state
       const cell = cellAt(place)
       cursor.visible = !isAllPainted(factory)
       box.visible = cell !== null
       if (cell !== null) box.position.copyFrom(centreOf(cell))
+      join.label.visible = isJoining(state)
+      join.label.position.set(place.x, place.y - CELL * 1.1)
       const isFree = cell !== null && !drag && !sweep
       const spot = isFree ? spotFor(factory.things, cell) : null
       // It would hide what is there already.
@@ -115,7 +130,7 @@ export const createView = (field: Container): View<State> => {
       }
       drawnAt = time
       ground.draw(moment)
-      belts.draw(now.factory, time, alpha)
+      belts.draw(now.factory, reached(now.factory.things), time, alpha)
       const pointed = cellAt(now.cursor)
       machines.draw(
         now.factory,

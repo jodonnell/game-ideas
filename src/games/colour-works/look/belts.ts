@@ -15,11 +15,13 @@ import {
   wayTo,
   type Side,
 } from "../sim/ground"
+import { callSize, emptyDrop } from "./drop"
 import { paintOf } from "./paint"
 import { createPool } from "./pool"
 import { alongWay, angleOf, leadsNowhere } from "./way"
 
 const BELT = 0x50525c
+const DRY = 0x9b9ca1
 const RAIL = 0xd6d2c8
 const BRIDGE_RAIL = 0xf4f1ea
 const ARROW = 0x858893
@@ -27,12 +29,16 @@ const BLOB_RADIUS = 9.2
 /** Of how many pieces a corner is drawn. */
 const SMOOTH = 10
 
-const drawTrack = (froms: readonly Side[], to: Side, isOver: boolean) => {
+/** Paint never gets to a belt that is dry. */
+type Kind = "low" | "bridge" | "dry"
+
+const drawTrack = (froms: readonly Side[], to: Side, kind: Kind) => {
+  const isOver = kind === "bridge"
   const track = new GraphicsContext()
   const layers = [
     ...(isOver ? [{ width: 42, color: 0x000000, alpha: 0.22 }] : []),
     { width: 30, color: isOver ? BRIDGE_RAIL : RAIL },
-    { width: 24, color: BELT },
+    { width: 24, color: kind === "dry" ? DRY : BELT },
   ]
   for (const layer of layers) {
     for (const from of froms) {
@@ -49,9 +55,9 @@ const drawTrack = (froms: readonly Side[], to: Side, isOver: boolean) => {
 }
 
 const tracks = new Map<string, GraphicsContext>()
-const trackOf = (froms: readonly Side[], to: Side, isOver: boolean) => {
-  const key = `${froms.join()}>${to}${isOver ? "!" : ""}`
-  const track = tracks.get(key) ?? drawTrack(froms, to, isOver)
+const trackOf = (froms: readonly Side[], to: Side, kind: Kind) => {
+  const key = `${froms.join()}>${to} ${kind}`
+  const track = tracks.get(key) ?? drawTrack(froms, to, kind)
   tracks.set(key, track)
   return track
 }
@@ -103,7 +109,7 @@ const isUnderBridge = (
 }
 
 /** Tracks with arrows that run along them. */
-const createTracks = (isOver: boolean) => {
+const createTracks = () => {
   const layer = new Container()
   const trackLayer = new Container()
   const arrowLayer = new Container()
@@ -116,17 +122,19 @@ const createTracks = (isOver: boolean) => {
       cell: number,
       froms: readonly Side[],
       to: Side,
+      kind: Kind,
       time: number,
       grown: number,
     ) {
       const middle = centreOf(cell)
       const track = tracks.next()
-      track.context = trackOf(froms, to, isOver)
+      track.context = trackOf(froms, to, kind)
       track.position.copyFrom(middle)
       // A little more than its size on the way, so that it springs into place.
       track.scale.set(0.75 + 0.25 * grown + Math.sin(grown * Math.PI) * 0.15)
 
-      const share = (time / BELT_STEPS) % 1
+      // One that is dry stands still.
+      const share = kind === "dry" ? 0.5 : (time / BELT_STEPS) % 1
       const { x, y, angle } = alongWay(froms[0], to, share)
       const mark = arrows.next()
       mark.position.set(middle.x + x, middle.y + y)
@@ -170,15 +178,21 @@ export const createBelts = () => {
   /** When each belt was laid. */
   const laid = new Map<number, number>()
   const belts = new Container()
-  const low = { tracks: createTracks(false), blobs: createBlobs() }
-  const high = { tracks: createTracks(true), blobs: createBlobs() }
+  const low = { tracks: createTracks(), blobs: createBlobs() }
+  const high = { tracks: createTracks(), blobs: createBlobs() }
   const all = [low.tracks, low.blobs, high.tracks, high.blobs]
   const stopLayer = new Container()
   const stops = createPool(stopLayer, () => new Graphics(stop))
+  const drops = createPool(stopLayer, () => new Graphics(emptyDrop))
   belts.addChild(...all.map(({ layer }) => layer), stopLayer)
   return {
     belts,
-    draw({ things }: Factory, time: number, alpha: number) {
+    draw(
+      { things }: Factory,
+      wet: ReadonlySet<Lane>,
+      time: number,
+      alpha: number,
+    ) {
       things.forEach((thing, cell) => {
         if (thing?.kind !== "belt") {
           laid.delete(cell)
@@ -202,7 +216,14 @@ export const createBelts = () => {
             mark.rotation = angleOf(to)
           }
           const level = i === 0 ? low : high
-          level.tracks.draw(cell, froms, to, time, grown)
+          const isDry = !wet.has(lane) && lane.blobs.length === 0
+          const kind = isDry ? "dry" : i === 0 ? "low" : "bridge"
+          level.tracks.draw(cell, froms, to, kind, time, grown)
+          if (isDry && feeds.length === 0 && !isBridge(thing)) {
+            const drop = drops.next()
+            drop.position.copyFrom(centreOf(cell))
+            drop.scale.set(callSize(time))
+          }
           for (const blob of lane.blobs) {
             const at = blob.isMoving ? blob.at - 1 + alpha : blob.at
             const share = at / BELT_STEPS
@@ -215,6 +236,7 @@ export const createBelts = () => {
       })
       for (const each of all) each.finish()
       stops.finish()
+      drops.finish()
     },
   }
 }

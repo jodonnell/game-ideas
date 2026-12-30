@@ -18,6 +18,7 @@ import {
   mixer,
   pump,
   PUMP_STEPS,
+  reached,
   type Factory,
   type Thing,
 } from "@/src/games/colour-works/sim/factory"
@@ -202,6 +203,52 @@ describe("belts that cross", () => {
       LONG,
     )
     expect(coloursAt(factory, along(MIDDLE, "down"))).toContain(BLUE)
+  })
+})
+
+describe("the belts that paint can reach", () => {
+  const next = along(MIDDLE, "right")
+  const reaches = (factory: Factory, cell: number) => {
+    const thing = factory.things[cell]
+    const lanes = thing?.kind === "belt" ? thing.lanes : []
+    return lanes.map((lane) => reached(factory.things).has(lane))
+  }
+
+  it("are those that lead on from a pump", () => {
+    const wet = build([MIDDLE, pump(RED, "right")], [next, belt("right")])
+    expect(reaches(wet, next)).toEqual([true])
+    const dry = build([MIDDLE, belt("right")], [next, belt("right")])
+    expect(reaches(dry, next)).toEqual([false])
+  })
+
+  it("are told apart where they cross", () => {
+    const factory = build(
+      [along(MIDDLE, "left"), pump(RED, "right")],
+      [MIDDLE, crossing("right", "down")],
+    )
+    expect(reaches(factory, MIDDLE)).toEqual([true, false])
+  })
+
+  it("don't go on after a mixer before all its sides get paint", () => {
+    const one = [
+      [along(MIDDLE, "up"), pump(BLUE, "down")],
+      [along(MIDDLE, "left"), belt("right")],
+      [MIDDLE, mixer("right")],
+      [next, belt("right")],
+    ] as const
+    expect(reaches(build(...one), next)).toEqual([false])
+    const both = build(...one, [along(MIDDLE, "left"), pump(RED, "right")])
+    expect(reaches(both, next)).toEqual([true])
+  })
+
+  it("end where belts lead round in a ring", () => {
+    const ring = build(
+      [MIDDLE, belt("right")],
+      [next, belt("down")],
+      [along(next, "down"), belt("left")],
+      [along(MIDDLE, "down"), belt("up")],
+    )
+    expect(reaches(ring, MIDDLE)).toEqual([false])
   })
 })
 

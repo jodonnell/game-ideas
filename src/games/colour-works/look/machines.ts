@@ -1,5 +1,7 @@
 import { Container, Graphics, GraphicsContext } from "pixi.js"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
+  BELT_STEPS,
   feedsOf,
   MIX_STEPS,
   PUMP_STEPS,
@@ -17,6 +19,7 @@ import {
   type Side,
 } from "../sim/ground"
 import type { Colour } from "../sim/colour"
+import { callSize, emptyDrop } from "./drop"
 import { paintOf } from "./paint"
 import { angleOf, leadsNowhere } from "./way"
 
@@ -41,6 +44,9 @@ const pumpBody = new GraphicsContext()
   .fill(METAL)
   .circle(0, 0, 11.5)
   .fill(DARK)
+
+/** A mixer that has waited for as long calls for what it lacks. */
+const PATIENCE = 2.5 * STEPS_PER_SECOND
 
 /** From the lake to a pump. */
 const hose = new GraphicsContext()
@@ -87,6 +93,19 @@ const pop = (share: number) => {
   return 1 - rest ** 2 * Math.cos(share * 5) * 0.5
 }
 
+/** Whether a blob waits at a side of a cell to come in. */
+const isWaiting = (
+  things: Factory["things"],
+  cell: number,
+  side: Side,
+): boolean => {
+  const beside = neighbour(cell, side)
+  const thing = beside === null ? null : things[beside]
+  if (thing?.kind !== "belt") return thing?.colour != null && thing.wait === 0
+  const lane = thing.lanes.find(({ to }) => to === opposite(side))
+  return lane?.blobs[0]?.at === BELT_STEPS
+}
+
 /** The paint that comes into a cell by a side, if any is there. */
 const incoming = (
   things: Factory["things"],
@@ -109,7 +128,12 @@ const createMixerParts = () => {
     return look
   })
   const asks = SIDES.map(() => new Graphics(wanted))
-  return { segments, arm: new Graphics(whirl), asks }
+  const drops = SIDES.map((side) => {
+    const drop = new Graphics(emptyDrop)
+    drop.position.set(wayTo(side).x * 25, wayTo(side).y * 25)
+    return drop
+  })
+  return { segments, arm: new Graphics(whirl), asks, drops }
 }
 
 const createHose = (cell: number) => {
@@ -130,11 +154,13 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
   const paint = new Graphics(pool)
   if (kind === "pump") machine.addChild(createHose(cell))
   machine.addChild(exit, body, paint)
-  const { segments, arm, asks } = createMixerParts()
-  if (kind === "mixer") machine.addChild(...segments, arm, ...asks)
+  const { segments, arm, asks, drops } = createMixerParts()
+  if (kind === "mixer") machine.addChild(...segments, arm, ...asks, ...drops)
   paint.visible = kind === "pump"
   arm.visible = false
   let turned = 0
+  /** When it last had all it needs, or nothing at all. */
+  let contentAt = since
 
   const drawMixer = (
     things: Factory["things"],
@@ -153,15 +179,23 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
     }
     arm.rotation = turned
     const feeds = feedsOf(things, cell).filter((side) => side !== to)
+    const waiting = feeds.filter((side) => isWaiting(things, cell, side))
+    const isShort = feeds.length < 2
+    if (waiting.length === 0 || (!isShort && waiting.length === feeds.length)) {
+      contentAt = time
+    }
+    const isCalling = time - contentAt > PATIENCE
     SIDES.forEach((side, i) => {
       const isFed = feeds.includes(side)
       const comes = isFed ? incoming(things, cell, side) : null
       segments[i].visible = isFed
       if (comes) segments[i].tint = paintOf(comes)
       // It asks for a second paint, and shows that it has room for a third.
-      const isShort = feeds.length < 2
       asks[i].visible = (isShort || isOpen) && side !== to && !isFed
       asks[i].alpha = isShort ? 1 : 0.7
+      asks[i].scale.set(isCalling && isShort ? callSize(time) * 1.2 : 1)
+      drops[i].visible = isCalling && isFed && !waiting.includes(side)
+      drops[i].scale.set(callSize(time))
       const far = 25 + Math.sin(time / 9) * 2.5
       asks[i].position.set(wayTo(side).x * far, wayTo(side).y * far)
     })

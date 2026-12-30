@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { feedsOf, type Factory } from "../sim/factory"
-import { BLUE, YELLOW, type Colour } from "../sim/colour"
+import { BLUE, isClose, YELLOW, type Colour } from "../sim/colour"
 import {
   CELL,
   centreOf,
@@ -10,10 +10,11 @@ import {
   neighbour,
   type Side,
 } from "../sim/ground"
+import { PARTS } from "../sim/picture"
 import type { State } from "../sim/rules"
 import { ease, type Moment } from "./moment"
 import { createPool } from "./pool"
-import { createWords } from "./words"
+import { createLabel } from "./words"
 
 type Line = readonly Vector[]
 type Hint = Readonly<{
@@ -79,9 +80,10 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
     }
   }
   const middle = centreOf(mixer)
-  const isMixing = things.some(
-    (thing) => thing?.kind === "mixer" && thing.colour,
+  const mixes = things.map((thing) =>
+    thing?.kind === "mixer" ? thing.colour : null,
   )
+  const isMixing = mixes.some((mix) => mix !== null)
   if (!isMixing && feedsOf(things, mixer).length < 2) {
     const paints = feedsOf(things, mixer).map((side) =>
       paintInto(things, mixer, side),
@@ -104,10 +106,11 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
       ]),
     }
   }
-  return !isFed(1) && isMixing
+  const green = mixes.findIndex((mix) => mix && isClose(mix, PARTS[1].wants))
+  return green >= 0 && !isFed(1)
     ? {
         words: "Now drag from the mixer to the leaves",
-        lines: [toInlet(1, middle)],
+        lines: [toInlet(1, centreOf(green))],
       }
     : null
 }
@@ -158,23 +161,6 @@ const dashesOf = (line: Line): readonly Vector[] =>
     }))
   })
 
-/** Words on a dark label. */
-const createLabel = () => {
-  const label = new Container()
-  const back = new Graphics()
-  const text = createWords("", 19, () => write(text.text))
-  label.addChild(back, text)
-  const write = (words: string) => {
-    text.text = words
-    const [width, height] = [text.width + 32, text.height + 14]
-    back
-      .clear()
-      .roundRect(-width / 2, -height / 2, width, height, height / 2)
-      .fill({ color: 0x2a2a30, alpha: 0.92 })
-  }
-  return { label, write }
-}
-
 /** Shows on the ground what to do first, one thing after another. */
 export const createHints = () => {
   const hints = new Container()
@@ -185,7 +171,7 @@ export const createHints = () => {
   const ring = new Graphics()
     .circle(0, 0, 24)
     .stroke({ width: 4, color: 0xffffff })
-  const { label, write } = createLabel()
+  const { label, write } = createLabel(19)
   hints.addChild(dotLayer, ring, label)
   hints.alpha = 0
   let shown: Hint | null = null
