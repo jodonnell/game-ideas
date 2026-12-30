@@ -82,6 +82,12 @@ export const createView = (field: Container): View<State> => {
     .rect(0, 0, FIELD.width, FIELD.height)
     .fill(COLORS.white)
   show(flash, 0)
+  /** Where a shot just hit. */
+  const splash = new Graphics()
+    .star(0, 0, 6, 26, 10)
+    .fill(COLORS.white)
+    .stroke({ color: COLORS.player, width: 5, join: "round" })
+  splash.scale.set(0)
   /** All goes dark behind the boss as it breaks. */
   const dark = new Graphics()
     .rect(-60, -60, FIELD.width + 120, FIELD.height + 120)
@@ -94,6 +100,7 @@ export const createView = (field: Container): View<State> => {
     // Behind the boss, so that nothing flies in front of its face.
     sparks.view,
     boss.view,
+    splash,
     signs.view,
     player.view,
   )
@@ -173,6 +180,9 @@ export const createView = (field: Container): View<State> => {
         })
       }
       const angle = direction > 0 ? Math.PI : 0
+      splash.position.set(x, y)
+      splash.rotation = steps
+      splash.scale.set(1)
       boss.push(direction, isInEye ? 16 : 8)
       const hasLost = (part: number) =>
         Math.ceil(now.boss.health / part) < Math.ceil(before.boss.health / part)
@@ -193,11 +203,11 @@ export const createView = (field: Container): View<State> => {
       sparks.burst({
         x,
         y,
-        count: 5,
+        count: 7,
         angle,
-        spread: 1,
-        speed: 9,
-        size: 8,
+        spread: 1.3,
+        speed: 13,
+        size: 10,
         life: 20,
         color: COLORS.player,
       })
@@ -514,6 +524,7 @@ export const createView = (field: Container): View<State> => {
       music.step(now)
       hud.onStep(now)
       if (before.stopped > 0) return
+      splash.scale.set(Math.max(0, splash.scale.x - 0.2))
       showShots(before, now)
       showPlayer(before, now)
       showDodge(before, now)
