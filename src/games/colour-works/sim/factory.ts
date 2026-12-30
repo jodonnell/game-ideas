@@ -1,0 +1,180 @@
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import type { Colour } from "./colour"
+import { CELLS, neighbour, opposite, SIDES, type Side } from "./ground"
+
+/** How long a blob takes over a cell. */
+export const BELT_STEPS = STEPS_PER_SECOND / 3
+/** How far apart blobs stay on a belt, counted like `at`. */
+export const GAP = BELT_STEPS / 2
+/** From one blob of a pump to the next. */
+export const PUMP_STEPS = (STEPS_PER_SECOND * 2) / 3
+
+type Blob = Readonly<{
+  colour: Colour
+  /** The side it came in by. */
+  from: Side
+  /** How far it is over the cell, from 0 to `BELT_STEPS`. */
+  at: number
+  /** Whether it moved in the last step. */
+  isMoving: boolean
+}>
+type Lane = Readonly<{
+  to: Side
+  /** The one furthest along is first. */
+  blobs: readonly Blob[]
+}>
+
+type Pump = Readonly<{
+  kind: "pump"
+  to: Side
+  colour: Colour
+  /** Steps until it has a blob ready. */
+  wait: number
+}>
+/** With two lanes, they cross each other, and the second goes over the first. */
+type Belt = Readonly<{
+  kind: "belt"
+  lanes: readonly [Lane] | readonly [Lane, Lane]
+}>
+export type Thing = Pump | Belt
+
+export type Factory = Readonly<{
+  /** What stands in each cell. */
+  things: readonly (Thing | null)[]
+}>
+
+export const EMPTY: Factory = { things: Array(CELLS).fill(null) }
+
+export const pump = (colour: Colour, to: Side): Pump => ({
+  kind: "pump",
+  to,
+  colour,
+  wait: 0,
+})
+export const belt = (to: Side): Belt => ({
+  kind: "belt",
+  lanes: [{ to, blobs: [] }],
+})
+export const crossing = (under: Side, over: Side): Belt => ({
+  kind: "belt",
+  lanes: [
+    { to: under, blobs: [] },
+    { to: over, blobs: [] },
+  ],
+})
+
+/** The lane that takes what comes in by a side. */
+const laneFrom = ({ lanes }: Belt, side: Side): Lane | undefined =>
+  lanes.length === 1
+    ? lanes.find(({ to }) => to !== side)
+    : lanes.find(({ to }) => to === opposite(side))
+
+const isRoomBehind = (blob: Blob | undefined) => !blob || blob.at >= GAP
+
+const next = (
+  things: Factory["things"],
+  cell: number,
+  side: Side,
+): Thing | null => {
+  const beside = neighbour(cell, side)
+  return beside === null ? null : things[beside]
+}
+
+/** How far the first blob of a lane can go, so as not to touch the one ahead. */
+const endOf = (things: Factory["things"], cell: number, { to }: Lane) => {
+  const ahead = next(things, cell, to)
+  const last =
+    ahead?.kind === "belt" && laneFrom(ahead, opposite(to))?.blobs.at(-1)
+  return last ? Math.min(BELT_STEPS, BELT_STEPS + last.at - GAP) : BELT_STEPS
+}
+
+const moveBlobs = (blobs: readonly Blob[], end: number): readonly Blob[] => {
+  let limit = end
+  return blobs.map((blob) => {
+    const at = Math.max(blob.at, Math.min(blob.at + 1, limit))
+    limit = at - GAP
+    return { ...blob, at, isMoving: at > blob.at }
+  })
+}
+
+const mapLanes = ({ lanes }: Belt, change: (lane: Lane) => Lane): Belt => ({
+  kind: "belt",
+  lanes:
+    lanes.length === 1
+      ? [change(lanes[0])]
+      : [change(lanes[0]), change(lanes[1])],
+})
+
+/** What a thing does by itself in a step. */
+const work = (
+  things: Factory["things"],
+  thing: Thing | null,
+  cell: number,
+): Thing | null => {
+  if (thing?.kind === "belt") {
+    return mapLanes(thing, (lane) => ({
+      ...lane,
+      blobs: moveBlobs(lane.blobs, endOf(things, cell, lane)),
+    }))
+  }
+  return thing && { ...thing, wait: Math.max(0, thing.wait - 1) }
+}
+
+/** The paint that is ready to leave a thing by a side. */
+const readyAt = (thing: Thing | null, side: Side): Colour | null => {
+  if (thing?.kind === "belt") {
+    const first = thing.lanes.find(({ to }) => to === side)?.blobs[0]
+    return first?.at === BELT_STEPS ? first.colour : null
+  }
+  return thing?.to === side && thing.wait === 0 ? thing.colour : null
+}
+
+const withoutReady = (thing: Thing, side: Side): Thing =>
+  thing.kind === "belt"
+    ? mapLanes(thing, (lane) =>
+        lane.to === side ? { ...lane, blobs: lane.blobs.slice(1) } : lane,
+      )
+    : { ...thing, wait: PUMP_STEPS }
+
+/** All sides, so that the one that was served last has its turn last. */
+const sidesAfter = (side: Side) => {
+  const first = SIDES.indexOf(side) + 1
+  return [...SIDES.slice(first), ...SIDES.slice(0, first)]
+}
+
+/** The factory after one more step. */
+export const flow = (factory: Factory): Factory => {
+  const things = factory.things.map((thing, cell) =>
+    work(factory.things, thing, cell),
+  )
+
+  /** Takes what is ready to come into a cell by a side, if anything is. */
+  const take = (cell: number, side: Side): Colour | null => {
+    const source = neighbour(cell, side)
+    const thing = source === null ? null : things[source]
+    const colour = readyAt(thing, opposite(side))
+    if (source === null || !thing || !colour) return null
+    things[source] = withoutReady(thing, opposite(side))
+    return colour
+  }
+  const fill = (cell: number, thing: Belt, lane: Lane): Lane => {
+    const last = lane.blobs.at(-1)
+    if (!isRoomBehind(last)) return lane
+    for (const from of sidesAfter(last?.from ?? "left")) {
+      if (laneFrom(thing, from) !== lane) continue
+      const colour = take(cell, from)
+      if (colour) {
+        const blob: Blob = { colour, from, at: 0, isMoving: true }
+        return { ...lane, blobs: [...lane.blobs, blob] }
+      }
+    }
+    return lane
+  }
+
+  things.forEach((thing, cell) => {
+    if (thing?.kind === "belt") {
+      things[cell] = mapLanes(thing, (lane) => fill(cell, thing, lane))
+    }
+  })
+  return { ...factory, things }
+}
