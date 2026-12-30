@@ -9,7 +9,7 @@ const BAR = { x: 32, y: 30, width: 380, height: 22 }
 
 /** What each fight's newcomer asks for, in a few words */
 const HINTS = [
-  "Slime: once its mark is red, hold away to block, or jump",
+  "Slime: a red mark can't be stopped, so hold away to block, or jump",
   "Knight: his shield stops blows, so throw him",
   "Mage: keep somebody between you and his shots",
 ]

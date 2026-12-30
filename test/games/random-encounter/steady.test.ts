@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest"
 import { ATTACKS, STEADY } from "@/src/games/random-encounter/sim/attacks"
-import { BODIES } from "@/src/games/random-encounter/sim/fighter"
+import { beginAct, BODIES } from "@/src/games/random-encounter/sim/fighter"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
-import { after, attacking, facing, HEAVY, LIGHT, THROW, until } from "./hands"
+import {
+  after,
+  attacking,
+  facing,
+  HEAVY,
+  LIGHT,
+  push,
+  THROW,
+  until,
+  withAnother,
+} from "./hands"
 
 const CLOSE = 70
 const hasLanded = ({ landed }: State) => landed.length > 0
@@ -19,9 +29,30 @@ describe("the end of a wind-up", () => {
     expect(hit.enemies[0].act).toBe("lunge")
   })
 
-  it("is stopped by a heavy one", () => {
+  it("isn't stopped by a heavy one either", () => {
     const start = leapingIn(ATTACKS.heavy.windUp + 2)
-    expect(until(step(start, HEAVY), hasLanded).enemies[0].act).toBe("flung")
+    const hit = until(step(start, HEAVY), hasLanded)
+    expect(hit.enemies[0].health).toBeLessThan(start.enemies[0].health)
+    expect(hit.enemies[0].act).toBe("lunge")
+  })
+
+  it("is stopped by somebody who is thrown into it", () => {
+    const start = withAnother(facing(CLOSE), -CLOSE * 2, "knight")
+    const held = until(
+      step(start, THROW),
+      ({ player }) => player.act === "hold",
+    )
+    const { windUp } = ATTACKS.swing
+    const late = {
+      ...held,
+      enemies: held.enemies.map((each) =>
+        each.kind === "knight"
+          ? { ...beginAct(each, "swing"), since: windUp - STEADY }
+          : each,
+      ),
+    }
+    const thrown = until(late, hasLanded, push(-1))
+    expect(thrown.enemies[1].act).toBe("flung")
   })
 
   it("can't be grabbed", () => {

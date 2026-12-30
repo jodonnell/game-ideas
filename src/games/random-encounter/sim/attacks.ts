@@ -57,7 +57,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     into: 6,
     windUp: 14,
     active: 4,
-    recover: 22,
+    recover: 14,
     reach: 108,
     low: 10,
     high: 110,
@@ -92,7 +92,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     reach: 66,
     low: 20,
     high: 80,
-    damage: 7,
+    damage: 12,
     stun: 0,
     push: 17,
     lift: 1,
@@ -156,7 +156,7 @@ export const DAZED = 46
 /** What somebody who flies does to those in their way, and to themselves. */
 export const BODY: Blow = { damage: 16, stun: 0, push: 9, lift: 8, stop: 12 }
 
-/** This long before their attack hits, light blows don't stop an enemy any more. */
+/** This long before their attack hits, only somebody who flies into an enemy stops them. */
 export const STEADY = 22
 
 /** How many light ones can follow each other. */

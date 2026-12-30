@@ -9,6 +9,7 @@ import {
   HEAVY,
   LIGHT,
   push,
+  THROW,
   until,
   withAnother,
 } from "./hands"
@@ -60,6 +61,16 @@ describe("holding away", () => {
     expect(now.player.facing).toBe(-1)
     const input = { ...HEAVY, move: push(1).move }
     expect(step(now, input).player).toMatchObject({ act: "heavy", facing: 1 })
+  })
+
+  it("comes in time after any blow that began before the attack did", () => {
+    for (const input of [LIGHT, HEAVY, THROW]) {
+      for (const target of [CLOSE, NEAR * 2]) {
+        const crowd = withAnother(facing(target), -CLOSE)
+        const start = step(attacking(crowd, 1), input)
+        expect(lost(crowd, after(start, push(1), RUSH + 30))).toBe(0)
+      }
+    }
   })
 
   it("ends as soon as they let go", () => {
@@ -125,7 +136,14 @@ describe("a slime", () => {
   it("is dazed by a block, for long enough to walk up and hit it hard", () => {
     const start = { ...attacking(facing(NEAR)), calm: 0 }
     const blocked = until(start, isOver, AWAY)
-    const back = after(blocked, push(1), BLOCK_STOP + 10)
+    const isNear = ({ player, enemies }: State) =>
+      enemies[0].x - player.x < ATTACKS.heavy.reach
+    // Not at once: whoever blocked has to see it first.
+    const back = until(
+      after(blocked, NO_INPUT, BLOCK_STOP + 20),
+      isNear,
+      push(1),
+    )
     const winding = after(step(back, HEAVY), NO_INPUT, ATTACKS.heavy.windUp - 2)
     expect(winding.enemies[0].act).toBe("stunned")
     expect(step(step(winding, NO_INPUT), NO_INPUT).enemies[0].act).toBe("flung")

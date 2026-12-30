@@ -139,7 +139,7 @@ const freed = (fighter: Fighter): Fighter => {
   return wasHurt ? { ...free, rest: 0 } : free
 }
 
-/** Whether an enemy goes through with their attack, whatever light blow lands. */
+/** Whether an enemy goes through with their attack, whatever blow lands. */
 export const isSteady = (fighter: Fighter): boolean => {
   const attack = attackOf(fighter)
   if (!attack || fighter.kind === "player") return false

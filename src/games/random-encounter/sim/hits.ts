@@ -73,9 +73,7 @@ const grab = (fighters: readonly Fighter[]): readonly Fighter[] => {
   const from = fighters.find(({ act }) => act === "throw")
   if (!from) return fighters
   const [nearest] = fighters
-    .filter(
-      (to) => to !== from && canBeHit(to) && !isSteady(to) && reaches(from, to),
-    )
+    .filter((to) => canBeHit(to) && !isSteady(to) && reaches(from, to))
     .toSorted((a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x))
   if (!nearest) return fighters
   return fighters.map((each) => {
@@ -111,7 +109,7 @@ const landing = (
 /** Somebody after a blow that drives them the given way. */
 export const strike = (target: Fighter, blow: Blow, way: Side): Fighter => {
   const health = Math.max(0, target.health - blow.damage)
-  if (health > 0 && blow.lift === 0 && isSteady(target)) {
+  if (health > 0 && blow !== BODY && isSteady(target)) {
     return { ...target, health }
   }
   // The last blow knocks anybody off their feet.
