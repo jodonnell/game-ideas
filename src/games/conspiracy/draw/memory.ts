@@ -439,7 +439,10 @@ export const createMemory = (
     if (!dodge || dodge.isHit) return null
     return order === 0 ? dodge.at : Math.max(at, dodge.at)
   })
-  const written = state.notes.filter(({ isWritten }) => isWritten)
+  // A leap brings its later notes with it, so they aren't in order.
+  const written = state.notes
+    .filter(({ isWritten }) => isWritten)
+    .toSorted((a, b) => a.at - b.at)
   let sounded = 0
 
   const leaps = state.dodges.flatMap(({ cue, at, isHit }) => {
@@ -482,6 +485,7 @@ export const createMemory = (
       next: dodges.length,
       dodges,
       lost: lostAt(now),
+      shown: null,
       end: null,
       replay: null,
       overAt: null,
