@@ -91,8 +91,9 @@ export const createPieces = () => {
     view,
     breakOff(from: Vector, direction: 1 | -1, size: "small" | "large") {
       const isLarge = size === "large"
-      const shape = isLarge ? drawPiece(0, 0.8) : drawBit()
-      if (isLarge) shape.scale.set(0.8)
+      // Without an outline: only what hurts looks solid.
+      const shape = drawBit()
+      if (isLarge) shape.scale.set(1.9)
       add(shape, isLarge ? SLAB_REACH : BIT_REACH, from, {
         speedX: -direction * (3 + Math.random() * 5),
         speedY: -7 - Math.random() * 5,
