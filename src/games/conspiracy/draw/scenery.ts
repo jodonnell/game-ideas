@@ -7,7 +7,7 @@ import { createLights } from "./lights"
 import { createWalker } from "./marchers"
 import { mixColors, type paletteAt } from "./palette"
 import type { Playing } from "./playing"
-import { cut, mix, scatter } from "./shapes"
+import { cut, mix, ramp, scatter } from "./shapes"
 
 type Palette = ReturnType<typeof paletteAt>
 
@@ -501,7 +501,9 @@ export const createScenery = () => {
           palette.rim,
           mix(0.27, 0.1, playing.fullness),
         ),
-        mix(0.5, 0.12, playing.fullness),
+        // Without music, nothing but the spoon has a colour of its own.
+        mix(0.06, 0.5, ramp(playing.fullness, 0, 1 / 6)) *
+          mix(1, 0.24, ramp(playing.fullness, 1 / 3, 1)),
         palette.glow,
         0.55 + 0.4 * playing.fullness,
       )

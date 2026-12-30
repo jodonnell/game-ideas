@@ -238,7 +238,7 @@ export const createView = (field: Container): View<State> => {
     const escape = smooth(ramp(bar, 88.3, 89.3))
     /** How much light there is. Outside, there is always enough. */
     const fullness = Math.max(playing.fullness, escape)
-    const palette = paletteAt(bar, fullness)
+    const palette = paletteAt(bar, fullness, playing.flood)
     const wildness = ramp(bar, 18, 74)
     const hurry = ramp(bar, 14, 60)
 

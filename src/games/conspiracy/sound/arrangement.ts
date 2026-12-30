@@ -1,6 +1,6 @@
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Note } from "../sim/rules"
-import { BEATS_PER_BAR } from "../sim/score"
+import { BEATS_PER_BAR, PARTS } from "../sim/score"
 import { beatAt } from "../sim/tempo"
 
 type Pitched =
@@ -71,13 +71,22 @@ const barOf = (step: number) => beatAt(step) / BEATS_PER_BAR + 1
 
 /**
  * How far each bar is turned up. What is soft would hardly be heard on a small
- * speaker, and the chase needs room above it to grow in until the end.
+ * speaker, and the chase needs room above it to grow in until the end. It goes up
+ * by a step wherever somebody joins, so that one hears it grow from the first.
  */
 const LEVELS = [
-  { bar: 1, is: 1.4 },
-  { bar: 26, is: 1.3 },
-  { bar: 42, is: 0.85 },
-  { bar: 49.99, is: 0.54 },
+  { bar: 1, is: 1.28 },
+  { bar: 9.99, is: 1.28 },
+  { bar: 10, is: 1.42 },
+  { bar: 17.99, is: 1.42 },
+  { bar: 18, is: 1.5 },
+  { bar: 25.99, is: 1.5 },
+  { bar: 26, is: 1.58 },
+  { bar: 33.99, is: 1.3 },
+  { bar: 34, is: 1.34 },
+  { bar: 41.99, is: 1 },
+  { bar: 42, is: 0.94 },
+  { bar: 49.99, is: 0.58 },
   { bar: 50, is: 0.6 },
   { bar: 66, is: 0.72 },
   { bar: 74, is: 0.92 },
@@ -99,6 +108,10 @@ const LEAD = [
 /** And how much the others are held back for it, in the chase */
 const HELD_BACK = 0.86
 
+/** Who has just joined is louder for so many bars, so that one hears who it is. */
+const NEW_FOR = 2
+const NEW = 1.55
+
 type Level = Readonly<{ bar: number; is: number }>
 const levelOn = (levels: readonly Level[], bar: number): number => {
   const i = Math.max(
@@ -118,7 +131,12 @@ export const isOwn = (voice: Note["voice"]) =>
 export const levelOf = ({ at, voice, isWritten }: Note): number => {
   const bar = barOf(at)
   const isHeldBack = bar >= 50 && isWritten
-  const share = isOwn(voice) ? levelOn(LEAD, bar) : isHeldBack ? HELD_BACK : 1
+  const joins = PARTS.find(({ name }) => name === voice)?.joins
+  const since = joins === undefined ? NEW_FOR : bar - 1 - joins / BEATS_PER_BAR
+  const isNew = since < NEW_FOR && bar < 50
+  const share = isOwn(voice)
+    ? levelOn(LEAD, bar)
+    : (isHeldBack ? HELD_BACK : 1) * (isNew ? NEW : 1)
   return levelOn(LEVELS, bar) * share
 }
 

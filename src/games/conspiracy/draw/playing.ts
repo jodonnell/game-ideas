@@ -1,5 +1,6 @@
 import { type bandOf, type State } from "../sim/rules"
 import { PARTS, type Part } from "../sim/score"
+import type { Flood } from "./palette"
 import { clamp } from "./shapes"
 
 /** The colour of each instrument, and of all that shines when it plays. */
@@ -24,6 +25,7 @@ export type Playing = Readonly<{
   count: Readonly<PerPart>
   /** How much of all of the orchestra is there, from 0 to 1. */
   fullness: number
+  flood: Flood
 }>
 
 const NAMES = PARTS.map(({ name }) => name)
@@ -42,6 +44,8 @@ export const createPlaying = () => {
   const energy = none()
   const count = none()
   let lastTime = 0
+  let flood: Flood = { color: 0, share: 0 }
+  const wasIn = new Set<Part>()
   return {
     sound(voice: State["notes"][number]["voice"], force: number) {
       const name = NAMES.find((each) => each === voice)
@@ -53,15 +57,20 @@ export const createPlaying = () => {
       const passed = clamp(time - lastTime, 0, 6)
       lastTime = time
       let all = 0
+      flood = { ...flood, share: flood.share * 0.968 ** passed }
       for (const name of NAMES) {
         const isIn = band.includes(name)
+        if (isIn && !wasIn.has(name)) {
+          flood = { color: PART_COLORS[name], share: 1 }
+          wasIn.add(name)
+        } else if (!isIn) wasIn.delete(name)
         // It goes out sooner than it comes.
         const to = isIn ? 1 : 0
         share[name] += (to - share[name]) * (1 - (isIn ? 0.965 : 0.9) ** passed)
         energy[name] *= 0.91 ** passed
         all += share[name] / NAMES.length
       }
-      return { share, energy, count, fullness: all }
+      return { share, energy, count, fullness: all, flood }
     },
   }
 }

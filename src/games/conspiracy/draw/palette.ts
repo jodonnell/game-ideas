@@ -17,6 +17,10 @@ type Palette = Readonly<{
   glow: number
 }>
 
+/** The colour of who has just joined, and how much of it there still is */
+export type Flood = Readonly<{ color: number; share: number }>
+const DRY: Flood = { color: 0, share: 0 }
+
 /** From which bar on it looks like this. */
 const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
   {
@@ -199,14 +203,15 @@ const blendAt = (bar: number): Palette => {
   }
 }
 
-/** Without music, a colour is hardly more than a shade of night. */
+/** Without music, a colour is hardly more than a shade of night. The first
+ * instrument that joins brings the most of it. */
 const fade = (color: number, fullness: number): number => {
   const red = (color >> 16) & 255
   const green = (color >> 8) & 255
   const blue = color & 255
   const light = 0.3 * red + 0.55 * green + 0.15 * blue
   const night = [0.82, 1, 1.22]
-  const share = mix(0.72, 1.12, fullness)
+  const share = mix(0.1, 1.12, clamp(fullness) ** 0.4)
   return [red, green, blue].reduce((sum, part, i) => {
     const now = mix(light * night[i], part, share)
     return (sum << 8) | Math.round(clamp(now, 0, 255))
@@ -215,20 +220,26 @@ const fade = (color: number, fullness: number): number => {
 
 /**
  * The colours at a bar, with as much colour in them as there is orchestra: from 0,
- * without any, to 1.
+ * without any, to 1. Who has just joined floods it with their own.
  */
-export const paletteAt = (bar: number, fullness: number): Palette => {
+export const paletteAt = (
+  bar: number,
+  fullness: number,
+  flood: Flood = DRY,
+): Palette => {
   const all = blendAt(bar)
+  const flooded = (color: number, most: number) =>
+    mixColors(fade(color, fullness), flood.color, most * flood.share)
   return {
     high: fade(all.high, fullness),
-    low: fade(all.low, fullness),
-    far: fade(all.far, fullness),
-    middle: fade(all.middle, fullness),
+    low: flooded(all.low, 0.75),
+    far: flooded(all.far, 0.45),
+    middle: flooded(all.middle, 0.2),
     near: fade(all.near, fullness),
     ground: fade(all.ground, fullness),
     // What glows is what one has to look out for.
     foe: all.foe,
-    rim: fade(all.rim, 0.5 + 0.5 * fullness),
+    rim: fade(all.rim, 0.05 + 0.95 * fullness),
     glow: all.glow,
   }
 }
