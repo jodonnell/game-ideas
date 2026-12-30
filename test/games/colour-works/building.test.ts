@@ -464,6 +464,13 @@ describe("a drag over other belts", () => {
     expect(count(state)).toBeGreaterThan(count(other))
   })
 
+  it("crosses a line that it began beside, instead of splitting it", () => {
+    const other = drag(START, at(8, 7), at(18, 7))
+    const state = drag(other, at(10, 6), at(10, 7), at(11, 7), at(11, 8))
+    expect(read(state, at(10, 7))).toBe("belt right+down")
+    expect(read(state, at(11, 7))).toBe("belt right")
+  })
+
   it("goes around a mixer that leads on, and into one that it ends at", () => {
     const mixing = drag(click(START, A), A, RIGHT)
     const past = drag(mixing, at(10, 2), at(10, 8))

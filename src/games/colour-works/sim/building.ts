@@ -224,7 +224,7 @@ const canGo = ({ things, drag }: Laid, from: number, side: Side): boolean => {
 
 /** Whether a line only follows what stood there already, from its beginning. */
 const isOldLine = ({ things, drag: { path } }: Laid): boolean =>
-  (path[1]?.wasLeft ?? things[path[0].cell]) !== null &&
+  (path.length > 1 ? path[1].wasLeft : things[path[0].cell]) !== null &&
   path.slice(1).every(({ was }) => was !== null)
 
 /** The way a line first came into a cell, if it is only going back over itself. */
