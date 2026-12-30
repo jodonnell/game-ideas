@@ -9,7 +9,7 @@ import { createMarked } from "./marked"
 import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
 import { drawIcon } from "./picture"
-import { isComing } from "./splats"
+import { isWrongComing } from "./splats"
 import { createWords } from "./words"
 
 const DARK = 0x33343a
@@ -222,7 +222,12 @@ const createInlet = (part: number) => {
       // Between two mixes a mixer is empty.
       if (maker?.kind !== "mixer") isRight = false
       else if (maker.colour) isRight = isClose(maker.colour, wants)
-      advice.draw(wrong, isComing(factory, part), isRight, moment)
+      advice.draw(
+        wrong,
+        isRight || isWrongComing(factory, part),
+        isRight,
+        moment,
+      )
       cross.visible = wrong !== null && !isDone
       tick.visible = isDone
       // It swallows each blob of the right colour.

@@ -1,7 +1,8 @@
 import { Container, Graphics } from "pixi.js"
-import type { Colour } from "../sim/colour"
+import { isClose, type Colour } from "../sim/colour"
 import type { Factory } from "../sim/factory"
 import { inletOf } from "../sim/ground"
+import { PARTS } from "../sim/picture"
 import { ease, type Moment } from "./moment"
 import { paintOf } from "./paint"
 import { SHAPES, type PartId } from "./shapes"
@@ -60,12 +61,14 @@ const drawRun = () =>
     .roundRect(5, 0, 7, 58, 3.5)
     .fill(0xffffff)
 
-/** Whether paint is about to come into a part. */
-export const isComing = ({ things }: Factory, part: number): boolean => {
+/** Whether more of a wrong colour is about to come into a part. */
+export const isWrongComing = ({ things }: Factory, part: number): boolean => {
   const before = things[inletOf(part) - 1]
   return (
     before?.kind === "belt" &&
-    before.lanes.some(({ blobs }) => blobs.length > 0)
+    before.lanes.some(({ blobs }) =>
+      blobs.some(({ colour }) => !isClose(colour, PARTS[part].wants)),
+    )
   )
 }
 

@@ -20,7 +20,7 @@ import { fade, paintOf } from "./paint"
 import { frameLeft } from "./panorama"
 import { createVines } from "./vines"
 import { drawStrokes } from "./strokes"
-import { createSplats, isComing } from "./splats"
+import { createSplats, isWrongComing } from "./splats"
 import { fillOf, HEIGHT, PLACE, SHAPES, WIDTH, type PartId } from "./shapes"
 
 /** From the back to the front. */
@@ -92,7 +92,7 @@ const createPart = (id: PartId) => {
       const mixed = paintOf(factory.parts[index].paint)
       if (mixed !== colour) recolour(mixed)
       const { seconds } = moment
-      splats.draw(wrong, isComing(factory, index), moment)
+      splats.draw(wrong, isWrongComing(factory, index), moment)
       const age = moment.ages[index]
       const share = filled / PARTS[index].amount
       level = ease(level, share, 0.08, moment)
