@@ -98,6 +98,8 @@ const createAdvice = (wants: Colour) => {
       )
       const wasMixed = isMixed
       isMixed = flips.length >= FLIPS
+      // A new try gets a new answer, that is seen to be new.
+      if (isNew && !isMixed) out = Math.min(out, 0.3)
       if (wrong && (isNew || isMixed !== wasMixed)) arrange(wrong)
       shown = wrong
     },
