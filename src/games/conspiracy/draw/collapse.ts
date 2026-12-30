@@ -16,7 +16,8 @@ export const createCollapse = (blows: number) => {
   const holes = Array.from({ length: blows }, (_, k) => {
     // Near and far from the last one, so that they are all over the hall
     const x = 90 + ((k * 7) % blows) * (1240 / blows) + 40 * scatter(k, 1)
-    const lean = 190 * (scatter(k, 2) - 0.65)
+    // It all comes from the same side, as the sun does.
+    const lean = -210 - 40 * scatter(k, 2)
     const wide = 34 + 34 * scatter(k, 3)
     const beam = new Graphics()
       .poly([
@@ -24,9 +25,19 @@ export const createCollapse = (blows: number) => {
         -100,
         x + wide,
         -100,
-        x + lean + 2.6 * wide,
+        x + lean + 1.3 * wide,
         GROUND,
-        x + lean - 2.6 * wide,
+        x + lean - 0.6 * wide,
+        GROUND,
+      ])
+      .poly([
+        x + 1.4 * wide,
+        -100,
+        x + 1.7 * wide,
+        -100,
+        x + lean + 2.1 * wide,
+        GROUND,
+        x + lean + 1.6 * wide,
         GROUND,
       ])
       .fill(

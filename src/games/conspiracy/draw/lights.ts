@@ -8,6 +8,10 @@ import { clamp, mix, scatter } from "./shapes"
 
 type Palette = ReturnType<typeof paletteAt>
 
+/** How many places in the roof let the day in, and how far apart */
+const BEAMS = 5
+const BEAMS_APART = 380
+
 /** A soft round light, 1 wide to each side. It is shared by all of them. */
 const createGlowShape = () =>
   new GraphicsContext().circle(0, 0, 100).fill(
@@ -85,9 +89,28 @@ export const createLights = (
     sky.addChild(wave)
     return wave
   })
-  // The horns are beams that come down through the roof.
-  const beams = [0, 1, 2, 3].map((i) => {
-    const beam = new Graphics().poly([-40, 0, 40, 0, 190, 700, -110, 700]).fill(
+  // The horns are the day that comes in where the roof has cracks. It all comes from
+  // the same side, and stays where the crack is.
+  const beams = Array.from({ length: BEAMS }, (_, i) => {
+    const beam = new Graphics()
+    let x = 0
+    for (let k = 0; k < 3; k += 1) {
+      const wide = 10 + 58 * scatter(i, k + 90) ** 2
+      const long = 420 + 330 * scatter(i, k + 94)
+      const slant = 0.42 * long
+      beam.poly([
+        x,
+        0,
+        x + wide,
+        0,
+        x + 1.5 * wide - slant,
+        long,
+        x - slant,
+        long,
+      ])
+      x += wide + 8 + 30 * scatter(i, k + 98)
+    }
+    beam.fill(
       new FillGradient({
         type: "linear",
         start: { x: 0, y: 0 },
@@ -98,7 +121,7 @@ export const createLights = (
         ],
       }),
     )
-    beam.position.set(130 + i * 340, -40)
+    beam.y = -40
     beam.tint = PART_COLORS.horns
     beam.blendMode = "add"
     sky.addChild(beam)
@@ -194,7 +217,7 @@ export const createLights = (
   })
   ridge.addChild(fires.container, mushrooms.container)
 
-  // The cymbal is glitter that comes down from the roof.
+  // The cymbal is glitter that comes down from the sky, and inside there are embers.
   const glitter = new Graphics()
   glitter.blendMode = "add"
   air.addChild(glitter)
@@ -336,19 +359,55 @@ export const createLights = (
 
       beams.forEach((beam, i) => {
         beam.visible = share.horns > 0.01
-        beam.rotation = 0.16 * Math.sin(slow * 0.5 + i * 1.9) - 0.05
+        const all = BEAMS * BEAMS_APART
+        const at = (i + 0.6 * scatter(i, 89)) * BEAMS_APART - camera * 0.2
+        beam.x = at - all * Math.floor(at / all) - MARGIN
         beam.alpha =
           share.horns *
           (0.1 + 0.22 * energy.horns) *
-          (0.65 + 0.35 * Math.sin(slow * 0.7 + i * 2.4))
-        beam.scale.x = 0.8 + 0.5 * share.horns
+          (0.55 + 0.45 * scatter(i, 88))
       })
 
       if (isInside) drawInside(camera, beat, palette, playing, room)
 
       glitter.clear()
       glitter.visible = share.cymbal > 0.01
-      if (glitter.visible) {
+      if (glitter.visible && isInside) {
+        for (let i = 0; i < 40; i += 1) {
+          const speed = 70 + 90 * scatter(i, 41)
+          const risen = (scatter(i, 42) + (beat * speed) / 700) % 1
+          const all = FIELD.width + 2 * MARGIN
+          const at = scatter(i, 43) * all - camera * (0.45 + 0.2 * (i % 3))
+          const x =
+            at -
+            all * Math.floor(at / all) -
+            MARGIN +
+            26 * Math.sin(beat * 0.7 + i * 2.3)
+          const y = GROUND - 60 - 470 * risen
+          const size =
+            (2.5 + 3.5 * scatter(i, 44) + 2.5 * energy.cymbal) *
+            clamp(4 * risen) *
+            clamp(3 - 3 * risen)
+          // They turn over as they go up, and glow whenever they do.
+          const turned = beat * 1.3 + i
+          const flat = 0.35 + 0.65 * Math.abs(Math.sin(turned * 1.4))
+          const [right, down] = [
+            Math.cos(turned) * size,
+            Math.sin(turned) * size,
+          ]
+          glitter.poly([
+            x + right,
+            y + down,
+            x - down * flat,
+            y + right * flat,
+            x - right * 0.8,
+            y - down * 0.8,
+            x + down * flat,
+            y - right * flat,
+          ])
+        }
+        glitter.fill({ color: 0xffb765, alpha: 0.85 * share.cymbal })
+      } else if (glitter.visible) {
         for (let i = 0; i < 46; i += 1) {
           const speed = 60 + 70 * scatter(i, 41)
           const fallen = (scatter(i, 42) + (beat * speed) / 700) % 1
