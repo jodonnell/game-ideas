@@ -153,7 +153,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
   paint.visible = kind === "pump"
   arm.visible = false
   let turned = 0
-  /** When it last had all it needs, or nothing at all. */
+  /** When it last had all it needs, or nothing at all, or was mixing. */
   let contentAt = since
 
   const drawMixer = (
@@ -179,7 +179,9 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       return beside !== null && readyAt(things[beside], opposite(side))
     })
     const isShort = feeds.length < 2
-    if (waiting.length === 0 || (!isShort && waiting.length === feeds.length)) {
+    const hasAll = !isShort && waiting.length === feeds.length
+    // One that mixes now and then is only slow.
+    if (waiting.length === 0 || hasAll || wait > 0) {
       contentAt = time
     }
     const isCalling = !isOver && time - contentAt > PATIENCE
