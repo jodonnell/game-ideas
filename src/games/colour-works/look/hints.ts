@@ -96,6 +96,10 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
     const paints = feedsOf(things, mixer).map((side) =>
       paintInto(things, mixer, side),
     )
+    // They have a plan of their own.
+    if (paints.some((paint) => paint && paint !== BLUE && paint !== YELLOW)) {
+      return null
+    }
     const shores = [
       ...(paints.includes(BLUE) ? [] : [freeShore(things, BLUE_SHORES)]),
       ...(paints.includes(YELLOW) ? [] : [freeShore(things, YELLOW_SHORES)]),
