@@ -61,7 +61,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     reach: 108,
     low: 10,
     high: 110,
-    damage: 17,
+    damage: 15,
     stun: 0,
     push: 9,
     lift: 7,
