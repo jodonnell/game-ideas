@@ -12,6 +12,7 @@ import {
   createStars,
   drawBirths,
   drawHidden,
+  drawOneself,
   drawShades,
   drawWakes,
   onCircle,
@@ -19,7 +20,7 @@ import {
 } from "./selves"
 import { distance, ORBIT, SECTOR, TURN } from "./sim/circle"
 import { mirrorsAt, selvesAt } from "./sim/mirrors"
-import type { State } from "./sim/rules"
+import { AGAIN_AFTER, type State } from "./sim/rules"
 import { isPast, type Shape } from "./sim/shapes"
 import { BAR_BEATS, beatAt, stageAt, stageStart } from "./sim/stages"
 import { theMusic } from "./speakers"
@@ -272,6 +273,11 @@ export const createView = (field: Container): View<State> => {
       wakes.clear()
       drawShades(wakes, real)
       drawHidden(wakes, real)
+      if (now.hit && now.hit.self > 0) {
+        const hit = selvesAt(place, stage)[now.hit.self]
+        const over = Math.max(0, now.over - 1 + alpha)
+        drawOneself(wakes, [place, hit], Math.min(1, over / AGAIN_AFTER))
+      }
       if (!now.hit && stage > 0) drawBirths(wakes, here.slice(1), beat / 2)
       if (!now.hit) {
         const way = [...trail.slice(0, -1), place]

@@ -137,6 +137,42 @@ export const drawHidden = (
   }
 }
 
+/**
+ * A run can end with the player unharmed. So a band goes round the circle from them to
+ * the reflection that was hit, and a ring like theirs closes around it: it was them,
+ * too. `part` is how much of that is over.
+ */
+export const drawOneself = (
+  graphics: Graphics,
+  [from, to]: readonly [number, number],
+  part: number,
+) => {
+  const start = angleOf(from)
+  // The short way round
+  const way = Math.atan2(
+    Math.sin(angleOf(to) - start),
+    Math.cos(angleOf(to) - start),
+  )
+  const first = pointAt(start, ORBIT)
+  const grown = Math.min(1, part * 2)
+  // On the screen, angles begin at the right and not at the top.
+  const right = start - Math.PI / 2
+  const line = () =>
+    graphics
+      .moveTo(first.x, first.y)
+      .arc(0, 0, ORBIT, right, right + way * grown, way < 0)
+  line().stroke({ width: 13, color: DARK, alpha: 0.7 })
+  line().stroke({ width: 6, color: "#c8f6ff" })
+  const closing = part * 2 - 1
+  if (closing <= 0) return
+  const { x, y } = pointAt(angleOf(to), ORBIT)
+  graphics
+    .circle(x, y, 41 + 50 * (1 - closing) ** 2)
+    .stroke({ width: 7, color: DARK, alpha: 0.7 * closing })
+    .circle(x, y, 41 + 50 * (1 - closing) ** 2)
+    .stroke({ width: 3, color: "#c8f6ff", alpha: closing })
+}
+
 /** The way that each self has just come, thinner the longer ago. */
 export const drawWakes = (
   graphics: Graphics,
