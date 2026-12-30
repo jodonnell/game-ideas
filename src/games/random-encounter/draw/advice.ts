@@ -11,14 +11,14 @@ const SOON = 50
 /** Whoever has done it so often knows how, and has only been too late. */
 const KNOWN = 3
 
-const isComing = ({ act, since, x, facing }: Fighter, player: Fighter) =>
-  (act === "lunge" || act === "swing") &&
-  since < ATTACKS[act].windUp + ATTACKS[act].active &&
-  (player.x - x) * facing > 0
-
 /** In how many steps they hit */
 const comesIn = (enemy: Fighter): number =>
   (attackOf(enemy)?.windUp ?? 0) - enemy.since
+
+const isComing = (enemy: Fighter, player: Fighter) =>
+  (enemy.act === "lunge" || enemy.act === "swing") &&
+  comesIn(enemy) + ATTACKS[enemy.act].active > 0 &&
+  (player.x - enemy.x) * enemy.facing > 0
 
 /**
  * What to do just now, for as long as it is so, until it was done. Whoever is hit then
@@ -34,28 +34,25 @@ export const createAdvice = () => {
   let reading = 0
 
   return ({ player, enemies, landed, shots }: State): string | null => {
-    shrugged = Math.max(0, shrugged - 1)
-    reading = Math.max(0, reading - 1)
-    for (const { by, how, on, isBlocked } of landed) {
-      const struck = enemies.find(({ id }) => id === on)
-      if (by === 0 && struck && isSteady(struck)) shrugged = SOON
-      if (on !== 0) continue
+    shrugged -= 1
+    reading -= 1
+    const far = ({ x }: Fighter) => (x - player.x) * player.facing
+    // Neither a blow stops them, nor does a throw get hold of them.
+    const isShrugging = (each: Fighter) =>
+      isSteady(each) &&
+      (landed.some(({ by, on }) => by === 0 && on === each.id) ||
+        (player.act === "throw" && Math.abs(far(each)) < NEAR))
+    if (enemies.some(isShrugging)) shrugged = SOON
+    for (const { how, isBlocked } of landed.filter(({ on }) => on === 0)) {
       if (isBlocked) blocked += 1
       hasStoppedShot ||= isBlocked && how === "cast"
       isAdvised = !isBlocked && blocked < KNOWN
       if (isAdvised && shrugged > 0) reading = READ
     }
-    // Nor does anybody get hold of them.
-    const isInReach = ({ x }: Fighter) => Math.abs(x - player.x) < NEAR
-    if (
-      player.act === "throw" &&
-      enemies.some((each) => isSteady(each) && isInReach(each))
-    ) {
-      shrugged = SOON
-    }
     hasThrown ||= enemies.some(
       ({ act, hasShield }) => act === "held" && hasShield,
     )
+
     if (reading > 0) return "Nothing stops blue: block!"
     const [attacker] = enemies
       .filter((each) => isComing(each, player))
@@ -68,14 +65,11 @@ export const createAdvice = () => {
     if (shot && !hasStoppedShot) {
       return `Hold ${shot.way < 0 ? "A" : "D"} until it hits!`
     }
+    if (attacker || hasThrown || player.act === "hold") return null
     // A throw takes the nearest one.
-    const ahead = enemies
-      .filter(({ health }) => health > 0)
-      .map((each) => ({ each, far: (each.x - player.x) * player.facing }))
-      .filter(({ far }) => far > 0 && far < NEAR)
-      .toSorted((one, other) => one.far - other.far)
-    const isShielded = ahead.length > 0 && ahead[0].each.hasShield
-    const isTime = !attacker && !hasThrown && player.act !== "hold"
-    return isShielded && isTime ? "E: throw the knight!" : null
+    const [nearest] = enemies
+      .filter((each) => each.health > 0 && far(each) > 0 && far(each) < NEAR)
+      .toSorted((one, other) => far(one) - far(other))
+    return nearest?.hasShield ? "E: throw the knight!" : null
   }
 }
