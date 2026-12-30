@@ -52,7 +52,10 @@ const PLACES = [
   { bar: 70, x: 900, y: 300, size: 1.4 },
   // and gets ready to spit.
   { bar: 74, x: 830, y: 226, size: 1.1 },
-  { bar: 84, x: 850, y: 236, size: 1.2 },
+  // He comes nearer with all that they send back.
+  { bar: 77, x: 840, y: 238, size: 1.2 },
+  { bar: 80, x: 845, y: 246, size: 1.3 },
+  { bar: 82.5, x: 850, y: 252, size: 1.4 },
 ] as const
 
 const placeAt = (beat: number) => {
@@ -334,6 +337,37 @@ export const createKing = () => {
     scar.position.set(x, y)
     return scar
   })
+  /** What all of the blows lead to: a gap that opens from the top of his head */
+  const fissure = new Graphics()
+  const FISSURE = [
+    [10, -400],
+    [-22, -326],
+    [32, -270],
+    [-18, -204],
+    [28, -146],
+    [-8, -86],
+    [20, -20],
+    [-14, 60],
+    [22, 140],
+    [-16, 220],
+    [34, 290],
+    [-8, 360],
+    [24, 440],
+  ]
+  let split = 0
+  const drawFissure = (share: number) => {
+    if (share === split) return
+    split = share
+    fissure.clear()
+    const many = Math.ceil(share * FISSURE.length)
+    if (many < 2) return
+    const line = FISSURE.slice(0, many).flat()
+    fissure
+      .poly(taper(line, 16 + 25 * share))
+      .fill(DARK)
+      .poly(taper(line, 6 + 25 * share))
+      .fill(DAY)
+  }
   /** What is left of him: the same face, in pieces that fit together */
   const columns = 4
   const outline = [
@@ -424,6 +458,7 @@ export const createKing = () => {
     rock,
     light,
     // Behind his mouth, as they can't go on in the air
+    fissure,
     ...scars,
     jaw,
     ...eyes.map(({ eye }) => eye),
@@ -509,6 +544,10 @@ export const createKing = () => {
         // In the end only his nose matters.
         scar.alpha = 1 - 0.75 * comes
       })
+      const returned = blows.filter((at) => at !== null && beat >= at).length
+      drawFissure(clamp((returned - 2) / (SPAT.length - 2)))
+      fissure.visible = !isBroken
+      fissure.alpha = 1 - 0.75 * comes
       const isOutAt = (i: number) => {
         const at = blows[i] ?? null
         return at !== null && beat >= at
