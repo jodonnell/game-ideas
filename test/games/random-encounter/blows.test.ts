@@ -3,7 +3,16 @@ import { ATTACKS, MOST_LIGHTS } from "@/src/games/random-encounter/sim/attacks"
 import { BODIES } from "@/src/games/random-encounter/sim/fighter"
 import { begin, step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
-import { after, doMove, facing, HEAVY, LIGHT, push, until } from "./hands"
+import {
+  after,
+  doMove,
+  facing,
+  HEAVY,
+  LIGHT,
+  push,
+  until,
+  withAnother,
+} from "./hands"
 
 const CLOSE = 70
 const lost = (before: State, now: State) =>
@@ -176,8 +185,9 @@ describe("standing in the way", () => {
       ...flung,
       enemies: [{ ...flung.enemies[0], health: 0 }],
     }
-    const now = after({ ...beaten, fight: 2 }, push(1), 100)
-    expect(now.player.x).toBeGreaterThan(now.enemies[0].x)
+    // The fight goes on, with somebody far behind.
+    const walked = after(withAnother(beaten, -400), push(1), 200)
+    expect(walked.player.x).toBeGreaterThan(walked.enemies[0].x)
   })
 
   it("the player can jump over them", () => {

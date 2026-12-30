@@ -1,5 +1,5 @@
 import { FIELD } from "@/src/sim/field"
-import type { GameInput } from "@/src/sim/input"
+import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { seedRandom } from "@/src/sim/random"
 import { keepApart } from "./apart"
@@ -107,7 +107,11 @@ export const step = (state: State, input: GameInput): State => {
     return { ...state, hands, time, landed: [], stop: state.stop - 1 }
   }
 
-  const next = { ...fightOn(state, input, hands), time }
+  // Once it is decided, there is nothing left to do but to pose.
+  const fought = wasDecided
+    ? fightOn(state, NO_INPUT, IDLE_HANDS)
+    : fightOn(state, input, hands)
+  const next = { ...fought, time }
   if (!isDecided(next)) return next
   if (!wasDecided) return { ...next, decided: 1, shots: [], stop: LAST_STOP }
   const isMore = isStanding(next.player) && next.fight < LAST_FIGHT

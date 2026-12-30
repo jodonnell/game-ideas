@@ -9,7 +9,7 @@ import {
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { playWell } from "./bot"
-import { after, LIGHT, until } from "./hands"
+import { after, LIGHT, push, until } from "./hands"
 
 const LONG = 180 * STEPS_PER_SECOND
 
@@ -94,6 +94,24 @@ describe("the three fights", () => {
     const won = { ...start, enemies: [{ ...start.enemies[0], health: 0 }] }
     const next = until(won, ({ fight }) => fight === 1)
     expect(winding(start)).toBeLessThan(winding(next))
+  })
+
+  it("leave the winner standing there, whatever is pressed", () => {
+    const start = begin(1)
+    const won = {
+      ...start,
+      enemies: start.enemies.map((each) => ({ ...each, health: 0 })),
+    }
+    const said = { ...push(1), primary: LIGHT.primary }
+    const seen = [step(won, said)]
+    while (seen[seen.length - 1].fight === 0) {
+      seen.push(step(seen[seen.length - 1], said))
+    }
+    const posing = seen.filter(({ fight }) => fight === 0)
+    expect(new Set(posing.map(({ player }) => player.act))).toEqual(
+      new Set(["free"]),
+    )
+    expect(new Set(posing.map(({ player }) => player.x)).size).toBe(1)
   })
 
   it("give no more health back than there was", () => {
