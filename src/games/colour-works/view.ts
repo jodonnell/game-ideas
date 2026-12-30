@@ -9,6 +9,7 @@ import { createMachines } from "./look/machines"
 import { createButterflies } from "./look/butterflies"
 import type { Moment } from "./look/moment"
 import { paintOf } from "./look/paint"
+import { createPanorama, frameLeft } from "./look/panorama"
 import { createPicture, middleOf } from "./look/picture"
 import { createSparks } from "./look/sparks"
 import { createLabel } from "./look/words"
@@ -120,6 +121,7 @@ export const createView = (field: Container): View<State> => {
   const belts = createBelts()
   const machines = createMachines()
   const butterflies = createButterflies()
+  const panorama = createPanorama()
   const picture = createPicture()
   const inlets = createInlets()
   const hints = createHints()
@@ -130,6 +132,7 @@ export const createView = (field: Container): View<State> => {
     ground.ground,
     belts.belts,
     machines.machines,
+    panorama.panorama,
     butterflies.butterflies,
     picture.picture,
     inlets.inlets,
@@ -172,10 +175,12 @@ export const createView = (field: Container): View<State> => {
         alpha,
         (cell) => now.drag !== null || cell === pointed,
       )
+      panorama.draw(moment)
       butterflies.draw(moment)
       picture.draw(now.factory, moment)
       sparks.draw(time)
       inlets.draw(now.factory, moment)
+      inlets.inlets.alpha = frameLeft(moment)
       hints.draw(now, moment)
       cursor.draw(now, time)
     },

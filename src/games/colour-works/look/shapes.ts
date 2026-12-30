@@ -2,7 +2,8 @@ import { FillGradient, type Graphics } from "pixi.js"
 import type { PARTS } from "../sim/picture"
 import { fade } from "./paint"
 
-/** How big the picture is. */
+/** Where the picture hangs, and how big it is. */
+export const PLACE = { x: 892, y: 20 } as const
 export const WIDTH = 368
 export const HEIGHT = 640
 

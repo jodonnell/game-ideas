@@ -1,7 +1,8 @@
 import { Container, Graphics } from "pixi.js"
 import { BLUE, blend, RED, YELLOW } from "../sim/colour"
+import type { Moment } from "./moment"
 import { fade, paintOf } from "./paint"
-import { HEIGHT, WIDTH } from "./shapes"
+import { HEIGHT, PLACE, WIDTH } from "./shapes"
 import { createWords } from "./words"
 
 /*
@@ -9,7 +10,8 @@ import { createWords } from "./words"
  * steps ago that was, or null until then.
  */
 
-const CLOUD_SPEED = 9
+/** In units a step. */
+const CLOUD_SPEED = 0.15
 export const createCloud = (x: number, y: number, size: number) => {
   const cloud = new Graphics()
   // The same puffs twice: the upper ones are lit.
@@ -26,13 +28,15 @@ export const createCloud = (x: number, y: number, size: number) => {
   }
   cloud.scale.set(size)
   cloud.y = y
-  const round = WIDTH + 160
+  cloud.x = x
   return {
     cloud,
     /** Once the sky is painted there is wind, and light on them. */
-    draw(wind: number) {
-      cloud.x = ((x + wind * CLOUD_SPEED + 80) % round) - 80
-      cloud.tint = fade(0xb2bacb, 0xffffff, Math.min(1, wind))
+    draw(age: number | null, isOpen: boolean, { elapsed }: Moment) {
+      if (age !== null) cloud.x += CLOUD_SPEED * elapsed
+      // In the wide picture they come from further away.
+      if (cloud.x > WIDTH + 80) cloud.x = isOpen ? -PLACE.x - 80 : -80
+      cloud.tint = fade(0xb2bacb, 0xffffff, Math.min(1, (age ?? 0) / 60))
     },
   }
 }

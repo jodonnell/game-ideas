@@ -17,12 +17,10 @@ import {
 import { createHaze } from "./mist"
 import { ease, type Moment } from "./moment"
 import { fade, paintOf } from "./paint"
+import { frameLeft } from "./panorama"
 import { drawStrokes } from "./strokes"
 import { createSplats, isComing } from "./splats"
-import { fillOf, HEIGHT, SHAPES, WIDTH, type PartId } from "./shapes"
-
-/** Where the picture hangs. */
-const PLACE = { x: 892, y: 20 } as const
+import { fillOf, HEIGHT, PLACE, SHAPES, WIDTH, type PartId } from "./shapes"
 
 /** From the back to the front. */
 const ORDER = ["sky", "hill", "trunk", "leaves", "walls", "roof"] as const
@@ -185,13 +183,21 @@ export const createPicture = () => {
     draw(factory: Factory, moment: Moment) {
       const { ages, seconds, sinceEnd } = moment
       for (const part of parts) part.draw(factory, moment)
-      for (const { draw } of clouds) draw((ageOf("sky", ages) ?? 0) / 60)
+      const left = frameLeft(moment)
+      const isOpen = left === 0
+      for (const { draw } of clouds) draw(ageOf("sky", ages), isOpen, moment)
       smoke.draw(ageOf("roof", ages) !== null, seconds)
       birds.draw(ageOf("sky", ages))
       sheep.draw(ageOf("hill", ages))
       owl.draw(ageOf("trunk", ages))
       lights.draw(ageOf("walls", ages))
       haze.draw(moment)
+      frame.alpha = left
+      // All that moves in it can go anywhere then.
+      if (isOpen && canvas.mask) {
+        canvas.mask = null
+        hill.part.mask = clip
+      }
       sun.draw(sinceEnd, seconds)
       for (const apple of apples) apple.draw(sinceEnd)
       rainbow.draw(sinceEnd)
