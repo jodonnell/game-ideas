@@ -61,6 +61,8 @@ export const createPlayerLook = () => {
   const lowered = createSpring(0)
   let sinceShot = 0
   let isRunning = false
+  /** Which way they ran in the last step, or 0. */
+  let ranTo = 0
   /** For how many steps they have cheered, once they have won. */
   let cheered = 0
   const cheer = (steps: number) => {
@@ -106,6 +108,12 @@ export const createPlayerLook = () => {
         stretch.set(0.36)
       }
       lean.goTo(isRunning ? 0.24 : way !== 0 ? 0.1 : 0, 0.3)
+      const runsTo = isRunning ? Math.sign(way) : 0
+      // Heels first: their feet are there at once, and the rest comes after.
+      if (ranTo !== 0 && now.isStanding && runsTo !== ranTo) {
+        lean.set(runsTo === 0 ? -0.2 : -0.34)
+      }
+      ranTo = runsTo
       sinceShot = now.untilShot > 0 ? 0 : sinceShot + 1
       const isIdle = sinceShot > 40
       lowered.goTo(isIdle ? 0.6 : 0, isIdle ? 0.12 : 0.6)

@@ -49,6 +49,7 @@ const SOUNDS = {
       after: 8,
     },
   ],
+  foot: [{ from: 150, to: 80, seconds: 0.035, volume: 0.045 }],
   land: [{ from: 130, to: 60, seconds: 0.07, volume: 0.14 }],
   hurt: [
     { from: 420, to: 60, seconds: 0.4, wave: "sawtooth", volume: 0.2 },

@@ -40,6 +40,8 @@ const SLAB_HEALTH = BOSS.health / 4
 
 const UP = -Math.PI / 2
 const PLAYER_MIDDLE = 36
+/** How far they run from one footstep to the next that is heard. */
+const FOOTSTEP = 64
 /** Higher up than this, jumping over a shockwave is nothing special. */
 const NEAR_WAVE = 160
 /** The same for the boss, from its edge. */
@@ -157,6 +159,8 @@ export const createView = (field: Container): View<State> => {
 
   /** Which way the player ran in the last step, or 0. */
   let ranTo = 0
+  /** How far they ran since the last footstep. */
+  let ran = 0
   const showShots = (before: State, now: State) => {
     if (now.player.untilShot === FIRE_STEPS) {
       sounds.play("shoot")
@@ -263,6 +267,15 @@ export const createView = (field: Container): View<State> => {
       dust(x - way * 14, y, 4, way > 0 ? Math.PI + 0.4 : -0.4, 5)
     }
     ranTo = way
+    ran =
+      now.player.isStanding && way !== 0
+        ? ran + Math.abs(x - before.player.x)
+        : 0
+    if (ran > FOOTSTEP) {
+      ran = 0
+      sounds.play("foot")
+      dust(x - way * 12, y, 1, way > 0 ? Math.PI + 0.5 : -0.5, 2.5)
+    }
     if (hasJumped(before.player, now.player)) {
       sounds.play("jump")
       dust(x, y, 5, UP, 3)
