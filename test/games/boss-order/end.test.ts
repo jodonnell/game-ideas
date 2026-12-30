@@ -40,7 +40,7 @@ describe("the end", () => {
   it("can't be undone by what is still in the air", () => {
     let now = untilOver(nearlyWon(), shoot)
     const { x, y } = now.player
-    now = { ...now, stones: [{ x, y: y - 100 }] }
+    now = { ...now, stones: [{ x, y: y - 100, speed: 0, wait: 0 }] }
     now = after(now, NO_INPUT, 3 * END_STEPS.won)
     expect(now.player.health).toBeGreaterThan(0)
     expect(isOver(step(now, NO_INPUT))).toBe(true)

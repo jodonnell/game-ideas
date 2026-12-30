@@ -12,7 +12,7 @@ import {
   type Boss,
 } from "../sim/boss"
 import type { State } from "../sim/rules"
-import { columnMiddle, COLUMNS, isMarked, STONE } from "../sim/stones"
+import { columnMiddle, COLUMNS, HANGING, isMarked, STONE } from "../sim/stones"
 import { WAVE } from "../sim/waves"
 import { COLORS } from "./colors"
 import { between, smooth } from "./motion"
@@ -112,6 +112,9 @@ const drawTarget = (
   }
 }
 
+/** Each rock is turned another way. */
+const turnOf = (x: number) => x * 0.7
+
 const drawRock = (signs: Graphics, x: number, y: number, turn: number) => {
   const corners = [1, 0.86, 1, 0.9, 1.02, 0.84, 1, 0.92]
   const shape = (grown: number) =>
@@ -154,7 +157,12 @@ const drawColumns = (
       signs.rect(from, platform.y, to - from, 6).fill(danger(shown))
     }
     const shaken = Math.sin(time * 1.9 + column) * 3 * progress
-    drawRock(signs, x + shaken, between(-STONE.reach - 10, -8, shown), column)
+    drawRock(
+      signs,
+      x + shaken,
+      between(-STONE.reach - 10, HANGING, shown),
+      turnOf(x),
+    )
   }
 }
 
@@ -223,11 +231,15 @@ export const createSigns = () => {
           .fill({ color: COLORS.outline, alpha: 0.7 })
       }
       const isStill = before.stopped > 0
-      for (const { x, y } of now.stones) {
+      for (const { x, y, wait } of now.stones) {
         const last = before.stones.find((each) => each.x === x && each.y < y)
         const from = isStill ? y : (last?.y ?? y)
         const at = between(from, y, alpha)
-        drawRock(view, x, at, x + at * 0.004)
+        view
+          .rect(x - STONE.reach, FLOOR, 2 * STONE.reach, 10)
+          .fill(COLORS.danger)
+        const shaken = wait > 0 ? Math.sin(time * 1.9 + x) * 3 : 0
+        drawRock(view, x + shaken, at, turnOf(x) + (at - HANGING) * 0.004)
       }
       for (const { x, y, direction } of now.waves) {
         const last = before.waves.find(

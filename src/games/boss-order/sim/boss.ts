@@ -31,7 +31,7 @@ const LEAP_STEPS = LEAP_RISE_STEPS + LEAP_HANG_STEPS + LEAP_FALL_STEPS
 const LEAP_HEIGHT = 380
 
 /** How long it stays where it is while stones fall. */
-const STONES_STEPS = 56
+const STONES_STEPS = 66
 
 export type Attack = "roll" | "leap" | "stones"
 const ALL_ATTACKS: readonly Attack[] = ["roll", "leap", "stones"]

@@ -45,7 +45,8 @@ const about = (attack: Attack, health: number = BOSS.health): State => {
 /** Plays until the attack is over, and says whether the player was hurt. */
 const isHurtBy = (start: State, hands: (state: State) => GameInput) => {
   let now = start
-  for (let i = 0; i < LONG && now.boss.act !== "rest"; i += 1) {
+  for (let i = 0; i < LONG; i += 1) {
+    if (now.boss.act === "rest" && now.stones.length === 0) break
     now = step(now, hands(now))
   }
   return now.player.health < PLAYER.health
@@ -217,11 +218,24 @@ describe("bringing down stones", () => {
     for (const { x } of now.stones) expect(free).not.toContain(x)
   })
 
+  it("lets them come loose one after the other, away from it", () => {
+    let now = about("stones")
+    const fallen: number[] = []
+    while (now.boss.act !== "rest" || now.stones.length > 0) {
+      const next = step(now, NO_INPUT)
+      for (const { x } of now.stones) {
+        if (next.stones.every((stone) => stone.x !== x)) fallen.push(x)
+      }
+      now = next
+    }
+    const distances = fallen.map((x) => Math.abs(x - now.boss.x))
+    expect(distances.length).toBeGreaterThan(1)
+    expect(distances).toEqual(distances.toSorted((a, b) => a - b))
+  })
+
   it("lets them fall down to the floor, where they break", () => {
     let now = about("stones")
     while (now.stones.length === 0) now = step(now, NO_INPUT)
-    const next = step(now, NO_INPUT)
-    expect(next.stones[0].y).toBeGreaterThan(now.stones[0].y)
     for (let i = 0; i < LONG && now.stones.length > 0; i += 1) {
       now = step(now, NO_INPUT)
       for (const { y } of now.stones) expect(y).toBeLessThan(FLOOR)

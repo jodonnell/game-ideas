@@ -1,5 +1,5 @@
 import { FIELD } from "@/src/sim/field"
-import type { GameInput, Vector } from "@/src/sim/input"
+import type { GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import {
   BOSS,
@@ -21,7 +21,7 @@ import {
   stepPlayer,
   type Player,
 } from "./player"
-import { fallOn, STONE, stonesFrom } from "./stones"
+import { fallOn, STONE, stonesFrom, type Stone } from "./stones"
 import { runOn, WAVE, wavesFrom, type Wave } from "./waves"
 
 /** How long everything stands still, so that a heavy blow is felt. */
@@ -41,7 +41,7 @@ export type State = Readonly<{
   boss: Boss
   bullets: readonly Bullet[]
   waves: readonly Wave[]
-  stones: readonly Vector[]
+  stones: readonly Stone[]
 }>
 
 export const begin = (seed: number): State => ({
