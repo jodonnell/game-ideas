@@ -48,6 +48,20 @@ const thunder = sound(
   [520, 40, 0.4, 0.1, "sawtooth"],
 )
 
+/** Which step, which pitch, and how long */
+const TUNE = [
+  [4, 440, 0.12],
+  [11, 554, 0.12],
+  [18, 659, 0.12],
+  [25, 880, 0.4],
+  [44, 740, 0.16],
+  [54, 831, 0.16],
+  [64, 880, 0.12],
+  [71, 1109, 1.1],
+] as const
+/** So much of it is heard before the next battle breaks in. */
+const SHORT = 30
+
 export const SOUNDS = {
   whoosh: sound([420, 160, 0.07, 0.05]),
   bigWhoosh: sound([260, 80, 0.16, 0.1]),
@@ -95,7 +109,16 @@ export const SOUNDS = {
     [660, 655, 0.4, 0.1],
     [440, 437, 0.4, 0.1],
   ),
-  won: sound([523, 528, 0.7, 0.1], [659, 665, 0.7, 0.1], [784, 791, 0.7, 0.1]),
+  startled: sound([880, 1760, 0.12, 0.12, "square"]),
+  /** The winner's tune, note by note. After the last fight, it is played to its end. */
+  fanfare(step: number, isWhole: boolean) {
+    const note = TUNE.find(([at]) => at === step)
+    if (!note || (!isWhole && step > SHORT)) return
+    const [, pitch, seconds] = note
+    playSound({ from: pitch, to: pitch, seconds, volume: 0.09, wave: "square" })
+    const low = pitch / 2
+    playSound({ from: low, to: low, seconds, volume: 0.12 })
+  },
   beaten: sound(
     [220, 110, 1.2, 0.12],
     [262, 131, 1.2, 0.12],

@@ -12,6 +12,8 @@ import { SOUNDS } from "./sounds"
 
 /** Nothing is said farther out than this, where it would be cut off. */
 const EDGE = 250
+/** In the middle of the winner's pose, the next ones are there. */
+export const STARTLED = AFTERWARDS - INTO - 16
 
 /** What is seen and heard of what happened in a step. */
 export const createReactions = (
@@ -20,14 +22,19 @@ export const createReactions = (
   backdrop: Backdrop,
   numbers: Numbers,
 ) => {
-  const onLanding = ({ how, on, x, height, way, isBlocked }: Landing) => {
+  /** Whoever has blocked once needs no words for it any more. */
+  let hasBlocked = false
+
+  const onLanding = ({ how, by, on, x, height, way, isBlocked }: Landing) => {
     const y = -height
     if (isBlocked) {
       effects.ring(x, y, 62, "#9fe8ff")
       effects.sparks(x, y, -way, 9, "#9fe8ff")
       camera.jolt(0.35, way)
       SOUNDS.block()
-      numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
+      if (on === 0) hasBlocked = true
+      if (by === 0) numbers.say("Throw him!", x, y - 110, "#ffcf5c", 1.1)
+      else numbers.say("Blocked", x - way * 40, y - 96, "#9fe8ff")
       return
     }
     if (how === "body") {
@@ -67,12 +74,7 @@ export const createReactions = (
   const onAttack = (fighter: Fighter, lights: number) => {
     const attack = attackOf(fighter)
     if (!attack) return
-    const { act, since, x, facing, height, kind } = fighter
-    if (kind !== "player" && since === 1) {
-      if (act === "lunge" || act === "swing" || act === "cast") {
-        SOUNDS.warn[act]()
-      }
-    }
+    const { act, since, x, facing, height } = fighter
     if (since !== attack.windUp) return
     const y = -height
     if (act === "light") {
@@ -136,6 +138,12 @@ export const createReactions = (
       SOUNDS.clang()
     }
     if (was.act === now.act) return
+    if (now.act === "lunge" || now.act === "swing" || now.act === "cast") {
+      SOUNDS.warn[now.act]()
+      if (now.act === "lunge" && !hasBlocked) {
+        numbers.say("Hold away!", now.x, -now.height - 176, "#9fe8ff", 1.1)
+      }
+    }
     if (now.act === "hold") SOUNDS.grab()
     if (now.act === "letGo") {
       SOUNDS.letGo()
@@ -170,14 +178,17 @@ export const createReactions = (
         steps: LAST_STOP + 8,
       })
       if (!isWon) SOUNDS.beaten()
-      else if (now.fight === LAST_FIGHT) SOUNDS.won()
     }
-    if (
-      now.decided === AFTERWARDS - INTO &&
-      now.player.health > 0 &&
-      now.fight < LAST_FIGHT
-    ) {
-      SOUNDS.intoBattle()
+    const isLast = now.fight === LAST_FIGHT
+    if (now.decided > 0 && now.player.health > 0) {
+      SOUNDS.fanfare(now.decided, isLast)
+      if (isLast) return
+      if (now.decided === STARTLED) {
+        const y = -BODIES.player.tall - 60
+        numbers.say("!", now.player.x, y, "#ffcf5c", 1.8)
+        SOUNDS.startled()
+      }
+      if (now.decided === AFTERWARDS - INTO) SOUNDS.intoBattle()
     }
   }
 }

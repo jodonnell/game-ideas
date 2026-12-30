@@ -3,17 +3,18 @@ import { FIELD } from "@/src/sim/field"
 import { BODIES } from "../sim/fighter"
 import { LAST_FIGHT } from "../sim/fights"
 import type { State } from "../sim/rules"
+import { STARTLED } from "./reactions"
 
 const FONT = "Open Sans"
 const BAR = { x: 32, y: 30, width: 380, height: 22 }
 
-/** What each fight's newcomer asks for, in a few words */
-const HINTS = [
-  "Slime: a red mark can't be stopped, so hold away to block, or jump",
-  "Knight: his shield stops blows, so throw him",
-  "Mage: keep somebody between you and his shots",
+const APPEARS = [
+  "A slime appears!",
+  "A slime and a knight appear!",
+  "Slime, knight and mage appear!",
 ]
-const HINT_STEPS = 230
+/** How long that is to be read */
+const READ = 74
 
 const text = (size: number, color: string) => {
   const words = new Text({
@@ -40,9 +41,9 @@ export const createHud = (parent: Container) => {
   const bars = new Graphics()
   const title = text(64, "#fff3d6")
   title.position.set(FIELD.width / 2, 170)
-  const hint = text(24, "#ffe08a")
-  hint.position.set(FIELD.width / 2, 226)
-  words.addChild(title, hint)
+  const again = text(40, "#ffcf5c")
+  again.position.set(FIELD.width / 2, 298)
+  words.addChild(title, again)
   parent.addChild(bars, words)
 
   /** The bar goes down at once, and what was lost follows after. It fills up slowly. */
@@ -60,9 +61,11 @@ export const createHud = (parent: Container) => {
           : Math.min(health, trailing + 0.7)
     },
     draw({ player, fight, decided }: State) {
+      const isLost = player.health === 0
+      const isWon = decided > 0 && !isLost && fight < LAST_FIGHT
       if (words.visible) {
-        title.text = `Fight ${fight + 1}`
-        hint.text = HINTS[fight]
+        title.text = isWon ? "Victory!" : APPEARS[fight]
+        again.text = isLost ? "Continue? Press R" : "Again? Press R"
       }
       const { x, y, width, height } = BAR
       const full = BODIES.player.health
@@ -85,14 +88,18 @@ export const createHud = (parent: Container) => {
           .fill(i < fight ? "#ffcf5c" : i === fight ? "#ff7a3d" : "#3b3350")
       }
 
-      const shown = since < 70 ? 1 : Math.max(0, 1 - (since - 70) / 14)
-      const slam = Math.max(0, 1 - since / 9)
+      // It slams onto the screen, and fades.
+      const age = isWon ? decided : since
+      const slam = Math.max(0, 1 - age / 9)
+      const last = isWon ? STARTLED - 6 : READ
+      const isSaid = decided === 0 || isWon
       title.scale.set(1 + slam * slam * 2.5)
-      title.alpha = shown * (1 - slam)
-      hint.alpha =
-        since < 16 || decided > 0
-          ? 0
-          : Math.max(0, Math.min(1, (HINT_STEPS - since) / 20))
+      title.alpha = isSaid
+        ? Math.max(0, Math.min(1 - slam, (last - age) / 10))
+        : 0
+      const isOver = isLost || (decided > 0 && !isWon)
+      again.visible = isOver && decided > 60
+      again.scale.set(1 + Math.sin(decided * 0.12) * 0.05)
     },
   }
 }

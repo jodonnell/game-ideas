@@ -58,8 +58,8 @@ export const createNumbers = (parent: Container) => {
       const size = Math.min(1.5, 0.6 + sum / 40)
       show(known ?? newest(), String(sum), color, { who, sum, x, y, size })
     },
-    say(words: string, x: number, y: number, color: string) {
-      show(newest(), words, color, { who: -1, sum: 0, x, y, size: 0.8 })
+    say(words: string, x: number, y: number, color: string, size = 0.8) {
+      show(newest(), words, color, { who: -1, sum: 0, x, y, size })
     },
     step() {
       for (const note of notes) note.age = Math.min(LIFE, note.age + 1)

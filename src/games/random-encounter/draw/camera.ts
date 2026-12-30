@@ -90,19 +90,20 @@ export const createCamera = (
       const rush = into * into * into
       const opened = Math.min(1, (since + alpha) / OPENING)
       const settle = (1 - opened) * (1 - opened)
-      // In the end, it goes slowly up to whoever is left.
+      // In the end, it goes to whoever is left, low enough for the words above.
       const last = isMore ? 0 : Math.min(1, Math.max(0, decided - 30) / 90)
       const ending = last * last * (3 - 2 * last)
       const close = between(wasCloser, closer, alpha)
       const scale =
         between(frame.before.scale, frame.now.scale, alpha) *
-        (1 + close + rush * 2.4 + settle * 0.7 + ending * 0.22)
+        (1 + close + rush * 2.4 + settle * 0.7 + ending * 0.08)
       const pull = Math.min(1, close * 1.6 + rush + ending * 0.8)
       const isOnPlayer = rush > 0 || ending > 0
+      const aim = ending > 0 ? -212 : rush > 0 ? -70 : focus.y
       const center = between(frame.before.x, frame.now.x, alpha)
       const middle = {
         x: center + ((isOnPlayer ? player.x : focus.x) - center) * pull,
-        y: -160 + ((isOnPlayer ? -70 : focus.y) + 160) * pull,
+        y: -160 + (aim + 160) * pull,
       }
       const low = { x: FIELD.width / 2, y: floor.y - 160 * NEAR }
       world.pivot.set(middle.x, middle.y)

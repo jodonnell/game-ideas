@@ -30,7 +30,7 @@ const LIGHTS: readonly Partial<Pose>[] = [
 
 export const heroPose = (hero: Fighter, mood: Mood): Pose => {
   const { act, since, vx, height, rise, facing } = hero
-  const { clock, walked, lights, hasWon } = mood
+  const { clock, walked, lights, hasWon, isStartled } = mood
   const isTired = hero.health < 30
   const breath = Math.sin(clock * (isTired ? 0.16 : 0.09))
 
@@ -244,16 +244,38 @@ export const heroPose = (hero: Fighter, mood: Mood): Pose => {
       stretch: isUp ? 1.08 : 1,
     }
   }
-  if (hasWon) {
+  if (hasWon && isStartled) {
     return {
       ...STAND,
-      hipY: 42 + breath,
-      lean: -0.1,
-      nod: -0.2,
+      hipX: -8,
+      hipY: 46,
+      lean: -0.3,
+      nod: 0.2,
       handX: 40,
-      handY: 112 + breath * 2,
-      handBackX: -20,
-      handBackY: 40,
+      handY: 92,
+      handBackX: -42,
+      handBackY: 90,
+      footX: 24,
+      footY: 8,
+      footBackX: -22,
+      stretch: 1.06,
+    }
+  }
+  if (hasWon) {
+    // Up and down with the fist: the victory pose
+    const pump = Math.abs(Math.sin(clock * 0.13))
+    return {
+      ...STAND,
+      hipY: 38 + pump * 8,
+      lean: -0.12,
+      nod: -0.25,
+      handX: 34 + pump * 8,
+      handY: 88 + pump * 30,
+      handBackX: -24,
+      handBackY: 42,
+      footX: 22,
+      footBackX: -16,
+      stretch: 0.97 + pump * 0.06,
     }
   }
   if (Math.abs(vx) > 0.5) {

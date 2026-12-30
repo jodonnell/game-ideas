@@ -7,8 +7,11 @@ import { createEffects } from "./draw/effects"
 import { createFigure, type Figure } from "./draw/figure"
 import { createHud } from "./draw/hud"
 import { createNumbers } from "./draw/numbers"
-import { createReactions } from "./draw/reactions"
+import { arrivesAt, arriving } from "./draw/arrival"
+import { createReactions, STARTLED } from "./draw/reactions"
+import { LAST_FIGHT } from "./sim/fights"
 import { createRoom } from "./draw/room"
+import { SOUNDS } from "./draw/sounds"
 import {
   drawBars,
   drawGuard,
@@ -54,6 +57,8 @@ export const createView = (field: Container): View<State> => {
   const shown = new Map<number, Figure>()
   let clock = 0
   let fight = -1
+  /** For how many steps this fight has been going on. */
+  let since = 0
 
   const figureOf = (fighter: Fighter): Figure => {
     const known = shown.get(fighter.id)
@@ -70,6 +75,7 @@ export const createView = (field: Container): View<State> => {
       shown.forEach((figure) => figure.destroy())
       shown.clear()
     }
+    since = isNew ? 0 : since + 1
     const isStopped = before.stop > 0
     if (!isStopped) clock += 1
     for (const each of all(now)) {
@@ -77,6 +83,7 @@ export const createView = (field: Container): View<State> => {
         clock,
         lights: now.hands.lights,
         hasWon: now.decided > 0 && each.health > 0,
+        isStartled: now.decided >= STARTLED && now.fight < LAST_FIGHT,
       }
       figureOf(each).step(each, mood, isStopped)
     }
@@ -87,6 +94,12 @@ export const createView = (field: Container): View<State> => {
     backdrop.step()
     numbers.step()
     react(before, now, isNew)
+    now.enemies.forEach((each) => {
+      if (since !== arrivesAt(each)) return
+      effects.dust(each.x, 10)
+      camera.jolt(each.kind === "knight" ? 0.7 : 0.25, 0)
+      SOUNDS.land()
+    })
     camera.step(now, isNew)
     hud.step(now, isNew)
   }
@@ -100,7 +113,9 @@ export const createView = (field: Container): View<State> => {
       backdrop.draw(under)
       // In a new fight, nobody comes from where they were in the last one.
       const from = all(before.fight === now.fight ? before : now)
-      const fighters = all(now).map((each, i) => between(from[i], each, alpha))
+      const fighters = all(now).map((each, i) =>
+        arriving(between(from[i], each, alpha), since + alpha),
+      )
       drawShadows(under, fighters)
       const ink = backdrop.isBright() ? "#15121f" : null
       // Nothing but the blow is to be seen then, nor signs once it is decided.
