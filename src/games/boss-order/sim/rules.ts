@@ -126,7 +126,11 @@ const fight = (state: State, input: GameInput): State => {
   }
   const player = stepPlayer(listening, input)
   const shot = shootOn(moveBoss({ ...state, steps, player }, player.x))
-  const next = isOver(shot) ? shot : strike(shot)
+  if (shot.boss.health === 0) {
+    // Whatever it threw falls to dust with it.
+    return { ...shot, stones: [], waves: [], stopped: STOP_STEPS.end }
+  }
+  const next = strike(shot)
   return isOver(next) ? { ...next, stopped: STOP_STEPS.end } : next
 }
 

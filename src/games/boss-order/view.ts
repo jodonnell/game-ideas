@@ -495,10 +495,10 @@ export const createView = (field: Container): View<State> => {
       }
     }
     if (now.stones.length >= before.stones.length) return
-    for (const { x } of before.stones) {
+    for (const { x, y } of before.stones) {
       if (now.stones.some((each) => each.x === x)) continue
-      chips(x, FLOOR - STONE.reach / 2, 8, 8)
-      dust(x, FLOOR, 5, UP, 5)
+      chips(x, y + STONE.reach / 2, 8, 8)
+      if (now.boss.health > 0) dust(x, FLOOR, 5, UP, 5)
     }
     sounds.play("stoneBreaks")
     boss.jolt()

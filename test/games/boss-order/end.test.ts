@@ -84,12 +84,19 @@ describe("the end", () => {
     }
   })
 
-  it("can't be undone by what is still in the air", () => {
-    let now = untilOver(nearlyWon(), shoot)
-    const { x, y } = now.player
-    now = { ...now, stones: [{ x, y: y - 100, speed: 0, wait: 0 }] }
-    now = after(now, NO_INPUT, 3 * END_STEPS.won)
-    expect(now.player.health).toBeGreaterThan(0)
-    expect(isOver(step(now, NO_INPUT))).toBe(true)
+  it("takes all that is dangerous with it, once the boss is beaten", () => {
+    const start = nearlyWon()
+    const { x, y } = start.player
+    const over = untilOver(
+      {
+        ...start,
+        stones: [{ x, y: 0, speed: 0, wait: STEPS_PER_SECOND }],
+        waves: [{ x: start.boss.x, y, direction: 1 }],
+      },
+      shoot,
+    )
+    expect(over.boss.health).toBe(0)
+    expect(over.stones).toEqual([])
+    expect(over.waves).toEqual([])
   })
 })
