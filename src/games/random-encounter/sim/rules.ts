@@ -43,7 +43,9 @@ export const step = (state: State, input: GameInput): State => {
     state.shots,
   )
   const { enemies: ready, random } =
-    state.calm > 0 ? state : decide(state.enemies, player, state.random)
+    state.calm > 0
+      ? state
+      : decide(state.enemies, state.shots, player, state.random)
   const moved = keepApart(holdOrThrow([player, ...ready].map(moveOn)))
   const blows = landBlows(moved)
   const landed = landShots(blows.fighters, flyOn(state.shots, moved))

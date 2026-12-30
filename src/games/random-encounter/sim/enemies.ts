@@ -1,6 +1,8 @@
 import { randomBelow } from "@/src/sim/random"
 import type { AttackName } from "./attacks"
 import { beginAct, type Fighter, type Kind, type Side } from "./fighter"
+import type { Shot } from "./shots"
+import { isTheirTurn } from "./turns"
 
 export type Enemy = Exclude<Kind, "player">
 
@@ -38,37 +40,56 @@ export const HABITS: Readonly<Record<Enemy, Habit>> = {
   mage: { attack: "cast", walk: 2, near: 420, far: 560, range: 1280, rest: 60 },
 }
 
+const habitOf = ({ kind }: Fighter): Habit => HABITS[kind as Enemy]
+
 /** Goes to where they like to be from the player. */
-const approach = (
-  enemy: Fighter,
-  player: Fighter,
-  { near, far, walk }: Habit,
-): Fighter => {
+const approach = (enemy: Fighter, player: Fighter): Fighter => {
+  const { near, far, walk } = habitOf(enemy)
   const facing: Side = player.x < enemy.x ? -1 : 1
   const distance = Math.abs(player.x - enemy.x)
   const vx = distance > far ? walk : distance < near ? -walk / 2 : 0
   return { ...enemy, facing, vx: facing * vx }
 }
 
-/** What the enemies do in this step. */
+/** Nobody begins an attack on a player who can't do anything about it. */
+const BUSY: ReadonlySet<Fighter["act"]> = new Set(["flung", "down", "hold"])
+
+/** What the enemies do in this step. At most one of them begins an attack. */
 export const decide = (
   enemies: readonly Fighter[],
+  shots: readonly Shot[],
   player: Fighter,
   random: number,
 ): Readonly<{ enemies: readonly Fighter[]; random: number }> => {
-  let drawn = random
-  const decided = enemies.map((enemy) => {
-    if (enemy.act !== "free" || enemy.kind === "player") return enemy
-    const habit = HABITS[enemy.kind]
-    const near = approach(enemy, player, habit)
-    if (enemy.rest > 0) return { ...near, rest: enemy.rest - 1 }
-    if (Math.abs(player.x - enemy.x) > habit.range) return near
-    const extra = randomBelow(drawn, habit.rest)
-    drawn = extra.random
-    return {
-      ...beginAct({ ...near, vx: 0 }, habit.attack),
-      rest: habit.rest + extra.value,
-    }
-  })
-  return { enemies: decided, random: drawn }
+  const moving = enemies.map((enemy) =>
+    enemy.act === "free"
+      ? { ...approach(enemy, player), rest: enemy.rest - 1 }
+      : enemy,
+  )
+  if (BUSY.has(player.act)) return { enemies: moving, random }
+
+  const [next] = moving
+    .filter((enemy) => {
+      const { attack, range } = habitOf(enemy)
+      return (
+        enemy.act === "free" &&
+        enemy.rest < 0 &&
+        Math.abs(player.x - enemy.x) <= range &&
+        isTheirTurn(attack, enemy, moving, shots, player)
+      )
+    })
+    // Whoever has waited longest
+    .toSorted((a, b) => a.rest - b.rest)
+  if (!next) return { enemies: moving, random }
+
+  const { attack, rest } = habitOf(next)
+  const extra = randomBelow(random, rest)
+  const attacker = {
+    ...beginAct({ ...next, vx: 0 }, attack),
+    rest: rest + extra.value,
+  }
+  return {
+    enemies: moving.map((each) => (each === next ? attacker : each)),
+    random: extra.random,
+  }
 }
