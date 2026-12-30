@@ -101,7 +101,7 @@ export const IGNORED = 3
  * sets them down so long before the first of what they ignored.
  */
 export const FETCH = { grabs: 44, lifts: 58, sets: 168, until: 184 } as const
-const LEAD_IN = 72
+const LEAD_IN = 62
 /** The orchestra is written down this much ahead, to be played in time. */
 const AHEAD = 6
 /** How long an action takes that nothing asked for. */
@@ -130,7 +130,7 @@ export const FARCE = {
   until: 372,
 } as const
 /** At first a press may still be meant for the run. */
-const SKIP_AFTER = 45
+export const SKIP_AFTER = 45
 const PUSHED = 0.5
 /** What was before the first note of the tune isn't heard again. */
 export const HEARD_FROM = Math.floor(stepAt(CUES[0].at)) - 30
@@ -384,6 +384,17 @@ const playFetch = (now: number): Note[] => {
   ]
 }
 
+/**
+ * Where they are set down to try this cue again. What came just before it is
+ * tried again too, as it can't be half undone.
+ */
+const setDownFor = (cue: number): { to: number; cue: number } => {
+  const to = Math.floor(stepAt(CUES[cue].at)) - LEAD_IN
+  return cue > 0 && CUES[cue - 1].closes >= to
+    ? setDownFor(cue - 1)
+    : { to, cue }
+}
+
 /** Whatever the player didn't get past in time hits them. */
 const meetNext = (state: State): State => {
   const now = state.steps
@@ -399,7 +410,6 @@ const meetNext = (state: State): State => {
     isHopeless || (state.lost === MOST_LOST && next < CUES.length)
   // Later on, whoever does nothing is caught soon enough.
   const isFetched = !isCaught && most < MOST_LOST && ignored === IGNORED
-  const first = next - IGNORED
   return {
     ...state,
     body: null,
@@ -410,8 +420,7 @@ const meetNext = (state: State): State => {
     fetched: isFetched
       ? {
           at: now,
-          to: Math.floor(stepAt(CUES[first].at)) - LEAD_IN,
-          cue: first,
+          ...setDownFor(next - IGNORED),
         }
       : null,
     notes: [
@@ -482,15 +491,29 @@ const beCarried = (
         }
   }
   const dodges = state.dodges.slice(0, cue)
-  return {
+  const there = {
     ...state,
     ...dodges.reduce(tally, { lost: 0, streak: 0 }),
     steps: to,
+  }
+  // The melody goes on for a while after what they got past last.
+  const rest = state.notes.filter(
+    (note) =>
+      note.at >= to &&
+      note.at < state.dodges[cue].at &&
+      note.isWritten &&
+      ["jump", "slide", "strike"].includes(note.voice),
+  )
+  return {
+    ...there,
     body: null,
     flair: null,
     next: cue,
     dodges,
-    notes: state.notes.filter((note) => note.at < to),
+    notes: [
+      ...state.notes.filter((note) => note.at < to),
+      ...withBassoon(there, rest),
+    ],
     written: {
       feet: countBefore(FOOTSTEPS, to),
       orchestra: countBefore(ORCHESTRA, to),

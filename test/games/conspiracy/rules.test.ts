@@ -8,6 +8,7 @@ import {
   IGNORED,
   MOST_LOST,
   outcome,
+  SKIP_AFTER,
   step,
   type State,
   WINS_BACK,
@@ -352,6 +353,28 @@ describe("doing nothing at all", () => {
     expect(bandOf(down)).toEqual(bandOf({ ...perfect, steps: down.steps }))
   })
 
+  it("leaves no gap in the melody, wherever that was", () => {
+    const melody = (state: State, until: number) =>
+      state.notes
+        .filter((note) => isMelody(note) && note.at < until)
+        .map(({ pitches }) => pitches)
+    for (let from = 1; from + IGNORED <= last; from += 1) {
+      const there = playUntil(ignores(from), isFetched)
+      const back = playUntil(never, isBack, step(there, NO_INPUT))
+      const until = CUES[from + IGNORED].opens
+      const on = playUntil(onTime, hasStep(until), back)
+      expect(melody(on, until)).toEqual(melody(perfect, until))
+    }
+  })
+
+  it("forgives only what they ignored", () => {
+    const from = later - IGNORED
+    const player: Player = (i) => (i === from - 2 ? null : ignores(from)(i))
+    const down = playUntil(never, isBack, playUntil(player, isFetched))
+    expect(down.lost).toBe(1)
+    expect(down.streak).toBe(1)
+  })
+
   it("plays the orchestra again from there", () => {
     const heard = (state: State) =>
       state.notes.filter(({ voice }) => voice === "step").length
@@ -425,7 +448,7 @@ describe("the end", () => {
     let state = playUntil(never, (each) => each.replay !== null, perfect)
     state = step(state, INPUTS.jump)
     expect(outcome(state)).toBeNull()
-    state = playUntil(never, hasStep(state.steps + 60), state)
+    state = playUntil(never, hasStep(state.steps + SKIP_AFTER), state)
     const skipped = step(state, INPUTS.jump)
     expect(skipped.overAt).toBe(skipped.steps)
     expect(outcome(playUntil(never, isOver, skipped))).toContain("Grieg")

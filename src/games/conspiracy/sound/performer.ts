@@ -55,8 +55,10 @@ export const createPerformer = () => {
   return {
     onStep(state: State) {
       if (state.replay === null) {
-        // Taken back to an earlier step: what is left was all heard already.
-        if (state.steps < lastStep) played = state.notes.length
+        // Taken back to an earlier step: what comes after it is heard again.
+        if (state.steps < lastStep) {
+          played = state.notes.filter(({ at }) => at < state.steps).length
+        }
         lastStep = state.steps
         play(state.notes, 0)
         return
