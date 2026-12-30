@@ -25,7 +25,7 @@ const drawTrack = (froms: readonly Side[], to: Side, isBridge: boolean) => {
   ]
   for (const layer of layers) {
     for (const from of froms) {
-      const start = alongWay(from, to, 0)
+      const start = alongWay(from, to, -0.02)
       const end = alongWay(from, to, 1)
       track
         .moveTo(start.x, start.y)

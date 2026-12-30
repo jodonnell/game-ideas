@@ -67,8 +67,8 @@ const createMachine = (kind: "pump" | "mixer", since: number) => {
   const paint = new Graphics(pool)
   const arm = new Graphics(paddle)
   const asks = SIDES.map(() => new Graphics(wanted))
-  machine.addChild(exit, body, paint, arm, ...asks)
-  arm.visible = kind === "mixer"
+  machine.addChild(exit, body, paint)
+  if (kind === "mixer") machine.addChild(arm, ...asks)
   let turned = 0
   return {
     kind,
