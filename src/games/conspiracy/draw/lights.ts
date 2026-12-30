@@ -11,6 +11,8 @@ type Palette = ReturnType<typeof paletteAt>
 /** How many places in the roof let the day in, and how far apart */
 const BEAMS = 5
 const BEAMS_APART = 380
+/** How far one reaches to the right at most */
+const BEAM_WIDE = 280
 
 /** A soft round light, 1 wide to each side. It is shared by all of them. */
 const createGlowShape = () =>
@@ -361,7 +363,7 @@ export const createLights = (
         beam.visible = share.horns > 0.01
         const all = BEAMS * BEAMS_APART
         const at = (i + 0.6 * scatter(i, 89)) * BEAMS_APART - camera * 0.2
-        beam.x = at - all * Math.floor(at / all) - MARGIN
+        beam.x = at - all * Math.floor(at / all) - MARGIN - BEAM_WIDE
         beam.alpha =
           share.horns *
           (0.1 + 0.22 * energy.horns) *

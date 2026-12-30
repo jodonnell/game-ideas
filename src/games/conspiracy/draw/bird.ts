@@ -60,18 +60,9 @@ export const createBird = () => {
         .quadraticCurveTo(13, -44, 17, -40)
         .stroke({ width: 3, color: LINE, cap: "round" })
     } else graphics.circle(13, -40, 3.4).fill(LINE)
-    const flap = isFlying ? Math.sin(time * 1.1) : 0.35
+    const flap = isFlying ? Math.sin(time * 1.1) : 0
     graphics
-      .poly([
-        6,
-        -26,
-        -16,
-        -28 - 26 * flap * (isFlying ? 1 : 0),
-        -26,
-        -16,
-        -4,
-        -14,
-      ])
+      .poly([6, -26, -16, -28 - 26 * flap, -26, -16, -4, -14])
       .fill(WING)
       .stroke({ width: 4, color: LINE, join: "round" })
   }

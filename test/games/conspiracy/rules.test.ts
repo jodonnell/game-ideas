@@ -99,7 +99,7 @@ describe("a player who is always on time", () => {
     const steps = (tones: readonly { pitches: readonly number[] }[]) =>
       tones.map(({ pitches }) => pitches[0] - tones[0].pitches[0])
     expect(steps(after)).toEqual(steps(starts))
-    expect(after.every(({ isWritten }) => !isWritten)).toBe(true)
+    expect(after.every(({ voice }) => voice === "bird")).toBe(true)
   })
 
   it("is joined by the whole orchestra", () => {

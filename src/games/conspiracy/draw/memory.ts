@@ -708,9 +708,10 @@ export const createMemory = (
     now: number,
     xAt: (step: number) => number,
     yAt: (high: number) => number,
+    out: number,
   ) => {
     sparks.clear()
-    if (now > WINDOW_CLOSES) return
+    if (now > WINDOW_CLOSES || out > 0) return
     STAIRS.forEach(({ cue }, i) => {
       const lit = litAt[i]
       if (lit === null || now < lit - FLIES || now > lit + LANDS) return
@@ -721,13 +722,16 @@ export const createMemory = (
         mix(WINDOW_RUNNER.x, to.x, share),
         mix(WINDOW_RUNNER.y, to.y, share ** 2) - 60 * share * (1 - share),
       ]
+      const head = clamp(flown)
+      const tail = clamp(flown - 0.5)
       const line = Array.from({ length: 9 }, (_, k) =>
-        at(clamp(flown - (0.5 * k) / 8)),
+        at(mix(head, tail, k / 8)),
       ).flat()
       const color = COLORS[CUES[cue].action]
+      if (tail < head) {
+        sparks.poly(taper(line, 30)).fill({ color, alpha: 0.75 })
+      }
       sparks
-        .poly(taper(line, 30))
-        .fill({ color, alpha: 0.75 })
         .circle(line[0], line[1], 19)
         .fill(color)
         .circle(line[0], line[1], 9)
@@ -953,7 +957,7 @@ export const createMemory = (
       drawChoir(now, time, xAt, yAt, out)
       drawMarch(now, beat, yAt, out, playing)
       drawTrail(now, xAt, yAt, out)
-      drawSparks(now, xAt, yAt)
+      drawSparks(now, xAt, yAt, out)
       isSettled = out === 1
       const reads = smooth(ramp(sinceOver, 120, 200))
       veil.alpha = reads
