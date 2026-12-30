@@ -1,3 +1,5 @@
+Small games to try out ideas. How it works, and how to add one: `AGENTS.md`.
+
 # Commands
 
 ```
