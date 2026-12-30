@@ -22,6 +22,13 @@ import type { State } from "./sim/rules"
 /** Where the feet are, down from the top. */
 const FLOOR = 590
 
+/** Where somebody is in between two steps. */
+const between = (before: Fighter, now: Fighter, alpha: number): Fighter => ({
+  ...now,
+  x: before.x + (now.x - before.x) * alpha,
+  height: before.height + (now.height - before.height) * alpha,
+})
+
 const all = ({ player, enemies }: State): Fighter[] => [...enemies, player]
 
 export const createView = (field: Container): View<State> => {
@@ -92,18 +99,18 @@ export const createView = (field: Container): View<State> => {
       under.clear()
       over.clear()
       backdrop.draw(under)
-      drawShadows(under, all(now))
-      drawSigns(under, over, now, clock)
       // In a new fight, nobody comes from where they were in the last one.
+      const from = all(before.fight === now.fight ? before : now)
+      const fighters = all(now).map((each, i) => between(from[i], each, alpha))
+      drawShadows(under, fighters)
+      drawSigns(under, over, fighters, clock)
       const ink = backdrop.isBright() ? "#15121f" : null
-      const from = before.fight === now.fight ? before : now
-      for (const each of all(now)) {
-        const was = all(from).find(({ id }) => id === each.id) ?? each
-        figureOf(each).draw(was, each, alpha, clock, ink, now.decided === 0)
+      for (const each of fighters) {
+        figureOf(each).draw(each, alpha, clock, ink, now.decided === 0)
       }
-      drawShots(over, from, now, alpha, clock)
-      drawGuard(over, now.player)
-      drawBars(over, now)
+      drawShots(over, now.shots, before.stop > 0 ? 1 : alpha, clock)
+      drawGuard(over, fighters)
+      drawBars(over, fighters)
       effects.draw(under, over, now.stop > 0 ? 0 : alpha)
       numbers.draw()
       camera.draw(now, alpha)

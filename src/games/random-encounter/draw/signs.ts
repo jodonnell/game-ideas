@@ -1,7 +1,7 @@
 import type { Graphics } from "pixi.js"
 import { DAZED, SHOT, STEADY } from "../sim/attacks"
 import { attackOf, BODIES, isSteady, type Fighter } from "../sim/fighter"
-import type { State } from "../sim/rules"
+import type { Shot } from "../sim/shots"
 
 const isEnemyWinding = (fighter: Fighter): boolean => {
   const attack = attackOf(fighter)
@@ -20,10 +20,11 @@ export const drawShadows = (g: Graphics, fighters: readonly Fighter[]) => {
 export const drawSigns = (
   floor: Graphics,
   over: Graphics,
-  { enemies }: State,
+  fighters: readonly Fighter[],
   clock: number,
 ) => {
-  for (const enemy of enemies) {
+  for (const enemy of fighters) {
+    if (enemy.kind === "player") continue
     if (enemy.act === "stunned" && enemy.stun === DAZED) drawDaze(over, enemy)
     const attack = attackOf(enemy)
     if (!attack || !isEnemyWinding(enemy)) continue
@@ -57,8 +58,10 @@ export const drawSigns = (
 }
 
 /** A block is seen as an edge of light on the side that it covers. */
-export const drawGuard = (g: Graphics, { act, x, facing, since }: Fighter) => {
-  if (act !== "guard") return
+export const drawGuard = (g: Graphics, fighters: readonly Fighter[]) => {
+  const guard = fighters.find(({ act }) => act === "guard")
+  if (!guard) return
+  const { x, facing, since } = guard
   const middle = facing > 0 ? 0 : Math.PI
   const grown = Math.min(1, since / 3)
   for (const [width, color] of [
@@ -90,9 +93,9 @@ const drawDaze = (g: Graphics, { x, height, kind, since }: Fighter) => {
 }
 
 /** The health of each enemy, over their head. */
-export const drawBars = (g: Graphics, { enemies }: State) => {
-  for (const { x, height, kind, health, act } of enemies) {
-    if (health <= 0 || act === "held") continue
+export const drawBars = (g: Graphics, fighters: readonly Fighter[]) => {
+  for (const { x, height, kind, health, act } of fighters) {
+    if (kind === "player" || health <= 0 || act === "held") continue
     const { tall, health: full } = BODIES[kind]
     const y = -height - tall - (kind === "mage" ? 60 : 28)
     g.roundRect(x - 31, y - 4, 62, 16, 6)
@@ -106,14 +109,12 @@ export const drawBars = (g: Graphics, { enemies }: State) => {
 
 export const drawShots = (
   g: Graphics,
-  before: State,
-  { shots }: State,
+  shots: readonly Shot[],
   alpha: number,
   clock: number,
 ) => {
-  const isStopped = before.stop > 0
   for (const { x, way } of shots) {
-    const at = isStopped ? x : x - way * SHOT.speed * (1 - alpha)
+    const at = x - way * SHOT.speed * (1 - alpha)
     const y = -SHOT.height
     const pulse = Math.sin(clock * 0.8) * 2
     for (const [far, size] of [

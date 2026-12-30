@@ -18,7 +18,7 @@ export type Figure = Readonly<{
   flash: () => void
   /** `ink` is the one colour that all of them is drawn in, if it isn't null. */
   draw: (
-    before: Fighter,
+    /** As they are in between two steps */
     now: Fighter,
     alpha: number,
     clock: number,
@@ -91,11 +91,9 @@ export const createFigure = (parent: Container, first: Fighter): Figure => {
       isStruck = true
       poses = { before: poses.now, now: goal }
     },
-    draw(before, now, alpha, clock, ink, isFading) {
+    draw(now, alpha, clock, ink, isFading) {
       const pose = mix(poses.before, poses.now, alpha)
-      const x = before.x + (now.x - before.x) * alpha
-      const height = before.height + (now.height - before.height) * alpha
-      turning.position.set(x + tremble, -height - middle)
+      turning.position.set(now.x + tremble, -now.height - middle)
       turning.rotation = -pose.roll * now.facing
       const lying = Math.min(1, Math.abs(pose.roll) / 1.5)
       // Lying down, their back is on the floor.
