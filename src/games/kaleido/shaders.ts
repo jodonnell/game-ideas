@@ -7,7 +7,7 @@ export const TILINGS = [
 ] as const
 
 /** What a glass does that no kaleidoscope can. */
-export const WONDERS = ["none", "falls", "breathes", "turns"] as const
+export const WONDERS = ["none", "falls", "breathes", "turns", "meshes"] as const
 export type Wonder = (typeof WONDERS)[number]
 
 /** How the glass is cut into panes. */
@@ -178,6 +178,10 @@ vec2 slipped(vec2 p, float angle, float far) {
   return p + way * side * far;
 }
 
+// Where the wheels begin that turn against each other
+const float WHEEL = 235.0;
+const float OUTER = 430.0;
+
 void main() {
   vec2 p = (vUV - 0.5) * FIELD;
   p = slipped(slipped(p, uSlip.x, uSlip.y), uSlip.z, uSlip.w);
@@ -186,17 +190,26 @@ void main() {
   int which = radius < uWave ? 1 : 0;
   vec4 cut = uCut[which];
   vec2 flowed = uFlow[which].xy;
+  vec4 life = uLife[which];
+  int wonder = int(life.w + 0.5);
+  // Like the wheels of a clock, far from the circle: each quarter between the mirrors
+  // turns against the next, and each ring against the one within.
+  float gap = 99.0;
+  if (wonder == 4 && uBeat >= 0.0 && radius > WHEEL) {
+    vec2 aside = vec2(dot(p, vec2(cos(cut.y), sin(cut.y))), dot(p, vec2(sin(cut.y), -cos(cut.y))));
+    float way = sign(aside.x) * sign(aside.y) * (radius > OUTER ? -1.6 : 1.0);
+    angle += way * flowed.x * 0.8;
+    gap = min(radius - WHEEL, abs(radius - OUTER));
+  }
   float folded = foldAngle(angle, cut.y, cut.x);
 
   // Seen down a tunnel: each pane is as much smaller as it is nearer to the middle.
   vec2 scale = vec2(cut.x * 3.0 / TURN, 1.6) * cut.w;
   vec2 shift = vec2(flowed.y * 2.0 * cut.w, flowed.x * scale.y);
   float depth = log(max(radius, 1.0) / 60.0);
-  vec4 life = uLife[which];
   float bend = life.x * sin(depth * life.y + flowed.x * 3.0);
   vec2 at = vec2(folded + bend, depth) * scale + shift;
   int tiling = int(cut.z + 0.5);
-  int wonder = int(life.w + 0.5);
   // All that is wild is out here, and fades towards the circle.
   float wild = smoothstep(190.0, 420.0, radius);
   // On each beat a swell goes out through the glass, and lifts its panes.
@@ -273,6 +286,7 @@ void main() {
   float lead = smoothstep(0.02, 0.05, pane.edge - gone * 0.14);
   // Near the circle the lead is fainter, so that its lines aren't in the way there.
   color *= mix(mix(0.62, 0.08, smoothstep(170.0, 360.0, radius)) * (1.0 - gone), 1.0, lead);
+  color *= smoothstep(1.0, 5.0, gap);
 
   // It is calm around the circle where the selves are, and black in the middle.
   color *= mix(0.38, 1.0, smoothstep(140.0, 400.0, radius)) * smoothstep(8.0, 60.0, radius);

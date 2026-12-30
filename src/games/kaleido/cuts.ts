@@ -65,6 +65,12 @@ const CUTS: readonly Cut[] = [
 export const cutAt = (stage: number): Cut =>
   CUTS[Math.max(0, stage - 1) % CUTS.length]
 
+/** In this stage the circle is a mirror as well: all comes out of the middle. */
+const INSIDE_OUT = 4
+
+/** Whether the rows of a stage come out of the middle, not from the rim. */
+export const isFromWithin = (stage: number): boolean => stage === INSIDE_OUT
+
 /** Where the edge of what hits is, at a part of the way from left to right. */
 const edgeAt = ([side, middle]: readonly number[], part: number) =>
   side + (middle - side) * (1 - Math.abs(part * 2 - 1))

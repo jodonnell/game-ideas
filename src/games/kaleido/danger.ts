@@ -1,5 +1,5 @@
 import type { Graphics } from "pixi.js"
-import { cutAt, cutOnTheWay, type Way } from "./cuts"
+import { cutAt, cutOnTheWay, isFromWithin, type Way } from "./cuts"
 import { angleOf, pointAt } from "./polar"
 import { ORBIT, SECTOR } from "./sim/circle"
 import { covers, CUT, DEPTH, pointsAt, type Shape } from "./sim/shapes"
@@ -14,7 +14,9 @@ const NEXT = ["#ffc452", "#ff9d28", "#ffb03c", "#ff7212"]
 const LATER = ["#dc6c16", "#c4500a", "#d05e10", "#a43604"]
 /** Shapes fade in here, a little further out than the screen is high. */
 const BEGINS = 480
-const GROWN = 410
+/** In the middle there is less room, so that fewer rows are there at once. */
+const BEGINS_WITHIN = 320
+const GROWS = 70
 
 type Drawing = Readonly<{
   /** In steps. It may be between two of them. */
@@ -36,19 +38,30 @@ type Row = Readonly<{
   /** How much of it is to be seen, from 0 to 1. */
   alpha: number
   facets: readonly string[]
+  isWithin: boolean
 }>
+
+/**
+ * As it is seen in the circle, if that is a mirror. What is near to it is as near on
+ * the other side, so it hits in the same steps.
+ */
+const inverse = (radius: number) => ORBIT ** 2 / radius
 
 const drawStone = (
   graphics: Graphics,
   angle: number,
-  { from, to, front, back, alpha, facets }: Row,
+  row: Row,
   { hasHit }: Drawing,
 ) => {
   const half = angleOf(SECTOR) / 2
+  const { from, to, front, back, alpha, facets } = row
   const last = front.length - 1
   const at = (i: number, along: number) => {
     const radius = from + (to - from) * along
-    return pointAt(angle + ((2 * i) / last - 1) * half, radius)
+    return pointAt(
+      angle + ((2 * i) / last - 1) * half,
+      row.isWithin ? inverse(radius) : radius,
+    )
   }
   const fronts = front.map((along, i) => at(i, along))
   const backs = back.map((along, i) => at(i, along))
@@ -113,8 +126,11 @@ export const drawShape = (
   drawing: Drawing,
 ) => {
   const points = pointsAt(shape, drawing.time)
-  if (points > BEGINS) return
-  const cut = cutAt(beatAt(shape.arrives).stage)
+  const { stage } = beatAt(shape.arrives)
+  const isWithin = isFromWithin(stage)
+  const begins = isWithin ? BEGINS_WITHIN : BEGINS
+  if (points > begins) return
+  const cut = cutAt(stage)
   const far = points - ORBIT
   const way = drawing.isCalm ? "straight" : cut.way
   const stray = strayOf(way, far, shape.arrives, drawing.time)
@@ -123,14 +139,17 @@ export const drawShape = (
   // are just what hits.
   const isPlain = 1 - smooth((far - PLAIN) / (STRAIGHT - PLAIN))
   const larger = Math.max(1, 1 + 0.5 * (points / ORBIT - 1))
-  const long = DEPTH + (larger - 1) * 2 * CUT
+  // Seen in the circle, they would get as much shorter as they are further in.
+  const shorter = isWithin ? Math.max(1, points / ORBIT) ** 1.5 : 1
+  const long = (DEPTH + (larger - 1) * 2 * CUT) * shorter
   const to = from + long * (cut.long + (1 - cut.long) * isPlain)
   const row = {
     from,
     to,
     ...cutOnTheWay(cut, isPlain),
-    alpha: Math.min(1, (BEGINS - points) / (BEGINS - GROWN)),
+    alpha: Math.min(1, (begins - points) / GROWS),
     facets: drawing.isNext ? NEXT : LATER,
+    isWithin,
   }
   for (let i = 0; i < shape.stones; i += 1) {
     const aside = (i + 0.5 - shape.stones / 2) * SECTOR * stray.apart

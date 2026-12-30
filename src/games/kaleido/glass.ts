@@ -13,7 +13,7 @@ import {
 } from "pixi.js"
 import { FIELD } from "@/src/sim/field"
 import { createPieces } from "./pieces"
-import { LOOKS, type Look } from "./looks"
+import { lookAt, type Look } from "./looks"
 import { pointAt } from "./polar"
 import {
   GLASS_FRAGMENT,
@@ -48,11 +48,10 @@ const SPREADS = 20
 const ALL = 2000
 /** Out here is where the rings of the beat begin. */
 const RIM = 660
+const CORE = 20
 
 /** Red and green in the trails say how much there is of each of a look's paints. */
 const AMOUNTS = ["#ff0000", "#00ff00"] as const
-
-const lookAt = (stage: number): Look => LOOKS[stage % LOOKS.length]
 
 const wholeField = () =>
   new MeshGeometry({
@@ -205,13 +204,13 @@ const createGlass = () => {
         .stroke({ width, color: AMOUNTS[color], cap: "round" })
     },
     /**
-     * Paints a ring at the rim. It is drawn in with everything else, and gets to a
+     * Paints a ring at the rim, or in the middle if all flows out. It is drawn in with everything else, and gets to a
      * radius after a whole number of beats, so it is there just on a beat.
      */
     paintRing(radius: number, inwardInABeat: number) {
       const part = Math.exp(DRAWN * look.flow.inward * inwardInABeat)
       let from = radius
-      while (from < RIM) from *= part
+      while (from < RIM && from > CORE) from *= part
       brush
         .circle(0, 0, from)
         .stroke({ width: from * 0.035, color: AMOUNTS[1], alpha: 0.75 })

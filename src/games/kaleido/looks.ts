@@ -26,7 +26,7 @@ export type Look = Readonly<{
   paint: readonly [string, string]
 }>
 
-export const LOOKS: readonly Look[] = [
+const LOOKS: readonly Look[] = [
   {
     folds: 6,
     tiling: "triangles",
@@ -79,9 +79,9 @@ export const LOOKS: readonly Look[] = [
     folds: 6,
     tiling: "petals",
     size: 1.05,
-    flow: { inward: 1, along: 0.3 },
+    flow: { inward: -1, along: 0 },
     bend: { far: 0.16, often: 2.5 },
-    wonder: "turns",
+    wonder: "meshes",
     ripples: 8,
     swirl: -0.012,
     panes: ["#1c2a94", "#401f9e", "#0f4c98", "#661f94"],
@@ -93,10 +93,12 @@ export const LOOKS: readonly Look[] = [
     size: 0.8,
     flow: { inward: 1, along: 0.4 },
     bend: { far: 0.06, often: 6 },
-    wonder: "none",
+    wonder: "turns",
     ripples: 8,
     swirl: 0.02,
     panes: ["#a0186e", "#1b3fae", "#5a1290", "#0d7f9e"],
     paint: ["#ff5ac8", "#3ad0ff"],
   },
 ]
+
+export const lookAt = (stage: number): Look => LOOKS[stage % LOOKS.length]
