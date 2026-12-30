@@ -89,15 +89,15 @@ const LOOKS: readonly Look[] = [
   },
   {
     folds: 12,
-    tiling: "triangles",
-    size: 0.8,
+    tiling: "rhombs",
+    size: 0.6,
     flow: { inward: 1, along: 0.4 },
     bend: { far: 0.06, often: 6 },
     wonder: "turns",
     ripples: 8,
     swirl: 0.02,
-    panes: ["#a0186e", "#1b3fae", "#5a1290", "#0d7f9e"],
-    paint: ["#ff5ac8", "#3ad0ff"],
+    panes: ["#8c1258", "#2a1a7c", "#5c1090", "#1c4a9c"],
+    paint: ["#6cb4ff", "#e83aa8"],
   },
 ]
 
