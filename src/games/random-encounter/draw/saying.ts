@@ -43,10 +43,10 @@ export const createSaying = () => {
       const winner = standing.find(({ id }) => id === beatenBy) ?? standing[0]
       return `The ${winner?.kind ?? "dungeon"} is now level 2!\nTry again? Press R`
     }
-    const isLast = fight === LAST_FIGHT
-    if (isLast && decided > LATER * 2)
-      return "You found 3 gold.\nAgain? Press R"
-    const isOver = decided >= STARTLED && !isLast
-    return decided < WAIT || isOver ? null : `Victory!\n${SPOILS[fight]}`
+    // After the last one, the words of the outcome say the rest.
+    const until = fight === LAST_FIGHT ? AFTERWARDS / 2 : STARTLED
+    return decided < WAIT || decided >= until
+      ? null
+      : `Victory!\n${SPOILS[fight]}`
   }
 }
