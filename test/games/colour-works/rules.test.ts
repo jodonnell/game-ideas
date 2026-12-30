@@ -38,9 +38,27 @@ describe("the end", () => {
     )
   })
 
-  it("counts the most mixers that stood there at once", () => {
-    const two = click(click(begin(1), at(10, 5)), at(12, 5))
-    expect(remove(two, at(12, 5)).mixers).toBe(2)
+  it("counts the most mixers that worked at once", () => {
+    // Blue and yellow from above and below, and yellow and red.
+    const [green, orange] = [at(10, 4), at(12, 11)]
+    const built = [
+      [at(5, 2), at(10, 2), green],
+      [at(6, 7), at(10, 7), green],
+      [at(7, 9), at(12, 9), orange],
+      [at(5, 14), at(12, 14), orange],
+    ].reduce(
+      (now, line) => drag(now, ...line),
+      click(click(begin(1), green), orange),
+    )
+    const wait = Array(20 * STEPS_PER_SECOND).fill({})
+    const two = play(built, ...wait)
+    expect(two.mixers).toBe(2)
+    const none = [green, orange].reduce(remove, two)
+    expect(play(none, ...wait).mixers).toBe(2)
+  })
+
+  it("doesn't count a mixer that never mixed", () => {
+    expect(play(click(begin(1), at(10, 5)), {}, {}).mixers).toBe(0)
   })
 
   it("counts the steps until then", () => {

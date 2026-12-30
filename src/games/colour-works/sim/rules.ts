@@ -49,7 +49,7 @@ export type State = Readonly<{
   isKept: boolean
   /** How long it took so far, until the picture is painted. */
   steps: number
-  /** The most mixers that stood there at once: fewer is cleverer. */
+  /** The most mixers that held paint at once: fewer is cleverer. */
   mixers: number
 }>
 
@@ -219,7 +219,9 @@ export const step = (state: State, input: GameInput): State => {
   const pointed = undo(point(state, input), input)
   const built = keep(pointed, sweep(lay(pointed, input), input))
   const isOver = isAllPainted(built.factory)
-  const mixers = built.factory.things.filter((each) => each?.kind === "mixer")
+  const mixers = built.factory.things.filter(
+    (thing) => thing?.kind === "mixer" && thing.colour,
+  )
   return {
     ...built,
     factory: flow(built.factory, built.drag && joinOf(built.drag)),
