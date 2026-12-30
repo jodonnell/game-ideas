@@ -59,19 +59,11 @@ const drawBounds = (
   const heightAt = (progress: number) =>
     FLOOR - BOSS.reach - BOUND_HEIGHT * 4 * progress * (1 - progress)
   if (boss.act === "sign") {
-    // All that it passes through, platforms too.
-    signs.moveTo(marks[0] - length, heightAt(0))
-    for (const mark of marks) {
-      for (let i = 1; i <= 12; i += 1) {
-        signs.lineTo(mark - length * (1 - i / 12), heightAt(i / 12))
-      }
+    // The side platforms are in its way, too.
+    for (const { x, y, width } of PLATFORMS) {
+      if (y < heightAt(0.5) - BOSS.reach) continue
+      signs.rect(x, y, width, 6).fill(danger(shown))
     }
-    signs.stroke({
-      ...danger(0.12 * shown),
-      width: 2 * BOSS.reach,
-      cap: "round",
-      join: "round",
-    })
   }
   for (const mark of marks) {
     const isPast = boss.act === "attack" && (boss.x - mark) * boss.facing > -1
@@ -81,8 +73,8 @@ const drawBounds = (
     for (let i = 0; i < 9; i += 1) {
       const progress = (i + ((time * 0.08) % 1)) / 9
       signs
-        .circle(mark - length * (1 - progress), heightAt(progress), 6)
-        .fill(danger(0.8 * shown))
+        .circle(mark - length * (1 - progress), heightAt(progress), 8)
+        .fill(danger(shown))
     }
   }
 }
@@ -190,20 +182,37 @@ const drawWave = (
   time: number,
 ) => {
   const low = y + WAVE.reach
-  const high = WAVE.reach * 2.3 + Math.sin(time * 0.9) * 4
+  const high = WAVE.reach * 2.4 + Math.sin(time * 0.9) * 4
+  // What it leaves behind shows which way it runs.
+  for (const [i, back] of [58, 92, 122].entries()) {
+    const size = 24 - i * 6
+    signs
+      .poly([
+        { x: x - way * (back + size), y: low },
+        { x: x - way * (back - size * 0.4), y: low - size },
+        { x: x - way * (back - size * 0.7), y: low },
+      ])
+      .fill(danger(0.75 - i * 0.2))
+  }
+  // A crest that breaks forwards.
+  const crest = (grown: number) => [
+    { x: x - way * (50 + grown), y: low },
+    { x: x - way * (24 + grown), y: low - high * 0.5 - grown },
+    { x: x + way * (24 + grown), y: low - high - grown },
+    { x: x + way * (9 + grown), y: low - high * 0.55 },
+    { x: x + way * (20 + grown), y: low },
+  ]
   signs
-    .poly([
-      { x: x - way * 62, y: low },
-      { x: x - way * 26, y: low - high * 0.45 },
-      { x: x + way * 10, y: low - high },
-      { x: x + way * 4, y: low - high * 0.55 },
-      { x: x + way * 22, y: low },
-    ])
+    .poly(crest(4))
+    .fill(COLORS.outline)
+    .poly(crest(0))
     .fill(COLORS.danger)
     .poly([
-      { x: x - way * 34, y: low },
-      { x: x - way * 6, y: low - high * 0.42 },
-      { x: x + way * 12, y: low },
+      { x: x - way * 28, y: low },
+      { x: x - way * 10, y: low - high * 0.45 },
+      { x: x + way * 8, y: low - high * 0.62 },
+      { x: x + way * 2, y: low - high * 0.35 },
+      { x: x + way * 10, y: low },
     ])
     .fill(COLORS.dangerLight)
 }
