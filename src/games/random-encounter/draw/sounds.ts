@@ -70,6 +70,14 @@ export const SOUNDS = {
     [1400, 500, 0.03, 0.07, "sawtooth"],
     [190, 65, 0.09, 0.17, "sine"],
   ),
+  kick() {
+    crunch(3, 0.05)
+    sound(
+      [170, 55, 0.16, 0.34, "sine"],
+      [300, 90, 0.09, 0.12, "square"],
+      [1700, 420, 0.04, 0.06, "sawtooth"],
+    )()
+  },
   heavy() {
     crunch(5, 0.09)
     thud()

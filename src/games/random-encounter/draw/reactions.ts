@@ -65,19 +65,23 @@ export const createReactions = (
     }
     const isBig = ATTACKS[how].lift > 0
     const color = on === 0 ? "#ff4f5e" : how === "cast" ? "#ff6fd0" : "#ffcf5c"
-    effects.star(x, y, isBig ? 88 : 48, "#ffffff")
-    effects.star(x, y, isBig ? 60 : 30, color)
-    effects.sparks(x, y, way, isBig ? 22 : 9, color)
+    // A kick has the weight of the body behind it, but nobody flies from it.
+    const isKick = how === "kick"
+    const size = isBig ? 1 : isKick ? 0.76 : 0.54
+    effects.star(x, y, 88 * size, "#ffffff")
+    effects.star(x, y, 58 * size, color)
+    effects.sparks(x, y, way, isBig ? 22 : isKick ? 14 : 9, color)
     if (isBig) {
       effects.ring(x, y, 120, color)
       camera.closeUp(0.07, x, y)
     }
-    camera.jolt(isBig ? 1 : 0.3, way)
+    camera.jolt(isBig ? 1 : isKick ? 0.6 : 0.3, way)
     if (on === 0) {
       heard.add(SOUNDS.hurt)
       camera.jolt(isBig ? 1.1 : 0.7, way)
     }
     if (isBig) heard.add(SOUNDS.heavy)
+    else if (isKick) heard.add(SOUNDS.kick)
     else if (on !== 0) heard.add(SOUNDS.light)
   }
 

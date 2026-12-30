@@ -80,7 +80,7 @@ export const ATTACKS: Readonly<Record<AttackName, Attack>> = {
     stun: 24,
     push: 4,
     lift: 0,
-    stop: 5,
+    stop: 8,
   },
   // It grabs whom it reaches. The blow is for when they are let go.
   throw: {
