@@ -6,6 +6,10 @@ export const TILINGS = [
   "petals",
 ] as const
 
+/** What a glass does that no kaleidoscope can. */
+export const WONDERS = ["none", "falls", "breathes", "turns"] as const
+export type Wonder = (typeof WONDERS)[number]
+
 /** How the glass is cut into panes. */
 export type Tiling = (typeof TILINGS)[number]
 
@@ -69,10 +73,12 @@ uniform vec4 uPanes[8];
 uniform vec4 uPaints[4];
 uniform vec4 uCut[2];
 uniform vec4 uFlow[2];
-// For the old look and the new: how far it bends, how often, and its ripples
+// For the old look and the new: how far it bends, how often, its ripples and its wonder
 uniform vec4 uLife[2];
 uniform float uWave;
 uniform float uLight;
+// How much of the beat is over, from 0 to 1
+uniform float uBeat;
 // The mirror that the picture folds over at, and how far it is over, from 0 to half a turn
 uniform vec2 uOver;
 // For two cracks: their angle, and how far the glass has slipped along them
@@ -155,6 +161,14 @@ Pane petals(vec2 p) {
   return Pane(min(side.x, side.y), hash(floor(s)), f.x - 0.5 + bend, floor(s) + 0.5);
 }
 
+Pane paneAt(int tiling, vec2 at) {
+  if (tiling == 0) return triangles(at);
+  if (tiling == 1) return shards(at);
+  if (tiling == 2) return rhombs(at);
+  if (tiling == 3) return scales(at);
+  return petals(at);
+}
+
 vec2 slipped(vec2 p, float angle, float far) {
   vec2 way = vec2(sin(angle), -cos(angle));
   float side = sign(dot(p, vec2(-way.y, way.x)));
@@ -210,12 +224,21 @@ void main() {
   float bend = life.x * sin(depth * life.y + flowed.x * 3.0);
   vec2 at = vec2(folded + bend, depth) * scale + shift;
   int tiling = int(cut.z + 0.5);
-  Pane pane;
-  if (tiling == 0) pane = triangles(at);
-  else if (tiling == 1) pane = shards(at);
-  else if (tiling == 2) pane = rhombs(at);
-  else if (tiling == 3) pane = scales(at);
-  else pane = petals(at);
+  int wonder = int(life.w + 0.5);
+  // All that is wild is out here, and fades towards the circle.
+  float wild = smoothstep(190.0, 420.0, radius);
+  // On each beat a swell goes out through the glass, and lifts its panes.
+  float swell = sin(depth * 5.0 - uBeat * TURN);
+  if (wonder == 2) at.y += 0.3 * wild * swell;
+  // The rings turn against each other on their way in, until they are near the circle.
+  float turned = 0.0;
+  if (wonder == 3) {
+    float ring = floor(at.y);
+    float far = max(0.0, (ring + 0.5 - shift.y) / scale.y - 1.4);
+    turned = (mod(ring, 2.0) * 2.0 - 1.0) * far * 1.3 * scale.x;
+  }
+  at.x += turned;
+  Pane pane = paneAt(tiling, at);
 
   float pick = pane.id * 3.999;
   vec3 color = uPanes[which * 4 + int(pick)].rgb;
@@ -225,13 +248,14 @@ void main() {
   // is paint, it takes the place of the pane's own colour. Added up, the two would be
   // white, which only selves are.
   vec2 heart = (pane.heart - shift) / scale;
-  heart.x -= life.x * sin(heart.y * life.y + flowed.x * 3.0);
+  heart.x -= turned / scale.x + life.x * sin(heart.y * life.y + flowed.x * 3.0);
   vec2 much = texture(uTrails, uvAt(heart.x + cut.y, 60.0 * exp(heart.y))).rg;
   // It takes the paint there is more of. Mixed, the two would be grey.
   vec3 light = uPaints[which * 2 + (much.g > much.r ? 1 : 0)].rgb;
   float lit = smoothstep(0.12, 0.55, max(much.r, much.g));
   color = mix(color * 0.8, light * (0.8 + 0.4 * pane.id), lit);
   color *= 1.0 + 0.5 * pane.slope;
+  if (wonder == 2) color *= 1.0 + 0.25 * wild * swell;
 
   // Each pane is cut at a slant along the lead, and the side towards the light from
   // above shines. The slant is as wide on the screen for a large pane as for a small.
@@ -240,6 +264,26 @@ void main() {
   float onEdge = 1.0 - smoothstep(0.0, 1.0, (pane.edge - 0.04) / max(steep * 22.0, 0.0001));
   float facing = dot(slant / max(steep, 0.0001), vec2(-0.5, 0.86));
   color *= 1.0 + onEdge * (facing > 0.0 ? 1.1 * facing : 0.55 * facing);
+
+  // Some panes are open. Through them one looks down a shaft: its walls go by more
+  // slowly, and are darker and bluer, the deeper they are.
+  if (wonder == 1 && fract(pane.id * 7.0) < 0.55) {
+    vec3 below = vec3(0.0);
+    for (int k = 1; k <= 3; k++) {
+      float deep = float(k);
+      vec2 there = at * (1.0 + 0.35 * deep) - shift * (0.35 * deep + 1.0 - 1.0 / (1.0 + deep)) + 31.0 * deep;
+      Pane lower = paneAt(tiling, there);
+      if (k < 3 && fract(lower.id * 7.0) < 0.5) continue;
+      vec3 its = mix(vec3(0.02, 0.32, 0.62), vec3(0.03, 0.12, 0.4), deep / 3.0);
+      its *= (0.55 + 0.45 * lower.id) * (2.0 - 0.5 * deep);
+      below = its * smoothstep(0.02, 0.2, lower.edge);
+      break;
+    }
+    // The rim of the hole throws a shadow on what is below.
+    below *= smoothstep(0.06, 0.34, pane.edge);
+    float open = smoothstep(0.05, 0.08, pane.edge) * smoothstep(170.0, 260.0, radius);
+    color = mix(color, below, open);
+  }
 
   // However it is lit, it is never as bright as the darkest stone.
   color = min(color, vec3(0.72));

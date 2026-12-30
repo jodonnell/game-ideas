@@ -255,7 +255,8 @@ export const createView = (field: Container): View<State> => {
         )
       }
 
-      if (renderer) glass.draw(renderer, alpha)
+      if (renderer)
+        glass.draw(renderer, alpha, isCalm.matches ? 0 : beatAt(at).beat % 1)
 
       cracks.clear()
       for (const mirror of mirrorsAt(stage)) {

@@ -14,7 +14,13 @@ import {
 import { FIELD } from "@/src/sim/field"
 import { LOOKS, type Look } from "./looks"
 import { pointAt } from "./polar"
-import { GLASS_FRAGMENT, TILINGS, TRAILS_FRAGMENT, VERTEX } from "./shaders"
+import {
+  GLASS_FRAGMENT,
+  TILINGS,
+  TRAILS_FRAGMENT,
+  VERTEX,
+  WONDERS,
+} from "./shaders"
 
 type Stroke = Readonly<{
   /** Clockwise from the top, in radians. */
@@ -107,10 +113,11 @@ const createGlass = () => {
     uCut: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
     // For both as well: how far it has flowed inward and along
     uFlow: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
-    // For both: how far it bends, how often, and how many ripples a pane has
+    // For both: how far it bends, how often, how many ripples a pane has, and its wonder
     uLife: { value: new Float32Array(8), type: "vec4<f32>", size: 2 },
     uWave: { value: 0, type: "f32" },
     uLight: { value: 1, type: "f32" },
+    uBeat: { value: 0, type: "f32" },
     uOver: { value: new Float32Array(2), type: "vec2<f32>" },
     uSlip: { value: new Float32Array(4), type: "vec4<f32>" },
   })
@@ -134,7 +141,10 @@ const createGlass = () => {
   const setCut = (which: 0 | 1, of: Look, tilted: number) => {
     const { uCut, uPanes, uPaints, uLife } = glassUniforms.uniforms
     uCut.set([of.folds, tilted, TILINGS.indexOf(of.tiling), of.size], which * 4)
-    uLife.set([of.bend.far, of.bend.often, of.ripples], which * 4)
+    uLife.set(
+      [of.bend.far, of.bend.often, of.ripples, WONDERS.indexOf(of.wonder)],
+      which * 4,
+    )
     uPanes.set(of.panes.flatMap(rgb), which * 16)
     uPaints.set(of.paint.flatMap(rgb), which * 8)
   }
@@ -204,7 +214,8 @@ const createGlass = () => {
       over = Math.min(1, over + 1 / foldSteps)
       light += (brightness - light) * 0.1
     },
-    draw(renderer: Renderer, alpha: number) {
+    /** `beat` is how much of the beat is over, from 0 to 1. */
+    draw(renderer: Renderer, alpha: number, beat: number) {
       const sharp = Math.min(
         SHARPEST,
         Math.max(1, (renderer.height * renderer.resolution) / FIELD.height),
@@ -223,6 +234,7 @@ const createGlass = () => {
       )
       uniforms.uWave = wave - SPREADS * (1 - alpha)
       uniforms.uLight = light
+      uniforms.uBeat = beat
       const part = over === 1 ? 0 : over + alpha / foldSteps
       // It is lifted slowly, and falls.
       uniforms.uOver.set([tilt, Math.PI * Math.min(1, part) ** 1.7])

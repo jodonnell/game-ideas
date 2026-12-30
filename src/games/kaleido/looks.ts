@@ -1,4 +1,4 @@
-import type { Tiling } from "./shaders"
+import type { Tiling, Wonder } from "./shaders"
 
 /** The glass of one stage: how it is folded, cut, coloured, and how it flows. */
 export type Look = Readonly<{
@@ -11,6 +11,8 @@ export type Look = Readonly<{
   flow: Readonly<{ inward: number; along: number }>
   /** How far its lines sway, and how often on their way into the middle. */
   bend: Readonly<{ far: number; often: number }>
+  /** What it does besides. */
+  wonder: Wonder
   /** How finely a lit pane ripples. */
   ripples: number
   /** How the trails turn on their way into the middle. */
@@ -31,6 +33,7 @@ export const LOOKS: readonly Look[] = [
     size: 1.2,
     flow: { inward: 1, along: 0.15 },
     bend: { far: 0.1, often: 2.5 },
+    wonder: "none",
     ripples: 9,
     swirl: 0.006,
     panes: ["#0b2a7a", "#0d4fa8", "#0a7f96", "#2b1f7d"],
@@ -42,6 +45,7 @@ export const LOOKS: readonly Look[] = [
     size: 1,
     flow: { inward: 1, along: 0 },
     bend: { far: 0.09, often: 5 },
+    wonder: "none",
     ripples: 9,
     swirl: 0,
     panes: ["#101a5c", "#241f8a", "#0c3f7a", "#46209a"],
@@ -50,9 +54,10 @@ export const LOOKS: readonly Look[] = [
   {
     folds: 6,
     tiling: "shards",
-    size: 1.7,
+    size: 1.35,
     flow: { inward: 1.2, along: 0.4 },
     bend: { far: 0.1, often: 4 },
+    wonder: "falls",
     ripples: 10,
     swirl: 0.014,
     panes: ["#4d0f7a", "#8c1a94", "#38189a", "#6a0f5c"],
@@ -64,6 +69,7 @@ export const LOOKS: readonly Look[] = [
     size: 1.3,
     flow: { inward: 0.8, along: 0 },
     bend: { far: 0.12, often: 3 },
+    wonder: "breathes",
     ripples: 7,
     swirl: 0,
     panes: ["#087a5a", "#10a873", "#0b86a3", "#104f80"],
@@ -72,9 +78,10 @@ export const LOOKS: readonly Look[] = [
   {
     folds: 6,
     tiling: "petals",
-    size: 1.4,
+    size: 1.05,
     flow: { inward: 1, along: 0.3 },
     bend: { far: 0.16, often: 2.5 },
+    wonder: "turns",
     ripples: 8,
     swirl: -0.012,
     panes: ["#0a6e78", "#0b4f8a", "#0c8a6a", "#123a78"],
@@ -83,9 +90,10 @@ export const LOOKS: readonly Look[] = [
   {
     folds: 12,
     tiling: "triangles",
-    size: 1.4,
+    size: 0.8,
     flow: { inward: 1, along: 0.4 },
     bend: { far: 0.06, often: 6 },
+    wonder: "none",
     ripples: 8,
     swirl: 0.02,
     panes: ["#a0186e", "#1b3fae", "#5a1290", "#0d7f9e"],
