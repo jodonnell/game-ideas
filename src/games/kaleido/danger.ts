@@ -120,3 +120,25 @@ export const drawShape = (
     drawStone(graphics, angleOf(place), row, drawing)
   }
 }
+
+/** For how many steps before it arrives a row shows on the circle where it will hit. */
+const AIMS = 34
+
+/** Lights the parts of the circle that the next stones will hit, more as they near. */
+export const drawTargets = (
+  graphics: Graphics,
+  shapes: readonly Shape[],
+  time: number,
+) => {
+  for (const { place, stones, arrives } of shapes) {
+    const near = 1 - (arrives - time) / AIMS
+    if (near <= 0 || near > 1) continue
+    const half = (stones * SECTOR) / 2
+    const [from, to] = [angleOf(place - half), angleOf(place + half)]
+    const start = pointAt(from, ORBIT)
+    graphics
+      .moveTo(start.x, start.y)
+      .arc(0, 0, ORBIT, from - Math.PI / 2, to - Math.PI / 2)
+      .stroke({ width: 2 + 3 * near, color: NEAR[1], alpha: 0.9 * near })
+  }
+}

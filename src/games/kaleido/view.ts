@@ -3,7 +3,7 @@ import type { View } from "@/src/session/game"
 import { FIELD } from "@/src/sim/field"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { drawCrack } from "./cracks"
-import { drawShape } from "./danger"
+import { drawShape, drawTargets } from "./danger"
 import { createFigures, createWords } from "./figures"
 import { theGlass } from "./glass"
 import { angleOf, pointAt } from "./polar"
@@ -267,6 +267,7 @@ export const createView = (field: Container): View<State> => {
       }
 
       danger.clear()
+      if (!now.hit) drawTargets(danger, now.shapes, at)
       now.shapes.forEach((shape, i) => {
         const hasHit = now.hit?.shape === i
         const isReal = now.hit === null || hasHit
