@@ -33,12 +33,12 @@ const crunch = (count: number, seconds: number) => {
 }
 
 const thud = sound(
-  [210, 48, 0.28, 0.42, "sine"],
+  [145, 48, 0.36, 0.42, "sine"],
   [320, 60, 0.14, 0.11, "square"],
   [2200, 300, 0.05, 0.06, "sawtooth"],
 )
 const boom = sound(
-  [170, 36, 0.5, 0.5, "sine"],
+  [145, 36, 0.5, 0.5, "sine"],
   [420, 50, 0.26, 0.12, "sawtooth"],
   [1800, 120, 0.12, 0.06, "square"],
 )
@@ -90,14 +90,20 @@ export const SOUNDS = {
   ),
   /** A shield falls. */
   clang: sound([1240, 1180, 0.5, 0.09], [1890, 1840, 0.35, 0.06]),
-  hurt: sound([210, 60, 0.2, 0.14, "sawtooth"], [150, 50, 0.25, 0.35, "sine"]),
+  hurt: sound(
+    [820, 390, 0.24, 0.1, "square"],
+    [210, 60, 0.2, 0.14, "sawtooth"],
+    [150, 50, 0.25, 0.3, "sine"],
+  ),
+  /** A blow that stops nobody. */
+  shrug: sound([620, 410, 0.07, 0.14], [170, 90, 0.09, 0.25, "sine"]),
   grab: sound([180, 420, 0.12, 0.09, "square"]),
   letGo: sound([520, 110, 0.24, 0.12, "sawtooth"]),
-  land: sound([140, 45, 0.12, 0.32, "sine"]),
+  land: sound([140, 45, 0.12, 0.32, "sine"], [700, 200, 0.05, 0.06, "square"]),
   jump: sound([240, 480, 0.09, 0.07]),
   shoot: sound([1300, 420, 0.22, 0.12]),
   warn: {
-    lunge: sound([180, 520, 0.3, 0.2, "sine"]),
+    lunge: sound([180, 520, 0.3, 0.2, "sine"], [540, 1560, 0.3, 0.08]),
     // A blade is drawn: the hardest blow is not the one to miss.
     swing: sound([620, 780, 0.26, 0.09, "square"], [1860, 2340, 0.3, 0.07]),
     cast: sound([500, 1500, 0.6, 0.09, "sine"]),

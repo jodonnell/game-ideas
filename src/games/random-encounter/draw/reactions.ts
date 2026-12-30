@@ -60,7 +60,7 @@ export const createReactions = (
     if (struck && isSteady(struck)) {
       // It did nothing to stop them, and must not look as if it had.
       effects.sparks(x, y, -way, 5, "#8d80ac")
-      heard.add(SOUNDS.block)
+      heard.add(SOUNDS.shrug)
       return
     }
     const isBig = ATTACKS[how].lift > 0
