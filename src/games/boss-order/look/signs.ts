@@ -21,9 +21,11 @@ const danger = (alpha: number) => ({ color: COLORS.danger, alpha })
 
 /** A lit strip along the floor, with arrows the way it will roll. */
 const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
-  const { x, facing } = boss
+  const { facing } = boss
+  // From its edge, so that its face stays clear.
+  const x = boss.x + facing * BOSS.reach
   const end = facing > 0 ? FIELD.width : 0
-  const length = Math.abs(end - x) * shown
+  const length = Math.max(0, (end - x) * facing) * shown
   signs
     .rect(Math.min(x, x + facing * length), FLOOR, length, 10)
     .fill(danger(1))
@@ -36,7 +38,6 @@ const drawLane = (signs: Graphics, boss: Boss, time: number, shown: number) => {
     .fill(danger(0.1))
   const gap = 150
   for (let along = (time * 7) % gap; along < length - 30; along += gap) {
-    if (along < BOSS.reach) continue
     const at = x + facing * along
     const y = FLOOR - BOSS.reach
     signs
