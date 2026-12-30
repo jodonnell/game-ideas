@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ATTACKS } from "@/src/games/random-encounter/sim/attacks"
+import { ATTACKS, BLOCK_STOP } from "@/src/games/random-encounter/sim/attacks"
 import { step, type State } from "@/src/games/random-encounter/sim/rules"
 import { NO_INPUT } from "@/src/sim/input"
 import {
@@ -91,13 +91,17 @@ describe("holding away", () => {
 
 describe("being hit", () => {
   it("leaves the player a moment in which nothing hits them", () => {
-    const start = attacking(
-      attacking(withAnother(facing(NEAR), NEAR + 90), 0),
-      1,
-    )
-    expect(lost(start, after(start, NO_INPUT, RUSH + 20))).toBe(
-      ATTACKS.lunge.damage,
-    )
+    const start = attacking(facing(NEAR))
+    const hurt = until(start, ({ player }) => player.act === "stunned")
+    const up = until(hurt, ({ player }) => player.act === "free")
+    // Somebody is upon them just then.
+    const [slime] = attacking(up).enemies
+    const leaping = { ...slime, x: up.player.x + NEAR, facing: -1 as const }
+    const soon = {
+      ...up,
+      enemies: [{ ...leaping, since: ATTACKS.lunge.windUp - 1 }],
+    }
+    expect(lost(up, after(soon, NO_INPUT, 20))).toBe(0)
   })
 })
 
@@ -118,11 +122,12 @@ describe("a slime", () => {
     expect(lost(start, over)).toBe(0)
   })
 
-  it("is open for a heavy blow after a block", () => {
+  it("is dazed by a block, for long enough to walk up and hit it hard", () => {
     const start = { ...attacking(facing(NEAR)), calm: 0 }
     const blocked = until(start, isOver, AWAY)
-    const back = until(blocked, ({ stop }) => stop === 0)
-    const hit = after(step(back, HEAVY), NO_INPUT, ATTACKS.heavy.windUp)
-    expect(hit.enemies[0].health).toBeLessThan(start.enemies[0].health)
+    const back = after(blocked, push(1), BLOCK_STOP + 10)
+    const winding = after(step(back, HEAVY), NO_INPUT, ATTACKS.heavy.windUp - 2)
+    expect(winding.enemies[0].act).toBe("stunned")
+    expect(step(step(winding, NO_INPUT), NO_INPUT).enemies[0].act).toBe("flung")
   })
 })

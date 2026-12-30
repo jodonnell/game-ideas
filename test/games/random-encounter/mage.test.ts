@@ -55,6 +55,19 @@ describe("a mage", () => {
     expect(hurt(start, jumped)).toBe(0)
   })
 
+  it("his shot is gone once the fight is won", () => {
+    const start = facing(70, "mage")
+    const [mage] = start.enemies
+    const last = {
+      ...start,
+      enemies: [{ ...mage, health: 1 }],
+      shots: [{ from: mage.id, x: start.player.x - 200, way: 1 as const }],
+    }
+    const won = until(step(last, LIGHT), ({ decided }) => decided > 0)
+    expect(won.enemies[0].health).toBe(0)
+    expect(hasShot(won)).toBe(false)
+  })
+
   it("shoots nothing if he is hit first", () => {
     const start = attacking(facing(70, "mage"))
     const now = after(step(start, LIGHT), NO_INPUT, ATTACKS.cast.windUp)

@@ -38,7 +38,10 @@ describe("the end of a wind-up", () => {
 
 describe("a slime that took a row of light blows", () => {
   it("answers whoever only goes on with them", () => {
-    const start = { ...facing(CLOSE), calm: 0 }
+    const slow = facing(CLOSE)
+    // It is in no hurry, until it is hurt.
+    const enemies = slow.enemies.map((each) => ({ ...each, rest: 1000 }))
+    const start = { ...slow, calm: 0, enemies }
     const hurt = until(start, ({ player }) => player.act === "stunned", LIGHT)
     expect(hurt.enemies[0].health).toBeGreaterThan(0)
   })

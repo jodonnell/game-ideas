@@ -8,6 +8,7 @@ import {
 import { NO_INPUT, type GameInput } from "@/src/sim/input"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { playWell } from "./bot"
+import { after } from "./hands"
 
 const LONG = 180 * STEPS_PER_SECOND
 
@@ -19,6 +20,9 @@ const play = (seed: number, choose: (state: State) => GameInput) => {
   }
   return seen
 }
+
+const attacksAtOnce = ({ enemies, player }: State) =>
+  enemies.map((each) => ({ ...each, rest: 0, x: player.x + 150 }))
 
 describe("the three fights", () => {
   it("can be won, and then it says so, with the time", () => {
@@ -45,6 +49,14 @@ describe("the three fights", () => {
     expect(now.player.health).toBeLessThan(begin(1).player.health)
   })
 
+  it("begin with a moment to look at who is there", () => {
+    const { calm } = begin(1)
+    expect(calm).toBeGreaterThan(20)
+    const ready = { ...begin(1), enemies: attacksAtOnce(begin(1)) }
+    expect(after(ready, NO_INPUT, calm).enemies[0].act).toBe("free")
+    expect(after(ready, NO_INPUT, calm + 1).enemies[0].act).toBe("lunge")
+  })
+
   it("come from both sides once there are several", () => {
     const seen = play(2, playWell)
     const { player, enemies } = seen.find(({ fight }) => fight === 1) ?? seen[0]
@@ -67,5 +79,9 @@ describe("the three fights", () => {
       Math.abs(begin(seed).enemies[0].x - begin(seed).player.x),
     )
     expect(new Set(places).size).toBeGreaterThan(3)
+    const sides = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((seed) =>
+      Math.sign(begin(seed).enemies[0].x - begin(seed).player.x),
+    )
+    expect(new Set(sides).size).toBe(2)
   })
 })

@@ -119,6 +119,19 @@ describe("light and heavy", () => {
   })
 })
 
+describe("whoever gets up again", () => {
+  it("can't be hit at once, and wants to get even", () => {
+    const flung = until(step(facing(CLOSE), HEAVY), isHurt)
+    const up = until(flung, ({ enemies }) => enemies[0].act === "free")
+    const over = { ...up, player: { ...up.player, x: up.enemies[0].x - CLOSE } }
+    const { windUp, active } = ATTACKS.light
+    const now = after(step(over, LIGHT), NO_INPUT, windUp + active - 1)
+    expect(lost(over, now)).toBe(0)
+    const angry = step(step({ ...over, calm: 0 }, NO_INPUT), NO_INPUT)
+    expect(angry.enemies[0].act).toBe("lunge")
+  })
+})
+
 describe("a kick", () => {
   const jumping = (state: State) => after(state, push(0, -1), 26)
 
@@ -145,7 +158,7 @@ describe("a kick", () => {
   it("costs a moment after a miss, in which nothing else can be done", () => {
     const isDown = ({ player }: State) => player.height === 0
     const kicked = until(step(jumping(begin(1)), LIGHT), isDown)
-    expect(step(kicked, push(1)).player.x).toBe(kicked.player.x)
+    expect(after(kicked, push(1), 5).player.x).toBe(kicked.player.x)
     const jumped = until(jumping(begin(1)), isDown)
     expect(step(jumped, push(1)).player.x).not.toBe(jumped.player.x)
   })
