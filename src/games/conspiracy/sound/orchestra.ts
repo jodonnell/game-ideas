@@ -65,6 +65,9 @@ const SECTIONS: ReadonlySet<Instrument> = new Set(["bow", "shiver", "horn"])
 /** By how much a note differs from the same one before: people play it. */
 const APART = { cents: 5, loudness: 0.12, seconds: 0.012 }
 
+/** How many ways of playing there are, from soft to loud, that sound different */
+const TOUCHES = 12
+
 /** How soon a note dies away once it is let go, in seconds. */
 const RELEASE = 0.035
 
@@ -128,6 +131,31 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
     }),
   )
 
+  /**
+   * Where notes of about the same force go. They share it, as each connection that is
+   * made holds up the sound for a moment, and with four for every note, blocks of it
+   * were left out now and then.
+   */
+  const ways = new Map<string, AudioNode>()
+  const wayFor = (instrument: Instrument, force: number): AudioNode => {
+    const touch = Math.round(force * TOUCHES) / TOUCHES
+    const key = `${instrument} ${touch}`
+    const known = ways.get(key)
+    if (known) return known
+    // Whatever is played softly sounds duller too.
+    const tone = context.createBiquadFilter()
+    tone.type = "lowpass"
+    tone.Q.value = 0.3
+    tone.frequency.value = 900 + 15000 * touch ** 2
+    // What is soft is heard from further away.
+    const distance = context.createGain()
+    distance.gain.value = 0.42 - 0.27 * touch
+    tone.connect(seats.get(instrument) ?? all)
+    tone.connect(distance).connect(hall)
+    ways.set(key, tone)
+    return tone
+  }
+
   const playSound = (sound: Sound, note: Note, from: number) => {
     const { volume, length, fall = 0, late = 0 } = sound
     const { force, voice } = note
@@ -152,17 +180,7 @@ export const createOrchestra = (context: BaseAudioContext): Orchestra => {
         time + (length ?? 1),
       )
     }
-    // What is soft is heard from further away.
-    const distance = context.createGain()
-    distance.gain.value = 0.42 - 0.27 * force
-    // Whatever is played softly sounds duller too.
-    const tone = context.createBiquadFilter()
-    tone.type = "lowpass"
-    tone.Q.value = 0.3
-    tone.frequency.value = 900 + 15000 * force ** 2
-    const seat = seats.get(sound.instrument)
-    if (seat) source.connect(tone).connect(loudness).connect(seat)
-    loudness.connect(distance).connect(hall)
+    source.connect(loudness).connect(wayFor(sound.instrument, force))
     source.start(time)
     if (length !== undefined) source.stop(time + length + 7 * RELEASE)
   }
