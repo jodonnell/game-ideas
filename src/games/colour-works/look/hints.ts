@@ -2,7 +2,14 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import { feedsOf, type Factory } from "../sim/factory"
 import { BLUE, YELLOW, type Colour } from "../sim/colour"
-import { CELL, centreOf, inletOf, neighbour, type Side } from "../sim/ground"
+import {
+  CELL,
+  centreOf,
+  COLUMNS,
+  inletOf,
+  neighbour,
+  type Side,
+} from "../sim/ground"
 import type { State } from "../sim/rules"
 import { ease, type Moment } from "./moment"
 import { createPool } from "./pool"
@@ -11,8 +18,6 @@ import { createWords } from "./words"
 type Line = readonly Vector[]
 type Hint = Readonly<{
   words: string
-  /** Where the words are, clear of the lines. */
-  at: Vector
   /** Lines to lay, from corner to corner. */
   lines: readonly Line[]
   /** Where to click. */
@@ -63,14 +68,12 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
   if (mixer < 0 && !hasSky && parts[0].filled === 0) {
     return {
       words: "Drag from the blue lake to the sky",
-      at: place(12, 3),
       lines: [toInlet(0, place(4, 1))],
     }
   }
   if (mixer < 0) {
     return {
       words: "The leaves want green. Click here for a mixer",
-      at: place(12, 5.5),
       lines: [],
       click: FIRST_MIXER,
     }
@@ -94,7 +97,6 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
           : shores[0] === YELLOW_SHORE
             ? "Now yellow"
             : "Now blue",
-      at: place(12, 9),
       lines: shores.map((shore) => [
         shore,
         { x: middle.x, y: shore.y },
@@ -105,10 +107,43 @@ const hintFor = ({ factory, drag }: State): Hint | null => {
   return !isFed(1) && isMixing
     ? {
         words: "Now drag from the mixer to the leaves",
-        at: place(12, 9),
         lines: [toInlet(1, middle)],
       }
     : null
+}
+
+/** Rows for the words, the nearest to what they are about first. */
+const ROWS_FOR_WORDS = [3, 5.5, 9, 11, 14.5]
+/** Where words hide nothing that was built, and no line or place to click. */
+const placeForWords = (things: Factory["things"], hint: Hint): Vector => {
+  const columns = [8, 9, 10, 11, 12, 13, 14, 15, 16]
+  const [left, right] = [place(8, 0).x, place(16, 0).x]
+  const isCrossed = (top: number, bottom: number) =>
+    [...hint.lines, ...(hint.click ? [[hint.click, hint.click]] : [])].some(
+      (line) =>
+        line.slice(1).some((end, i) => {
+          const [xs, ys] = [
+            [line[i].x, end.x],
+            [line[i].y, end.y],
+          ]
+          return (
+            Math.max(...xs) > left &&
+            Math.min(...xs) < right &&
+            Math.max(...ys) > top &&
+            Math.min(...ys) < bottom
+          )
+        }),
+    )
+  const isClear = (row: number) => {
+    const { y } = place(0, row)
+    return (
+      !isCrossed(y - CELL * 1.2, y + CELL * 1.2) &&
+      [Math.floor(row), Math.ceil(row)].every((each) =>
+        columns.every((column) => !things[each * COLUMNS + column]),
+      )
+    )
+  }
+  return place(12, ROWS_FOR_WORDS.find(isClear) ?? 15)
 }
 
 const DASH = 16
@@ -167,7 +202,7 @@ export const createHints = () => {
         shown = hint
         if (hint) {
           write(hint.words)
-          label.position.copyFrom(hint.at)
+          label.position.copyFrom(placeForWords(state.factory.things, hint))
         }
       }
       hints.visible = shown !== null
