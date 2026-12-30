@@ -21,7 +21,7 @@ const splitBy = ({ drag, factory }: State): number | null => {
   const hasFork = (thing: Thing | null) =>
     thing?.kind === "belt"
       ? thing.lanes[0].fork !== null
-      : thing?.kind === "mixer" && thing.fork !== null
+      : thing !== null && thing.fork !== null
   const split = drag?.path.find(
     ({ cell, was }) => hasFork(factory.things[cell]) && !hasFork(was),
   )

@@ -49,6 +49,7 @@ export type Lane = Readonly<{
 type Pump = Readonly<{
   kind: "pump"
   to: Side
+  fork: Fork | null
   colour: Colour
   /** Steps until it has a blob ready. */
   wait: number
@@ -94,6 +95,7 @@ export const EMPTY: Factory = {
 export const pump = (colour: Colour, to: Side): Pump => ({
   kind: "pump",
   to,
+  fork: null,
   colour,
   wait: 0,
 })
@@ -109,13 +111,13 @@ export const mixer = (to: Side): Mixer => ({
   wait: 0,
 })
 
-/** The same belt or mixer, with a second exit. */
-export const forked = <Forking extends Belt | Mixer>(
+/** The same thing, with a second exit. */
+export const forked = <Forking extends Thing>(
   thing: Forking,
   to: Side,
 ): Forking => {
   const fork: Fork = { to, isNext: true }
-  if (thing.kind === "mixer") return { ...thing, fork }
+  if (thing.kind !== "belt") return { ...thing, fork }
   const [lane] = thing.lanes
   // What isn't past the middle can still choose.
   const blobs = lane.blobs.map((blob) =>
@@ -200,9 +202,7 @@ const work = (
 const hasExit = (thing: Thing | null, side: Side): boolean =>
   thing?.kind === "belt"
     ? thing.lanes.some((lane) => hasWay(lane, side))
-    : thing?.kind === "mixer"
-      ? hasWay(thing, side)
-      : thing?.to === side
+    : thing !== null && hasWay(thing, side)
 
 /** The sides by which paint can come into a cell. */
 export const feedsOf = (things: Things, cell: number): readonly Side[] =>
@@ -214,12 +214,12 @@ export const reached = (things: Things): ReadonlySet<Lane> => {
   /** How many sides of each mixer get paint. */
   const fed = new Map<number, number>()
   const exits: { cell: number; to: Side }[] = []
-  const goOn = (cell: number, { to, fork }: Lane | Mixer) => {
+  const goOn = (cell: number, { to, fork }: Lane | Mixer | Pump) => {
     exits.push({ cell, to })
     if (fork) exits.push({ cell, to: fork.to })
   }
   things.forEach((thing, cell) => {
-    if (thing?.kind === "pump") exits.push({ cell, to: thing.to })
+    if (thing?.kind === "pump") goOn(cell, thing)
   })
   // An array goes on to what is added to it on the way.
   for (const { cell, to } of exits) {
@@ -267,7 +267,6 @@ export const readyAt = (thing: Thing | null, side: Side): Colour | null => {
 }
 
 const withoutReady = (thing: Thing, side: Side): Thing => {
-  if (thing.kind === "pump") return { ...thing, wait: PUMP_STEPS }
   if (thing.kind === "belt") {
     const gone = lastAt(thing, side)
     return mapLanes(thing, (lane) => ({
@@ -276,7 +275,9 @@ const withoutReady = (thing: Thing, side: Side): Thing => {
     }))
   }
   const fork = thing.fork && { ...thing.fork, isNext: side !== thing.fork.to }
-  return { ...thing, fork, colour: null }
+  return thing.kind === "pump"
+    ? { ...thing, fork, wait: PUMP_STEPS }
+    : { ...thing, fork, colour: null }
 }
 
 /** What a part becomes of a blob. */
@@ -324,7 +325,7 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
   /** The exit whose turn it is, or the other if nothing can go there. */
   const wayOut = (
     cell: number,
-    { to, fork }: Lane | Mixer,
+    { to, fork }: Lane | Mixer | Pump,
     isFree: (side: Side) => boolean = () => true,
   ): Side | null => {
     if (!fork) return to
@@ -355,7 +356,8 @@ export const flow = (factory: Factory, gate: Gate | null = null): Factory => {
     const thing = source === null ? null : things[source]
     const isTurn =
       source === null ||
-      thing?.kind !== "mixer" ||
+      !thing ||
+      thing.kind === "belt" ||
       [null, opposite(side)].includes(wayOut(source, thing))
     return isTurn ? readyAt(thing, opposite(side)) : null
   }

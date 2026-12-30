@@ -51,7 +51,7 @@ export const clicked = (things: Things, cell: number): Thing => {
   }
   if (thing) {
     const turned = clockwise(thing.to)
-    return { ...thing, to: freeSide(EMPTY.things, cell, turned) }
+    return { ...thing, to: freeSide(EMPTY.things, cell, turned), fork: null }
   }
   const paint = lakeBeside(cell)
   const to = freeSide(things, cell, "right")
@@ -67,11 +67,7 @@ export const click = (things: Things, cell: number): Things => {
 const exitsOf = (thing: Thing | null): readonly Side[] => {
   if (!thing) return []
   const lanes = thing.kind === "belt" ? thing.lanes : [thing]
-  return SIDES.filter((side) =>
-    lanes.some((lane) =>
-      "fork" in lane ? hasWay(lane, side) : lane.to === side,
-    ),
-  )
+  return SIDES.filter((side) => lanes.some((lane) => hasWay(lane, side)))
 }
 
 /** The lanes and mixers that get paint by what is new since then. */
@@ -91,7 +87,8 @@ const fedByNew = (things: Things, before: Things) => {
     const thing = ahead === null ? null : things[ahead]
     if (ahead === null || !thing || !isTaken(things, cell, side)) continue
     const fed = thing.kind === "belt" ? laneFrom(thing, opposite(side)) : thing
-    if (!fed || !("fork" in fed) || found.has(fed)) continue
+    if (!fed || ("kind" in fed && fed.kind === "pump") || found.has(fed))
+      continue
     found.add(fed)
     way.push(
       ...SIDES.filter((out) => hasWay(fed, out)).map((out) => ({

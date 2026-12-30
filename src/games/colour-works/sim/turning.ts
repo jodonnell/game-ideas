@@ -9,7 +9,6 @@ import {
   type Belt,
   type Blob,
   type Lane,
-  type Mixer,
   type Thing,
   type Things,
 } from "./factory"
@@ -126,13 +125,12 @@ export const aim = (
     const paint = lakeBeside(cell)
     return paint ? pump(paint, to) : belt(to)
   }
-  if (thing.kind === "mixer") {
+  if (thing.kind !== "belt") {
     if (hasWay(thing, to)) return thing
     const isFree = !feedsOf(things, cell).includes(to)
     const isSplit = isFree && isTaken(things, cell, thing.to)
     return isSplit ? forked(thing, to) : { ...thing, to, fork: null }
   }
-  if (thing.kind === "pump") return { ...thing, to }
   // What this line has just laid here turns. Only what stood here splits.
   const { was } = drag.path[drag.path.length - 1]
   const [lane] = thing.lanes
@@ -151,7 +149,7 @@ export const aim = (
 }
 
 /** What splits goes on by its other exit alone, if one of them is gone. */
-export const withoutExit = <Splitting extends Belt | Mixer>(
+export const withoutExit = <Splitting extends Thing>(
   thing: Splitting,
   side: Side,
 ): Splitting => {
@@ -160,7 +158,7 @@ export const withoutExit = <Splitting extends Belt | Mixer>(
   const { to, fork } = exits
   if (!fork || !hasWay(exits, side)) return thing
   const left = to === side ? fork.to : to
-  if (thing.kind === "mixer") return { ...thing, to: left, fork: null }
+  if (thing.kind !== "belt") return { ...thing, to: left, fork: null }
   const [lane] = thing.lanes
   const blobs = lane.blobs.filter((blob) => blob.to !== side)
   return { ...thing, lanes: [leadBy({ ...lane, blobs }, left)] }

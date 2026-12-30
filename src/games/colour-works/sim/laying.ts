@@ -65,12 +65,7 @@ const isOldLine = ({ things, drag: { path } }: Laid): boolean =>
 /** Whether a thing would lose a way out that is in use, to lead to a third side. */
 const wouldCut = (things: Things, cell: number, side: Side): boolean => {
   const thing = things[cell]
-  const exits =
-    thing?.kind === "belt"
-      ? thing.lanes[0]
-      : thing?.kind === "mixer"
-        ? thing
-        : null
+  const exits = thing?.kind === "belt" ? thing.lanes[0] : thing
   if (!exits?.fork || hasWay(exits, side)) return false
   return isTaken(things, cell, exits.fork.to)
 }

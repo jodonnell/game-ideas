@@ -15,7 +15,7 @@ const mendAround = (things: Things, cell: number): Things =>
   SIDES.reduce((now, side) => {
     const beside = neighbour(cell, side)
     const thing = beside === null ? null : now[beside]
-    if (beside === null || !thing || thing.kind === "pump") return now
+    if (beside === null || !thing) return now
     if (isTaken(now, beside, opposite(side))) return now
     const mended = withoutExit(thing, opposite(side))
     return mended === thing ? now : now.with(beside, mended)
@@ -81,7 +81,7 @@ export const clearLine = (things: Things, start: number): Things => {
     const behind = feeds.length === 1 ? neighbour(cell, feeds[0]) : null
     const thing = behind === null ? null : things[behind]
     if (behind === null || !thing) break
-    if (thing.kind === "pump") source = behind
+    if (thing.kind === "pump" && !thing.fork) source = behind
     if (thing.kind !== "belt") break
     const before = thing.lanes.find(({ to }) => to === opposite(feeds[0]))
     if (!before || before.fork || line.has(before)) break

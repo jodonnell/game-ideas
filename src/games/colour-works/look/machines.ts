@@ -228,7 +228,7 @@ const createMachine = (kind: Machine["kind"], cell: number, since: number) => {
       machine.scale.set(pop((time - since) / 14))
       const wait = Math.max(0, thing.wait - alpha)
       // It reaches out for as long as its paint has nowhere to go.
-      const fork = thing.kind === "mixer" ? thing.fork : null
+      const { fork } = thing
       const inner = kind === "mixer" ? 5 : 0
       exits.forEach((exit, i) => {
         const to = i === 0 ? thing.to : fork?.to

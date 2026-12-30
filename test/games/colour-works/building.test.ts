@@ -535,6 +535,24 @@ describe("a drag over other belts", () => {
     expect(blobsAt(later.factory, goal)[0]?.colour).toBe(YELLOW)
   })
 
+  it("lets a pump feed two lines, one after the other", () => {
+    const [first, second] = [at(12, rowOf(SHORE)), at(columnOf(SHORE), 0)]
+    const state = drag(drag(START, SHORE, first), SHORE, second)
+    const wait = Array(20 * BELT_STEPS).fill({})
+    const fed = (cell: number) => blobsAt(play(state, ...wait).factory, cell)
+    expect(read(state, SHORE)).toBe("pump right/up")
+    expect(fed(first).length).toBeGreaterThan(0)
+    expect(fed(second).length).toBeGreaterThan(0)
+    // Without one of them, all of it goes to the other.
+    const less = remove(state, second)
+    expect(read(less, SHORE)).toBe("pump right")
+  })
+
+  it("turns a pump that leads nowhere yet", () => {
+    const state = drag(click(START, SHORE), SHORE, at(columnOf(SHORE), 0))
+    expect(read(state, SHORE)).toBe("pump up")
+  })
+
   it("never cuts off one of two branches for a third", () => {
     const line = drag(START, at(8, 6), at(16, 6))
     const two = drag(line, at(12, 6), at(12, 10))
