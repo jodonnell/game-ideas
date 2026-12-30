@@ -29,12 +29,14 @@ export const createAdvice = () => {
   let blocked = 0
   let isAdvised = true
   let hasThrown = false
+  let hasHit = false
+  let hasKicked = false
   let hasStoppedShot = false
   /** For how many steps more a blow that stopped nobody matters */
   let shrugged = 0
   let reading = 0
 
-  return ({ player, enemies, landed, shots }: State): string | null => {
+  return ({ fight, player, enemies, landed, shots }: State): string | null => {
     shrugged -= 1
     reading -= 1
     const far = ({ x }: Fighter) => (x - player.x) * player.facing
@@ -50,6 +52,8 @@ export const createAdvice = () => {
       isAdvised = !isBlocked && blocked < KNOWN
       if (isAdvised && shrugged > 0) reading = READ
     }
+    hasHit ||= landed.some(({ by }) => by === 0)
+    hasKicked ||= player.act === "kick"
     hasThrown ||= enemies.some(
       ({ act, hasShield }) => act === "held" && hasShield,
     )
@@ -69,7 +73,13 @@ export const createAdvice = () => {
     if (way && !hasStoppedShot) {
       return `Hold ${way < 0 ? "left" : "right"} until it hits!`
     }
-    if (attacker || hasThrown || player.act === "hold") return null
+    if (attacker || player.act === "hold") return null
+    // There is time to read it while the first one is away.
+    const isAway = enemies.every((each) => Math.abs(far(each)) > NEAR)
+    if (fight === 0 && hasHit && !hasKicked && isAway) {
+      return "In the air, light is a kick!"
+    }
+    if (hasThrown) return null
     // A throw takes the nearest one of those who can be thrown just now.
     const [nearest] = enemies
       .filter(({ health, grace }) => health > 0 && grace === 0)
