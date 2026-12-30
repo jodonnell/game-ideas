@@ -208,22 +208,34 @@ const wayTowards = (laid: Laid, to: number): Side | null => {
   )
 }
 
-/** The shore just behind a line that begins on open land and leads away. */
-const shoreBehind = ({ things, drag }: Laid, way: Side): number | null => {
+/**
+ * The way from the beginning of a line on open land to a shore beside it, where
+ * a pump can feed it: best of all right behind it.
+ */
+const wayToShore = ({ things, drag }: Laid, way: Side): Side | null => {
   const from = endOf(drag)
   if (drag.path.length > 1 || !isLand(from)) return null
   if (things[from] || lakeBeside(from)) return null
-  const back = neighbour(from, opposite(way))
-  const isShore = back !== null && isLand(back) && lakeBeside(back) !== null
-  return isShore && !things[back] ? back : null
+  const second = clockwise(way)
+  return (
+    [opposite(way), second, opposite(second), way].find((side) => {
+      const shore = neighbour(from, side)
+      if (shore === null || !isLand(shore) || !lakeBeside(shore)) return false
+      const thing = things[shore]
+      if (thing?.kind !== "pump") return !thing
+      const next = neighbour(shore, thing.to)
+      return next !== null && !things[next]
+    }) ?? null
+  )
 }
 
 const goOne = (laid: Laid, way: Side): Laid => {
   // It was surely meant to bring paint, so it begins with a pump.
-  const shore = shoreBehind(laid, way)
-  if (shore !== null) {
-    const { things } = laid
-    return goOne(goOne({ things, drag: lineFrom(shore, true) }, way), way)
+  const toShore = wayToShore(laid, way)
+  const shore = toShore && neighbour(endOf(laid.drag), toShore)
+  if (toShore && shore !== null) {
+    const begun = { things: laid.things, drag: lineFrom(shore, true) }
+    return toShore === way ? begun : goOne(goOne(begun, opposite(toShore)), way)
   }
   const { things, drag } = laid
   const { path } = drag

@@ -192,6 +192,51 @@ describe("a drag", () => {
     expect(count(drag(START, off, at(12, 2), off, SHORE))).toBe(0)
   })
 
+  it("begins with a pump beside every lake, wherever it goes from there", () => {
+    const beside = (cell: number) =>
+      SIDES.flatMap((side) => neighbour(cell, side) ?? [])
+    const starts = cells.filter(
+      (cell) =>
+        isLand(cell) &&
+        (lakeBeside(cell) ||
+          beside(cell).some((next) => isLand(next) && lakeBeside(next))),
+    )
+    for (const start of starts) {
+      // Towards the shore it only begins there.
+      const isAway = (next: number) => lakeBeside(start) || !lakeBeside(next)
+      for (const next of beside(start).filter(isLand).filter(isAway)) {
+        const { factory } = drag(START, start, next)
+        const pumps = factory.things.flatMap((thing, cell) =>
+          thing?.kind === "pump" ? [cell] : [],
+        )
+        expect(pumps).toHaveLength(1)
+        expect([start, ...beside(start)]).toContain(pumps[0])
+        const [pump] = pumps
+        const { to } = factory.things[pump] as { to: Side }
+        expect(factory.things[neighbour(pump, to)!]?.kind).toBe("belt")
+      }
+    }
+  })
+
+  it("begins at the shore if it went there first", () => {
+    const off = neighbour(SHORE, "right")!
+    const up = neighbour(SHORE, "up")!
+    const far = neighbour(up, "right")!
+    expect(count(drag(START, off, SHORE))).toBe(0)
+    const state = drag(START, off, SHORE, up, far)
+    expect(read(state, SHORE)).toBe("pump up")
+    expect(read(state, off)).toBeNull()
+  })
+
+  it("turns a pump that led nowhere to a line that begins beside it", () => {
+    const off = neighbour(SHORE, "right")!
+    const state = drag(drag(START, SHORE, off), off, neighbour(off, "right")!)
+    const idle = click(START, SHORE)
+    const turned = drag(click(idle, SHORE), off, neighbour(off, "right")!)
+    expect(read(state, SHORE)).toBe("pump right")
+    expect(read(turned, SHORE)).toBe("pump right")
+  })
+
   it("turns its end to a mixer or an inlet that it stops beside", () => {
     const mixer = click(START, at(12, 4))
     const past = drag(mixer, A, at(12, 5))
@@ -242,15 +287,15 @@ describe("a drag", () => {
   })
 
   it("stops at a lake", () => {
-    const state = drag(START, at(5, 5), at(5, 8))
+    const state = drag(click(START, at(5, 5)), at(5, 5), at(5, 8))
     expect(read(state, at(5, 6))).toBe("belt down")
     expect(count(state)).toBe(2)
   })
 
   it("leads round a lake that it was pulled over", () => {
     const goal = at(5, 11)
-    const state = drag(START, at(5, 5), at(5, 8), goal)
-    expect(follow(state, at(5, 5))).toBe(goal)
+    const state = drag(click(START, at(5, 5)), at(5, 5), at(5, 8), goal)
+    expect(follow(state, at(5, 6))).toBe(goal)
     expect(cells.some((cell) => lakeAt(cell) && read(state, cell))).toBe(false)
   })
 
