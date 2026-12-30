@@ -50,6 +50,13 @@ describe("a throw", () => {
     }
   })
 
+  it("throws them at somebody, also if the way to nobody is still pushed", () => {
+    const start = withAnother(facing(CLOSE), -200)
+    const held = until(step(start, THROW), isHeld)
+    const thrown = until(held, isLying, push(1))
+    expect(lost(start, thrown, 1)).toBeGreaterThan(0)
+  })
+
   it("grabs nothing that is out of reach, or down", () => {
     const far = facing(200)
     expect(doMove(far, THROW).enemies[0].act).toBe("free")

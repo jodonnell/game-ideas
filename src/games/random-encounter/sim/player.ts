@@ -100,10 +100,10 @@ export const control = (
   const waiting = { player, hands: forgetInTime(hands) }
   const way = pushedSide(input)
   const facing = turned(player, way, enemies)
-  // Whoever is held is thrown the way that is pushed, or else at the others.
+  // Whoever is held is thrown the way that is pushed, if somebody is there to be hit.
   if (player.act === "hold") {
     const others = enemies.filter(({ act }) => act !== "held")
-    const to = way || turned(player, 0, others)
+    const to = turned(player, way, others)
     return { ...waiting, player: { ...player, facing: to } }
   }
 
