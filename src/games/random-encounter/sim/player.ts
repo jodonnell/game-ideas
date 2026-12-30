@@ -143,8 +143,13 @@ export const control = (
   // A light one that has landed can be broken off to block.
   const canGuard = !isJumping && (isFree(player) || canLeadOn(player))
   if (canGuard && way !== 0 && isThreatened(player, way, enemies, shots)) {
-    const guard = player.act === "guard" ? player : beginAct(player, "guard")
-    return { ...waiting, player: { ...guard, facing: -way as Side, vx: 0 } }
+    const isNew = player.act !== "guard"
+    const guard = isNew ? beginAct(player, "guard") : player
+    return {
+      player: { ...guard, facing: -way as Side, vx: 0 },
+      // What they asked for before it would take them out of it again.
+      hands: isNew ? { ...waiting.hands, wish: null } : waiting.hands,
+    }
   }
   if (!isFree(player)) return waiting
   return {

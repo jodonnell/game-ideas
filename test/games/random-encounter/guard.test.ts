@@ -39,6 +39,19 @@ describe("holding away", () => {
     expect(after(facing(NEAR), push(-0.7, -0.7), 5).player.height).not.toBe(0)
   })
 
+  it("isn't left for a jump that was asked for before it", () => {
+    const isDown = ({ player }: State) => player.height === 0
+    const landed = until(step(facing(NEAR), push(0, -1)), isDown)
+    const asked = step(landed, push(0, -1))
+    const enemies = attacking(asked).enemies.map((each) => ({
+      ...each,
+      x: asked.player.x + NEAR,
+      since: ATTACKS.lunge.windUp - 14,
+    }))
+    const start = { ...asked, enemies }
+    expect(lost(start, after(start, AWAY, RUSH))).toBe(0)
+  })
+
   it("walks away as long as nothing is about to hit", () => {
     const start = attacking(facing(NEAR))
     const walked = after(start, AWAY, 10)
