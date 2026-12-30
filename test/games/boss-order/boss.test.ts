@@ -23,6 +23,7 @@ import { bulletFrom } from "@/src/games/boss-order/sim/bullets"
 import { PLAYER } from "@/src/games/boss-order/sim/player"
 import {
   begin,
+  isOver,
   step,
   STOP_STEPS,
   type State,
@@ -78,6 +79,13 @@ describe("rolling", () => {
     }
     const middle = Math.floor(way.length / 2)
     expect(way[0] - way[1]).toBeLessThan(way[middle] - way[middle + 1])
+  })
+
+  it("begins as slowly when it rolled before", () => {
+    const { boss } = about("roll")
+    const last = { ...boss, stepsLeft: 0 }
+    const again = { ...last, speed: BOSS.reach }
+    expect(stepBoss(again, 0).x).toBe(stepBoss(last, 0).x)
   })
 
   it("hurts whoever stays where they are", () => {
@@ -426,6 +434,13 @@ describe("its eye", () => {
     const elsewhere = damageAt(boss, eye + EYE.reach + 10)
     expect(damageAt(boss, eye)).toBeGreaterThan(elsewhere)
     expect(damageAt({ ...boss, act: "rest" }, eye)).toBe(elsewhere)
+  })
+
+  it("ends the fight, also if less was left than such a shot takes", () => {
+    const boss = { ...midSign("stones"), health: 1 }
+    const bullet = { x: boss.x, y: eyeHeight(boss), direction: 1 as const }
+    const now = step({ ...begun(), boss, bullets: [bullet] }, NO_INPUT)
+    expect(isOver(now)).toBe(true)
   })
 
   it("comes down with it as it crouches to leap", () => {
