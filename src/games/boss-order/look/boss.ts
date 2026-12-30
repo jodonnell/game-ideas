@@ -191,23 +191,25 @@ const drawMouth = (face: Graphics, open: number, inside: string) => {
   }
 }
 
-/** A ray of light, fainter and fainter further out. */
-const drawRay = () =>
-  new Graphics()
-    .poly([
-      { x: 0, y: 0 },
-      { x: RAY.length, y: -RAY.width },
-      { x: RAY.length, y: RAY.width },
-    ])
-    .fill(
-      new FillGradient({
-        end: { x: 1, y: 0 },
-        colorStops: [
-          { offset: 0, color: COLORS.eye },
-          { offset: 1, color: new Color(COLORS.dangerLight).setAlpha(0) },
-        ],
-      }),
-    )
+/** Rays of light, fainter and fainter further out. */
+const drawRays = () => {
+  const light = new FillGradient({
+    end: { x: 1, y: 0 },
+    colorStops: [
+      { offset: 0, color: COLORS.eye },
+      { offset: 1, color: new Color(COLORS.dangerLight).setAlpha(0) },
+    ],
+  })
+  return Array.from({ length: RAYS }, () =>
+    new Graphics()
+      .poly([
+        { x: 0, y: 0 },
+        { x: RAY.length, y: -RAY.width },
+        { x: RAY.length, y: RAY.width },
+      ])
+      .fill(light),
+  )
+}
 
 /** The boss: a face on a wheel, that turns with it. */
 export const createBossLook = () => {
@@ -224,10 +226,9 @@ export const createBossLook = () => {
     .quadraticCurveTo(0, SHADED * 0.95, Math.cos(0.2) * SHADED, 14)
     .fill({ color: COLORS.outline, alpha: 0.28 })
   const rays = new Container()
-  rays.addChild(...Array.from({ length: RAYS }, drawRay))
+  rays.addChild(...drawRays())
   cracks.scale.set(0.9)
   wheel.addChild(stone.view, cracks)
-  stone.flash.alpha = 0
   shape.addChild(wheel, shade, stone.flash, face)
   view.addChild(rays, shape)
 
@@ -303,7 +304,7 @@ export const createBossLook = () => {
       squash.goTo(mood.squash, 0.3)
       tremble = mood.tremble
       const hasLanded = hasEntered(before, now) || hasSlammed(before, now)
-      if (hasLanded || hasBounced(before)) squash.set(0.5)
+      if (hasLanded || (now.health > 0 && hasBounced(before))) squash.set(0.5)
       lit.goTo(0, 0.35)
       pushed.goTo(0, 0.3)
       const damage = before.health - now.health

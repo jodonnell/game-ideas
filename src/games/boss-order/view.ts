@@ -22,8 +22,6 @@ import {
   hasEntered,
   hasSlammed,
   isAngry,
-  isBounding,
-  hitsEye,
   LANDED_STEPS,
 } from "./sim/boss"
 import { FIRE_STEPS, hasJumped, hasLanded } from "./sim/player"
@@ -39,6 +37,8 @@ const UP = -Math.PI / 2
 const PLAYER_MIDDLE = 36
 /** Higher up than this, jumping over a shockwave is nothing special. */
 const NEAR_WAVE = 160
+/** The same for the boss, from its edge. */
+const NEAR_BOSS = 110
 
 /** What the boss looks at: the player, or the next of its stones to land. */
 const lookedAt = ({ boss, player, stones }: State): Vector => {
@@ -122,12 +122,14 @@ export const createView = (field: Container): View<State> => {
       sounds.play("shoot")
     }
     if (now.boss.health === before.boss.health) return
-    for (const bullet of hitsOn(now.boss, before.bullets)) {
+    const hits = hitsOn(now.boss, before.bullets)
+    // Only a shot in the eye takes more than one.
+    const isInEye = before.boss.health - now.boss.health > hits.length
+    for (const bullet of hits) {
       const { x, y, direction } = bullet
-      const isInEye = hitsEye(bullet, now.boss)
       sounds.play(isInEye ? "eyeHit" : "hit")
       if (isInEye) {
-        const eye = { x: now.boss.x, y: eyeHeight(now.boss) }
+        const eye = { x: now.boss.x, y: eyeHeight(before.boss) }
         shakeBy(0.4)
         sparks.burst({
           ...eye,
@@ -210,7 +212,7 @@ export const createView = (field: Container): View<State> => {
       // They push off as they set out or turn round.
       dust(x - way * 14, y, 4, way > 0 ? Math.PI + 0.4 : -0.4, 5)
     }
-    ranTo = way
+    if (before.stopped === 0) ranTo = way
     if (hasJumped(before.player, now.player)) {
       sounds.play("jump")
       dust(x, y, 5, UP, 3)
@@ -228,14 +230,17 @@ export const createView = (field: Container): View<State> => {
     const { x, y, safe, health, isStanding } = now.player
     if (safe > 0 || health === 0 || now.boss.health === 0) return
     // To stand on a platform is safe, but nothing special.
-    if (isStanding && !isBounding(now.boss)) return
+    if (isStanding && y !== FLOOR) return
     const hasPassed = (from: number, to: number) =>
       from !== to && before.player.x < from !== x < to
     const { boss } = now
-    const isRolling = boss.act === "attack" && boss.attack === "roll"
+    const isRollingBy =
+      boss.act === "attack" &&
+      boss.attack === "roll" &&
+      Math.abs(boss.y - y + PLAYER_MIDDLE) < BOSS.reach + NEAR_BOSS
     const isWaveNear = y > FLOOR - NEAR_WAVE
     const isDodged =
-      (isRolling && hasPassed(before.boss.x, boss.x)) ||
+      (isRollingBy && hasPassed(before.boss.x, boss.x)) ||
       (isWaveNear &&
         now.waves.some((wave) =>
           hasPassed(wave.x - wave.direction * WAVE_SPEED, wave.x),

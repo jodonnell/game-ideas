@@ -107,7 +107,7 @@ export const eyeHeight = (boss: Boss) =>
   boss.y + BOSS.reach - (BOSS.reach - EYE.y) * (1 - crouch(boss))
 
 /** It opens its eye wide as it gives a sign, and can be hit there then. */
-export const hitsEye = ({ y }: Vector, boss: Boss) =>
+const hitsEye = ({ y }: Vector, boss: Boss) =>
   boss.act === "sign" &&
   Math.abs(y - eyeHeight(boss)) < EYE.reach * (1 - crouch(boss))
 
