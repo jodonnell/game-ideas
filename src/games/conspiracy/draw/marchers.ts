@@ -1,4 +1,4 @@
-import { Graphics } from "pixi.js"
+import { Container, Graphics, type GraphicsContext } from "pixi.js"
 import type { Part } from "../sim/score"
 import { DARK } from "./obstacle"
 import { mixColors } from "./palette"
@@ -423,6 +423,51 @@ export const createMarcher = (part: Part) => {
           break
         }
       }
+    },
+  }
+}
+
+/** In how many poses a whole step is drawn */
+const POSES = 32
+
+/**
+ * One of the orchestra who still hides what they carry. They are small, and all of
+ * them are there all the time, so that each pose is drawn only once: in white, to be
+ * tinted like the dark they are in, and in colour, to be laid over it.
+ */
+export const createWalker = (part: Part) => {
+  const container = new Container()
+  const dark = new Graphics()
+  const lit = new Graphics()
+  container.addChild(dark, lit)
+  const poses = new Map<string, GraphicsContext>()
+  const poseOf = (pose: number, light: number) => {
+    const key = `${pose} ${light}`
+    const known = poses.get(key)
+    if (known) return known
+    const { graphics, draw } = createMarcher(part)
+    draw({
+      stride: pose / POSES,
+      energy: 0,
+      count: 0,
+      shows: 0,
+      shade: 0xffffff,
+      light,
+    })
+    poses.set(key, graphics.context)
+    return graphics.context
+  }
+  container.once("destroyed", () => {
+    for (const pose of poses.values()) pose.destroy()
+  })
+  return {
+    container,
+    draw(stride: number, shade: number, light: number) {
+      const pose = Math.floor((stride - Math.floor(stride)) * POSES)
+      dark.context = poseOf(pose, 0)
+      dark.tint = shade
+      lit.context = poseOf(pose, 1)
+      lit.alpha = light
     },
   }
 }

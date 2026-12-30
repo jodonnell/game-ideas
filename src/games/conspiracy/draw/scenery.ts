@@ -4,7 +4,7 @@ import { PARTS } from "../sim/score"
 import { GROUND, MARGIN, RIGHT } from "./place"
 import { createLandmarks } from "./landmarks"
 import { createLights } from "./lights"
-import { createMarcher } from "./marchers"
+import { createWalker } from "./marchers"
 import { mixColors, type paletteAt } from "./palette"
 import type { Playing } from "./playing"
 import { cut, mix, scatter } from "./shapes"
@@ -394,12 +394,12 @@ export const createScenery = () => {
   const edge = createLayer(1, 760, drawEdge)
   /** Those who go the same way, below */
   const marchers = PARTS.map(({ name }) => {
-    const marcher = createMarcher(name)
-    marcher.graphics.scale.set(MARCH.size)
-    return { ...marcher, name }
+    const walker = createWalker(name)
+    walker.container.scale.set(MARCH.size)
+    return { ...walker, name }
   })
   const march = new Container()
-  march.addChild(...marchers.map(({ graphics }) => graphics))
+  march.addChild(...marchers.map(({ container }) => container))
   const dark = createLayer(1.35, 720, drawFront)
   /** Where the one who lives in the mountain is, and those who help him. */
   const king = new Container()
@@ -456,19 +456,15 @@ export const createScenery = () => {
       ground.tint(soil)
       tunnel.tint(mixColors(palette.ground, 0x000000, 0.25))
       buried.tint(mixColors(soil, palette.rim, 0.2))
-      marchers.forEach(({ graphics, draw, name }, i) => {
+      const shade = mixColors(palette.ground, palette.middle, 0.72)
+      marchers.forEach(({ container, draw, name }, i) => {
         // They keep up with the runner, more or less.
         const x =
           MARCH.from + i * MARCH.apart + 16 * Math.sin(beat * 0.21 + i * 2)
-        graphics.position.set(x, TUNNEL.floor + 3)
-        draw({
-          stride: stride + i * 0.37,
-          energy: playing.share[name] * playing.energy[name],
-          count: playing.count[name],
-          shows: 0,
-          shade: mixColors(palette.ground, palette.middle, 0.72),
-          light: 0.05 + 0.4 * playing.share[name],
-        })
+        const share = playing.share[name]
+        const energy = share * playing.energy[name]
+        container.position.set(x, TUNNEL.floor + 3 - 4 * energy)
+        draw(stride + i * 0.37, shade, 0.05 + 0.4 * share + 0.25 * energy)
       })
       march.alpha = 1 - escape
       edge.tint(palette.rim)
