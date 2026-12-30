@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { Cue } from "../sim/course"
 import { DARK, type Obstacle, OUTLINE } from "./obstacle"
-import { mixColors } from "./palette"
+import { foeColor } from "./palette"
 import { BEAT_WIDTH, DANGER, GROUND, MET_AT } from "./place"
 import { cut, mix, scatter } from "./shapes"
 
@@ -73,7 +73,7 @@ export const createRoller = (cue: Cue, index: number): Obstacle => {
       const hop = 11 * Math.abs(Math.sin(beat * Math.PI))
       stone.position.set(0, GROUND - RADIUS + 2 - hop)
       stone.rotation = -turned / RADIUS / 1.6
-      rock.tint = mixColors(palette.middle, palette.foe, 0.6)
+      rock.tint = foeColor(palette, "middle", 0.6)
       trail.clear()
       for (let i = 0; i < 6; i += 1) {
         const age = (beat * 2 + i / 6) % 1

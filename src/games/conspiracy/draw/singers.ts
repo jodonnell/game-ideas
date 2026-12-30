@@ -3,7 +3,7 @@ import type { Kind } from "../sim/course"
 import { drawBat } from "./bats"
 import { DARK, OUTLINE } from "./obstacle"
 import { mixColors } from "./palette"
-import { DANGER, POTS } from "./place"
+import { DANGER, potColor } from "./place"
 import { clamp, cut, mix, scatter } from "./shapes"
 
 type Place = Readonly<{ x: number; y: number }>
@@ -428,7 +428,7 @@ export const createSinger = (kind: Kind, salt: number) => {
             .stroke(thin)
           // What was struck back is a hat now.
           const y = -86 - 18 * sings
-          const pot = paint(POTS[salt % POTS.length])
+          const pot = paint(potColor(salt))
           graphics
             .moveTo(-37, y)
             .bezierCurveTo(-54, y - 62, 54, y - 62, 37, y)

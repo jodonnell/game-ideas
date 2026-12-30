@@ -16,7 +16,7 @@ import { createHand } from "./hand"
 import { createRoller } from "./roller"
 import { createSleeper } from "./sleeper"
 import { createWall } from "./wall"
-import { mixColors, type paletteAt } from "./palette"
+import { foeColor, mixColors, type paletteAt } from "./palette"
 import {
   BEAT_WIDTH,
   CHEST,
@@ -25,7 +25,7 @@ import {
   GROUND,
   MARGIN,
   MET_AT,
-  POTS,
+  potColor,
   REACH,
   RUNNER_X,
   WEAK,
@@ -110,7 +110,7 @@ const createMouth = (cue: Cue, index: number): Obstacle => {
       const half = mix(widest * 0.94, widest * (0.9 + 0.1 * yawn), 1 - shut)
       const deep = 16 + 84 * open
       const lip = GROUND + 1
-      const skin = mixColors(palette.ground, palette.foe, 0.42)
+      const skin = foeColor(palette, "ground", 0.42)
 
       graphics.clear()
       // The lips bulge out of the ground.
@@ -308,7 +308,7 @@ const createBrow = (cue: Cue, index: number): Obstacle => {
         26 * press -
         420 * leave -
         5 * pulse(beat)
-      const skin = mixColors(palette.near, palette.foe, 0.44)
+      const skin = foeColor(palette, "near", 0.44)
       rock.tint = skin
 
       const isAngry = beat < cue.until
@@ -409,7 +409,7 @@ const drawMissile = (index: number, radius: number, isRock: boolean) => {
       .fill(DARK)
     return graphics
   }
-  const color = POTS[index % POTS.length]
+  const color = potColor(index)
   graphics
     .ellipse(0, 0, radius, radius * 0.92)
     .fill(color)
@@ -446,7 +446,7 @@ const createMissile = (
   const container = new Container()
   const trail = new Graphics()
   const body = drawMissile(index, radius, isRock)
-  const color = isRock ? 0x6a5d78 : POTS[index % POTS.length]
+  const color = isRock ? 0x6a5d78 : potColor(index)
   const pieces = Array.from({ length: 7 }, (_, i) =>
     new Graphics()
       .poly([-radius * 0.5, 0, radius * 0.1, -radius * 0.45, radius * 0.4, 8])
@@ -583,7 +583,7 @@ const createThrower = (cue: Cue, index: number): Obstacle => {
       troll.look({
         at: { x: camera + RUNNER_X - home.x, y: 200 },
         open: isBonked ? 0.1 : 1,
-        color: mixColors(palette.near, palette.foe, 0.52),
+        color: foeColor(palette, "near", 0.52),
         glow: palette.glow,
       })
       const throws = ramp(beat, thrown - 0.1, thrown + 0.2)

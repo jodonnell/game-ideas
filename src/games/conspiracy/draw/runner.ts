@@ -4,7 +4,7 @@ import { CUES } from "../sim/course"
 import type { State } from "../sim/rules"
 import { drawBat } from "./bats"
 import { mishapAt } from "./mishaps"
-import { POTS, WEAK } from "./place"
+import { potColor, WEAK } from "./place"
 import { clamp, jointBetween, mix, ramp, smooth } from "./shapes"
 
 const HAT = 0xe8412f
@@ -662,8 +662,7 @@ export const createRunner = (): RunnerView => {
       }
       if (hit && hurtBy?.kind === "pot") {
         const worn = ramp(time, hit.at + 4, hit.at + POT_STEPS)
-        if (worn > 0 && worn < 1)
-          drawPot(head, POTS[hit.cue % POTS.length], worn)
+        if (worn > 0 && worn < 1) drawPot(head, potColor(hit.cue), worn)
       }
       graphics.pivot.set(0, spin === 0 ? 0 : -46)
       graphics.rotation = spin

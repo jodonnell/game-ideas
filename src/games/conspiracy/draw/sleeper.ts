@@ -2,7 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import type { Cue } from "../sim/course"
 import { DARK, hitAt, type Obstacle, OUTLINE } from "./obstacle"
 import { glanceAt } from "./glance"
-import { mixColors } from "./palette"
+import { foeColor, mixColors } from "./palette"
 import { BEAT_WIDTH, DANGER, GROUND, MET_AT } from "./place"
 import { clamp, mix, pulse, ramp, smooth } from "./shapes"
 
@@ -40,8 +40,8 @@ export const createSleeper = (cue: Cue, index: number): Obstacle => {
             : 0.55 * ramp(beat, cue.until + 0.1, cue.until + 0.4)
           : ramp(beat, landed, landed + 0.1)
       const snore = 0.5 - 0.5 * Math.cos(beat * Math.PI)
-      const skin = mixColors(palette.near, palette.foe, 0.72)
-      const shade = mixColors(palette.near, palette.foe, 0.52)
+      const skin = foeColor(palette, "near", 0.72)
+      const shade = foeColor(palette, "near", 0.52)
       const cloth = mixColors(0xa85070, palette.near, 0.25)
       const belly = 74 + 9 * snore * (1 - awake) - 34 * bounce
 

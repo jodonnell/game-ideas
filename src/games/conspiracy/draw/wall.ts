@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js"
 import type { Cue } from "../sim/course"
 import { answeredAt, DARK, hitAt, type Obstacle, OUTLINE } from "./obstacle"
-import { mixColors } from "./palette"
+import { foeColor, mixColors } from "./palette"
 import {
   BEAT_WIDTH,
   CHEST,
@@ -112,7 +112,7 @@ export const createWall = (cue: Cue, index: number): Obstacle => {
       container.mask = isRising ? above : null
       cracks.visible = isWhole && missed === null
       cracks.position.set(0, CHEST - GROUND + 3 * pulse(beat))
-      const stone = mixColors(palette.middle, palette.foe, 0.52)
+      const stone = foeColor(palette, "middle", 0.52)
       for (const { block, x, y, row, shade } of blocks) {
         block.tint = mixColors(stone, palette.near, shade)
         const age = struck === null ? -1 : beat - fallsAt(row, struck)

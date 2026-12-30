@@ -1,3 +1,4 @@
+import { BEATS_PER_BAR } from "../sim/score"
 import { FIELD } from "@/src/sim/field"
 import { CUES } from "../sim/course"
 import { beatAt, stepAt } from "../sim/tempo"
@@ -19,7 +20,11 @@ export const DANGER = 0xfff3d8
 /** And the only cracks in this one are in what the spoon can break. */
 export const WEAK = 0xffb52e
 /** What the crockery of the mountain is made of. */
-export const POTS = [0xc8643c, 0x4f8f8a, 0xa98bd0]
+const POTS = [0xc8643c, 0x4f8f8a, 0xa98bd0]
+/** What they throw in the chase must be seen before a hall that is ablaze. */
+const CHINA = 0xe9e2f6
+export const potColor = (cue: number) =>
+  CUES[cue].at >= 49 * BEATS_PER_BAR ? CHINA : POTS[cue % POTS.length]
 export const FIELD_MIDDLE = { x: FIELD.width / 2, y: FIELD.height / 2 }
 /** What is drawn beyond the edges of the field, for when it shakes. */
 export const MARGIN = 90

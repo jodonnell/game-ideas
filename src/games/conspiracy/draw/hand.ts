@@ -2,7 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import type { Vector } from "@/src/sim/input"
 import type { Cue } from "../sim/course"
 import { DARK, hitAt, type Obstacle, OUTLINE } from "./obstacle"
-import { mixColors } from "./palette"
+import { foeColor } from "./palette"
 import { BEAT_WIDTH, DANGER, GROUND, MET_AT, RUNNER_X } from "./place"
 import { clamp, mix, overshoot, ramp, scatter, smooth } from "./shapes"
 
@@ -53,8 +53,8 @@ export const createHand = (cue: Cue, index: number): Obstacle => {
       const high = holds ? 90 * smooth(ramp(beat, met, met + 0.4)) : 0
       const up = (comes - leaves) * 96 + high
       container.y = GROUND + 6
-      const skin = mixColors(palette.near, palette.foe, 0.66)
-      const shade = mixColors(palette.near, palette.foe, 0.5)
+      const skin = foeColor(palette, "near", 0.66)
+      const shade = foeColor(palette, "near", 0.5)
 
       graphics.clear()
       if (up < 1) return

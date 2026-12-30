@@ -17,6 +17,12 @@ type Palette = Readonly<{
   glow: number
 }>
 
+type PaletteNow = Palette &
+  Readonly<{
+    /** How much lighter who comes at the runner is than usual, from 0 to 1 */
+    stark: number
+  }>
+
 /** The colour of who has just joined, and how much of it there still is */
 export type Flood = Readonly<{ color: number; share: number }>
 const DRY: Flood = { color: 0, share: 0 }
@@ -123,7 +129,7 @@ const PALETTES: readonly (Palette & Readonly<{ bar: number }>)[] = [
     bar: 66,
     high: 0x7a1a10,
     low: 0xffb52e,
-    far: 0xd86420,
+    far: 0xbd4d18,
     middle: 0x8f2c1c,
     near: 0x541616,
     ground: 0x290c0c,
@@ -226,7 +232,7 @@ export const paletteAt = (
   bar: number,
   fullness: number,
   flood: Flood = DRY,
-): Palette => {
+): PaletteNow => {
   const all = blendAt(bar)
   const flooded = (color: number, most: number) =>
     mixColors(fade(color, fullness), flood.color, most * flood.share)
@@ -239,7 +245,16 @@ export const paletteAt = (
     ground: fade(all.ground, fullness),
     // What glows is what one has to look out for.
     foe: all.foe,
+    // At its fastest, it is told by how light it is, and not by its colour alone.
+    stark: 0.55 * ramp(bar, 42, 51),
     rim: fade(all.rim, 0.05 + 0.95 * fullness),
     glow: all.glow,
   }
 }
+
+/** The colour of who comes at the runner: that of the hall, with some of their own */
+export const foeColor = (
+  palette: PaletteNow,
+  hall: "ground" | "near" | "middle",
+  share: number,
+) => mixColors(palette[hall], palette.foe, share + (1 - share) * palette.stark)
