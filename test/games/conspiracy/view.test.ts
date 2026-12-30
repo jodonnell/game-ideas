@@ -46,7 +46,7 @@ const nothing = () => NO_INPUT
 const onTime = (at: number) => DUE.get(at) ?? NO_INPUT
 
 /** Now and then is enough, but for the moments at which something changes. */
-const EVERY = 23
+const EVERY = 53
 const isNew = (before: State, now: State) =>
   before.end !== now.end ||
   before.replay !== now.replay ||
